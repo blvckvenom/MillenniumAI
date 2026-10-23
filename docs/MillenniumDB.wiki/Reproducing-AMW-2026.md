@@ -1,8 +1,8 @@
 # Reproducing the ogbn-papers100M results of the AMW 2026 paper
 
-This guide explains, step by step, how to obtain again the ogbn-papers100M figures of the paper *Native Graph Neural
-Network Training in MillenniumDB* (AMW 2026). It gives the order of the steps, the commands, the exact text of every
-query, and the results to expect.
+This guide explains, step by step, how to run again the ogbn-papers100M experiment of the paper *Native Graph Neural
+Network Training in MillenniumDB* (AMW 2026). It gives the order of the steps, the commands and the exact text of every
+query.
 
 ## 1. What is reproduced
 
@@ -13,35 +13,50 @@ classes.
 The work has four stages, each one a query to the server:
 
 1. **Graph projection** (`graph_project`). Copies the graph into an on-disk structure built for fast traversal,
-   together with the node features, the labels and the train, validation and test split.
+   together with the node features, the labels and the train, validation and test split. It also writes the undirected
+   copy of the topology that the GPU sampler reads.
 2. **Sampling** (`gnn_offline_sample`). For every batch of 1,024 seed nodes it picks, hop by hop, a fixed number of
    random neighbours, and stores the samples on disk.
 3. **Feature store** (`gnn_build_feature_store`). Places the features of the sampled nodes in GPU memory, in RAM or on
    disk, according to how often each node appears in the samples.
 4. **Training** (`gnn_train`). Trains the model for 50 epochs and measures the accuracy on the test set.
 
-## 2. The exact code of the paper
+## 2. Which code to use
 
-The paper's binary was built from commit `1ff6b6602bbd48faa1057c222ff68a55b4390ef7` of 1 July 2026. That code is
-published as the **amw2026** release of this repository, in the file `MillenniumDB-amw2026.tar.gz`. The archive holds
-the complete source of that commit, except internal working notes that take no part in the build.
+Two versions of the code run these queries:
 
-The `main` branch carries later code, with fixes from August and September. To obtain the paper's figures as they were
-published, use the code of the release.
+- **The amw2026 release** of this repository, file `MillenniumDB-amw2026.tar.gz`. It is the code the paper measured,
+  commit `1ff6b6602bbd48faa1057c222ff68a55b4390ef7`, plus one change: `graph_project` writes the undirected copy of the
+  topology by itself (section 7). Use it to repeat the paper's runs as they were made. The archive holds the complete
+  source, except internal working notes that take no part in the build.
+- **The `main` branch**, which carries later code and the same change to `graph_project`.
+
+The two versions read the list of fanouts in opposite orders. The paper writes `[10,15,20]` in the order of DGL and
+DiskGNN, with the hop next to the seeds last. `main` reads that order, so the paper's queries run on it as printed. The
+release reads the list from the seeds outwards, so on the release the same configuration is written `[20,15,10]`.
+Section 8 gives the sampling call for each version.
 
 ## 3. Hardware used
 
 - NVIDIA RTX 5070 Ti GPU with 16 GB of memory.
 - 30 GiB of RAM and 20 CPU cores.
 - NVMe disk.
-- On different hardware the times change, but the expected accuracy does not.
+
+The running times depend on the machine.
 
 ## 4. Build
+
+For the release:
 
 ```bash
 tar xzf MillenniumDB-amw2026.tar.gz
 cd MillenniumDB-amw2026
-# Four dependencies are not in the archive and go inside third_party/, as a directory or a link:
+```
+
+For `main`, clone this repository and work from its root directory. Then, in either case:
+
+```bash
+# Four dependencies are not in the repository and go inside third_party/, as a directory or a link:
 #   third_party/boost_1_82   Boost 1.82
 #   third_party/libtorch     LibTorch, the C++ distribution of PyTorch
 #   third_party/libnpy       libnpy, header-only reader of .npy files
@@ -51,9 +66,9 @@ cmake --build build/Release -j "$(nproc)"
 build/Release/bin/mdb help
 ```
 
-`third_party/DEPENDENCIES.md`, inside the archive, gives where to download each of the four and how to place it.
-`ENABLE_GNN=ON` builds the graph neural network training. CMake finds CUDA by itself and builds the GPU part. The
-general setup is in `docs/MillenniumDB.wiki/Setup.md`.
+`third_party/DEPENDENCIES.md` gives where to download each of the four and how to place it. `ENABLE_GNN=ON` builds the
+graph neural network training. CMake finds CUDA by itself and builds the GPU part. The general setup is in
+`docs/MillenniumDB.wiki/Setup.md`.
 
 ## 5. Prepare the database
 
@@ -77,16 +92,12 @@ general setup is in `docs/MillenniumDB.wiki/Setup.md`.
    which carry the official OGB split:
 
    ```bash
-   build/Release/bin/mdb import data.gql data/dbs/gql/papers100M --with-tensors node_features.npy
+   build/Release/bin/mdb import data/example/gql/ogbn-papers100M/papers100M.gql data/dbs/gql/papers100M \
+       --with-tensors data/example/gql/ogbn-papers100M/papers100M_features.npy
    ```
 
-   This is the command of `REPRODUCE.md`, with the file names that document uses. The queries below call the feature
-   property `node_features`.
-
-The detailed procedure, with its caveats, is in `docs/research/2026-07-01-papers100m-repro/REPRODUCE.md` inside the
-release (in Spanish). The October 2026 rerun that confirms these figures (section 8) used a database imported
-earlier: the download, the conversion and the import are described here from the code of the release, without having
-been run again.
+   The import names the feature property `node_features`, whatever the `.npy` file is called, and the queries below
+   use that name.
 
 ## 6. Start the server and send queries
 
@@ -104,26 +115,36 @@ curl -s --fail-with-body -X POST "http://localhost:7952/gql" \
 
 With `--fail-with-body`, a server error makes the command exit with a non-zero code and still prints the message.
 
-## 7. The queries, in order
+## 7. The undirected copy of the topology
 
-These are the four calls of the procedure, taken from the query log of the October 2026 rerun with the paper's
-binary, with their complete `YIELD` lists. They are laid out over several lines to be readable; line breaks and
-indentation do not change a query, so each block can be sent as it is. Send each one after the previous one has
-finished. In the calls, `'Node'` is the node label, `'CITES'` the edge label and `'node_features'` the name of the
-feature property the import created.
+The sampler treats the graph as undirected: each paper is linked both to the papers it cites and to the papers that
+cite it. It reads those links from `topology_sym.csr`, a file in the projection's directory that holds, for every node,
+its outgoing and incoming neighbours merged into one list.
 
-**Step 1. Graph projection.** Builds the projection `brazo_proyeccion` with the minimal set of indexes the training
-reads (`GNN_MINIMAL`), the features, and the label and split properties.
+`graph_project` writes that file by itself whenever the call asks for features, labels or splits, as the call of
+step 1 does, and its time is part of the `projectMillis` the call reports. No separate query is needed. Two options
+change this:
+
+- `buildSymmetricSnapshot: false` skips the file. The first sampling call then writes it before sampling.
+- `buildTopologySnapshot: true` also writes `topology_fwd.csr` and `topology_rev.csr`, one file per direction. The
+  steps below do not read them; they serve a sampler running on the CPU or following a single direction.
+
+## 8. The queries, in order
+
+Send each query after the previous one has finished. They are laid out over several lines to be readable; line breaks
+and indentation do not change a query, so each block can be sent as it is. In the calls, `'Node'` is the node label,
+`'CITES'` the edge label and `'node_features'` the name of the feature property the import created.
+
+**Step 1. Graph projection.** Builds the projection `papers100M` with the minimal set of indexes the training reads
+(`GNN_MINIMAL`), the features, and the label and split properties.
 
 ```sql
 CALL graph_project(
-    'brazo_proyeccion',
+    'papers100M',
     'Node',
     'CITES',
     {
-        orientation: 'NATURAL',
         indexSet: 'GNN_MINIMAL',
-        buildTopologySnapshot: false,
         includeFeatures: 'node_features',
         labelProperty: 'label',
         splitProperty: 'split'
@@ -135,27 +156,16 @@ YIELD
 RETURN *
 ```
 
-**Step 2. Sampling.** Batches of 1,024 seeds with the official split, the graph treated as undirected (`UNDIRECTED`:
-each paper is linked both to the papers it cites and to the papers that cite it), and random seed 42. The sampler runs
-on the GPU over an undirected copy of the graph's topology; on a fresh projection, this call first writes that copy to
-disk (about 8 minutes on the machine above) and then samples.
+**Step 2. Sampling.** Batches of 1,024 seeds with the official split, the graph treated as undirected, and random seed
+42. The sampler runs on the GPU over the file of section 7.
 
-In this commit the list `[20,15,10]` is read from the seed outwards: 20 neighbours in the first hop, 15 in the second
-and 10 in the third. In the order used by DGL and DiskGNN, the same configuration is written `[10,15,20]`, and that is
-how Listing 2 of the paper writes it. The code on `main` uses the DGL order since 6 July 2026. With the code of this
-release, write `[20,15,10]`: copying `[10,15,20]` from the paper into this commit samples the other configuration,
-not the one behind the published accuracy.
-
-The call below has the options of Listing 2 of the paper. The runs behind the paper also passed
-`useFourLevelTopologyStore`, `useAdjacencyCache` and `useL3MmapSidecar` set to `true`, which are their default values,
-and `l1CacheMb: 512` and `l2CacheMb: 6144`, which only size the topology cache of the CPU sampler; on this machine the
-graph is sampled on the GPU.
+On `main`, the fanouts are written as in the paper:
 
 ```sql
 CALL gnn_offline_sample(
-    'brazo_proyeccion',
-    'brazo_muestra',
-    [20,15,10],
+    'papers100M',
+    'cites_sample',
+    [10,15,20],
     {
         batchSize: 1024,
         orientation: 'UNDIRECTED',
@@ -168,12 +178,19 @@ YIELD totalBatches, uniqueNodes, sampleContentFp
 RETURN *
 ```
 
+On the release, write `[20,15,10]` in place of `[10,15,20]` and leave the rest as it is. Copying `[10,15,20]` into the
+release samples the other configuration: 10 neighbours next to the seeds and 20 at the third hop.
+
+The runs behind the paper also passed `useFourLevelTopologyStore`, `useAdjacencyCache` and `useL3MmapSidecar` set to
+`true`, which are their default values, and `l1CacheMb: 512` and `l2CacheMb: 6144`, which only size the topology cache
+of the CPU sampler.
+
 **Step 3. Feature store.** Places the features according to the memory it finds (`autoCache`) and prepares every batch
 on disk, ready to be read (`bakeBlocks`).
 
 ```sql
 CALL gnn_build_feature_store(
-    'brazo_muestra',
+    'cites_sample',
     'node_features',
     {
         autoCache: true,
@@ -193,7 +210,7 @@ batches prepared ahead of time by 8 threads.
 
 ```sql
 CALL gnn_train(
-    'brazo_muestra',
+    'cites_sample',
     'node_features',
     {
         model: 'graphsage',
@@ -213,7 +230,7 @@ CALL gnn_train(
         saveFinal: true,
         exportEmbeddings: false,
         trackTestAtBestVal: true,
-        outputDir: 'brazo_t50'
+        outputDir: 'cites_t50'
     }
 )
 YIELD
@@ -226,25 +243,11 @@ YIELD
 RETURN *
 ```
 
-## 8. Results to expect
+## 9. Reading the results
 
-| measure | paper | October 2026 rerun, same binary |
-|---|---|---|
-| projection nodes and edges | 111,059,956 and 1,615,685,872 | same |
-| batches (train, validation, test) | 1,512 (1,179, 123, 210) | same |
-| projection | 44.5 min | 36.1 min |
-| sampling | 13.3 min | 16.2 min |
-| feature store | 37.9 min | 35.2 min |
-| training, 50 epochs | 41.2 min | 40.2 min |
-| best validation accuracy | 0.6907 ± 0.0011 | 0.6895 |
-| test accuracy at that epoch | 0.6579 ± 0.0009 | 0.6580 |
-
-The paper's figures are means over several runs. The October figures come from a single run of the whole chain on one
-server.
-
-The accuracy repeats within the paper's variation. The times move by a few minutes per stage, because they depend on
-the state of the machine. Both columns were measured with the undirected copy of the topology already on disk, so the
-first sampling run on a fresh projection takes those extra minutes once.
-
-"Test accuracy at that epoch" is measured at the epoch with the best validation accuracy (`testAccuracyAtBestVal`). It
-is the figure the paper reports.
+- `nodeCount` and `relationshipCount` of step 1 give the size of the projection.
+- `totalBatches` of step 2 counts the batches of the three splits together. Training reads the train batches,
+  validation picks the best epoch and the test batches give the reported accuracy.
+- `testAccuracyAtBestVal` of step 4 is the accuracy on the test set at the epoch with the best validation accuracy
+  (`bestValAccuracy`). It is the figure the paper reports.
+- `projectMillis`, `buildTimeMs` and `trainSeconds` give the time of each stage on the machine used.

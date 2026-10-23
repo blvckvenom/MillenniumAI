@@ -254,6 +254,7 @@ valores por tipo (forma MAP en `relationshipProjection`) sobrescriben estos.
 | `splitProperty` | STRING | `''` | Propiedad con `"train"`/`"val"`/`"validation"`/`"test"` |
 | `indexSet` | STRING | `'ALL'` | Preset que controla qué índices B+Tree se materializan (ver "Index set selection" más abajo) |
 | `buildTopologySnapshot` | BOOL | `false` | Si `true`, emite los archivos sidecar `topology_fwd.csr`/`topology_rev.csr` con adyacencia CSR para acelerar sampling GNN (ver "Topology snapshot" más abajo) |
+| `buildSymmetricSnapshot` | BOOL | `true` si la llamada pide `includeFeatures`, `labelProperty` o `splitProperty`; si no, `false` | Si `true`, escribe `topology_sym.csr`, la lista de vecinos de entrada y salida de cada nodo que lee el muestreo GPU con `orientation: 'UNDIRECTED'`. Se arma desde las hojas de los índices de aristas, o desde los dos sidecars direccionales cuando `buildTopologySnapshot` también es `true`, y su tiempo entra en `projectMillis`. Con `false`, el primer `gnn_offline_sample` lo escribe antes de muestrear |
 
 Ejemplo combinando varias claves:
 
