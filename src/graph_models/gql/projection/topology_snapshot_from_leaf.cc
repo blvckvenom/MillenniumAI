@@ -694,7 +694,130 @@ void build_parallel(const std::filesystem::path& projection_dir,
 }
 #endif  // HAS_TBB
 
+// Tag-stripped src of the first and last record of a page; {UINT64_MAX, 0}
+// for an empty page, as in build_page_boundaries.
+LeafPageBoundary page_boundary_at(const MappedFile& mm, std::size_t page) {
+    const uint8_t* p = mm.data() + page * kLeafPageSize;
+    uint32_t value_count = 0;
+    std::memcpy(&value_count, p, sizeof(uint32_t));
+    if (value_count == 0) {
+        return LeafPageBoundary{UINT64_MAX, 0};
+    }
+    const LeafPageDecoder dec(p);
+    if (dec.page_bytes(value_count) > kLeafPageSize) {
+        throw std::runtime_error(
+            "topology_snapshot_from_leaf: corrupt leaf page "
+            + std::to_string(page) + " (value_count="
+            + std::to_string(value_count) + ")");
+    }
+    uint64_t first_r[kLeafRecordArity] = {0, 0, 0};
+    dec.decode_record(0, first_r);
+    uint64_t last_r[kLeafRecordArity] = {0, 0, 0};
+    dec.decode_record(value_count - 1, last_r);
+    return LeafPageBoundary{first_r[0] & ObjectId::VALUE_MASK,
+                            last_r[0] & ObjectId::VALUE_MASK};
+}
+
 }  // namespace
+
+struct LeafRowReader::Impl {
+    MappedFile  mm;
+    std::size_t num_pages;
+
+    explicit Impl(const std::filesystem::path& leaf_path)
+        : mm(MappedFile::open_readonly(leaf_path))
+        , num_pages(mm.size() / kLeafPageSize)
+    {
+        if (mm.size() % kLeafPageSize != 0) {
+            throw std::runtime_error(
+                "topology_snapshot_from_leaf: .leaf file size ("
+                + std::to_string(mm.size())
+                + ") is not a multiple of Page::SIZE="
+                + std::to_string(kLeafPageSize));
+        }
+    }
+
+    // First non-empty page at or after p, or num_pages.
+    std::size_t next_live(std::size_t p, LeafPageBoundary& b) const {
+        for (; p < num_pages; ++p) {
+            b = page_boundary_at(mm, p);
+            if (b.first_src != UINT64_MAX) return p;
+        }
+        return num_pages;
+    }
+
+    // First non-empty page whose last record has src >= lo, or num_pages. The
+    // non-empty pages are sorted by src, so "the next non-empty page from p
+    // ends at or after lo" is monotone in p and a binary search finds it.
+    std::size_t first_page_for(uint64_t lo) const {
+        std::size_t a = 0, z = num_pages;
+        while (a < z) {
+            const std::size_t mid = a + (z - a) / 2;
+            LeafPageBoundary b{};
+            const std::size_t q = next_live(mid, b);
+            if (q == num_pages || b.last_src >= lo) {
+                z = mid;
+            } else {
+                a = q + 1;
+            }
+        }
+        LeafPageBoundary b{};
+        return next_live(a, b);
+    }
+};
+
+LeafRowReader::LeafRowReader(const std::filesystem::path& leaf_path)
+    : impl_(std::make_unique<Impl>(leaf_path)) {}
+
+LeafRowReader::~LeafRowReader() = default;
+
+void LeafRowReader::read_rows(uint64_t lo, uint64_t hi,
+                              std::vector<uint64_t>& offsets,
+                              std::vector<uint32_t>& dst) const {
+    offsets.assign(static_cast<std::size_t>(hi - lo) + 1, 0);
+    dst.clear();
+    if (lo >= hi || impl_->mm.empty()) return;
+
+    const uint8_t* base = impl_->mm.data();
+    uint64_t prev_src = 0;
+    bool done = false;
+    for (std::size_t page = impl_->first_page_for(lo);
+         page < impl_->num_pages && !done; ++page) {
+        const uint8_t* p = base + page * kLeafPageSize;
+        uint32_t value_count = 0;
+        std::memcpy(&value_count, p, sizeof(uint32_t));
+        if (value_count == 0) continue;
+        const LeafPageDecoder dec(p);
+        if (dec.page_bytes(value_count) > kLeafPageSize) {
+            throw std::runtime_error(
+                "topology_snapshot_from_leaf: corrupt leaf page "
+                + std::to_string(page) + " (value_count="
+                + std::to_string(value_count) + ")");
+        }
+        for (uint32_t i = 0; i < value_count; ++i) {
+            uint64_t r[kLeafRecordArity] = {0, 0, 0};
+            dec.decode_record(i, r);
+            const uint64_t src = r[0] & ObjectId::VALUE_MASK;
+            if (src < prev_src) {
+                throw std::runtime_error(
+                    "topology_snapshot_from_leaf: tag-stripped sources are not "
+                    "sorted on leaf page " + std::to_string(page));
+            }
+            prev_src = src;
+            if (src < lo) continue;
+            if (src >= hi) { done = true; break; }
+            const uint64_t d = r[1] & ObjectId::VALUE_MASK;
+            if (d > 0xFFFFFFFFULL) {
+                throw std::runtime_error(
+                    "topology_snapshot_from_leaf: dst ordinal " + std::to_string(d)
+                    + " exceeds uint32");
+            }
+            ++offsets[static_cast<std::size_t>(src - lo) + 1];
+            dst.push_back(static_cast<uint32_t>(d));
+        }
+    }
+    for (std::size_t i = 1; i < offsets.size(); ++i) offsets[i] += offsets[i - 1];
+}
 
 void build_topology_snapshot_from_leaf(
     const std::filesystem::path&      projection_dir,

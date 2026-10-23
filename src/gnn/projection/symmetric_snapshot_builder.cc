@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <filesystem>
+#include <iostream>
 #include <mutex>
 #include <random>
 #include <stdexcept>
@@ -14,6 +15,7 @@
 #include "gnn/projection/edge_orientation.h"
 #include "gnn/projection/topology_accessor.h"
 #include "graph_models/gql/projection/projection_storage.h"
+#include "graph_models/gql/projection/topology_snapshot_from_leaf.h"
 #include "graph_models/gql/projection/topology_snapshot_reader.h"
 #include "graph_models/gql/projection/topology_snapshot_writer.h"
 #include "graph_models/gql/projection/topology_symmetric_merge.h"
@@ -219,6 +221,153 @@ int has_parallel_edges_in_sidecar_(GQL::Projection::TopologySnapshotReader& rf,
     if (unsorted.load()) return -1;
     return parallel.load() ? 1 : 0;
 }
+
+// Chunks of [0, N) with about the same number of merged entries, from the
+// slice's own degrees; rows per chunk are capped as in chunk_bounds_by_edges_.
+std::vector<uint64_t> chunk_bounds_by_degrees_(const std::vector<uint64_t>& degrees,
+                                               unsigned workers) {
+    const uint64_t N = degrees.size();
+    uint64_t total = 0;
+    for (uint64_t d : degrees) total += d;
+    const uint64_t chunks = std::max<uint64_t>(1, static_cast<uint64_t>(workers) * 16);
+    const uint64_t target = std::max<uint64_t>(1, total / chunks);
+    std::vector<uint64_t> bounds{0};
+    uint64_t next = target, off = 0;
+    constexpr uint64_t kMaxRows = 1ULL << 20;
+    for (uint64_t u = 0; u < N; ++u) {
+        off += degrees[u];
+        if (off >= next || u + 1 - bounds.back() >= kMaxRows) {
+            bounds.push_back(u + 1);
+            next = off + target;
+        }
+    }
+    if (bounds.back() != N) bounds.push_back(N);
+    return bounds;
+}
+
+// Parallel bake from the two edge-index leaves, for a projection that has no
+// directional sidecars. from_to_edge.leaf holds (src, dst, edge_id) and
+// to_from_edge.leaf holds (dst, src, edge_id), both sorted, so a range of
+// source nodes reads the same out-rows and in-rows, in the same order, that the
+// directional sidecars would hold: the merge, the parallel-edge test and the
+// bytes written are those of the fast path. Pass 1 reads both leaves for the
+// degrees, pass 2 reads them again and writes; nothing else is written.
+// Returns false, having written nothing, when the leaves are not in the BITSET
+// layout or the two leaves disagree on the number of records.
+bool build_symmetric_from_leaves_(GQL::ProjectionStorage& storage,
+                                  const fs::path& proj_dir, uint64_t N,
+                                  uint64_t* bytes) {
+    using GQL::Projection::LeafRowReader;
+    using GQL::Projection::TopologySnapshotWriter;
+
+    if (N == 0
+        || storage.get_leaf_format() != BPT::LeafFormat::BITSET
+        || storage.get_graph_storage() != BPT::GraphStorage::BTREE) {
+        return false;
+    }
+    const fs::path fwd_leaf = proj_dir / "from_to_edge.leaf";
+    const fs::path rev_leaf = proj_dir / "to_from_edge.leaf";
+    std::error_code ec;
+    if (!fs::exists(fwd_leaf, ec) || !fs::exists(rev_leaf, ec)) return false;
+
+    const LeafRowReader lf(fwd_leaf);
+    const LeafRowReader lr(rev_leaf);
+    const unsigned W = bake_workers_(N);
+
+    // PASS 1 — uniform node chunks handed out in order, so the threads sweep
+    // both files roughly front to back. Each row yields its deduplicated and
+    // its concatenated degree, and the out-row is checked for parallel edges.
+    std::vector<uint64_t> bounds1{0};
+    {
+        const uint64_t step =
+            std::max<uint64_t>(1, N / (static_cast<uint64_t>(W) * 64));
+        for (uint64_t u = step; u < N; u += step) bounds1.push_back(u);
+        bounds1.push_back(N);
+    }
+    std::vector<uint64_t> deg_dedup(static_cast<std::size_t>(N));
+    std::vector<uint64_t> deg_concat(static_cast<std::size_t>(N));
+    std::atomic<bool> parallel{false};
+    std::atomic<bool> unsorted{false};
+    std::atomic<uint64_t> total_f{0};
+    std::atomic<uint64_t> total_r{0};
+    for_each_chunk_(bounds1, W, [&](uint64_t lo, uint64_t hi) {
+        std::vector<uint64_t> of, orr, none;
+        std::vector<uint32_t> f, r;
+        std::unordered_set<uint32_t> seen;
+        lf.read_rows(lo, hi, of, f);
+        lr.read_rows(lo, hi, orr, r);
+        total_f.fetch_add(f.size(), std::memory_order_relaxed);
+        total_r.fetch_add(r.size(), std::memory_order_relaxed);
+        bool par = false, uns = false;
+        for (uint64_t u = lo; u < hi; ++u) {
+            const std::size_t i = static_cast<std::size_t>(u - lo);
+            const uint32_t* fp = f.data() + of[i];
+            const uint64_t fd = of[i + 1] - of[i];
+            const uint32_t* rp = r.data() + orr[i];
+            const uint64_t rd = orr[i + 1] - orr[i];
+            for (uint64_t k = 1; k < fd; ++k) {
+                if (fp[k] < fp[k - 1]) uns = true;
+                else if (fp[k] == fp[k - 1]) par = true;
+            }
+            deg_concat[u] = fd + rd;
+            deg_dedup[u] = merge_row_<false>(fp, fd, rp, rd, /*dedup_by_node=*/true,
+                                             none, seen);
+        }
+        if (par) parallel.store(true, std::memory_order_relaxed);
+        if (uns) unsorted.store(true, std::memory_order_relaxed);
+    }, "build_symmetric_snapshot(leaf degree pass)");
+
+    if (total_f.load() != total_r.load()) {
+        std::cerr << "build_symmetric_snapshot: from_to_edge.leaf holds "
+                  << total_f.load() << " records and to_from_edge.leaf "
+                  << total_r.load() << "; baking from the B+Tree instead\n";
+        return false;
+    }
+
+    // Same decision as the fast path: a row out of order sends the question to
+    // the single-threaded B+Tree scan.
+    const bool is_multigraph = unsorted.load()
+        ? GQL::Projection::detect_parallel_edges(storage.get_from_to_edge_index(), N)
+        : parallel.load();
+    std::vector<uint64_t> degrees = is_multigraph ? std::move(deg_concat)
+                                                  : std::move(deg_dedup);
+    std::vector<uint64_t>().swap(is_multigraph ? deg_dedup : deg_concat);
+
+    const std::vector<uint64_t> bounds2 = chunk_bounds_by_degrees_(degrees, W);
+    TopologySnapshotWriter writer(
+        proj_dir,
+        std::string("topology_sym.csr"),
+        std::vector<fs::path>{fwd_leaf, rev_leaf},
+        N, std::move(degrees), /*include_edge_ids=*/false,
+        /*symmetric_format=*/true);
+    const std::vector<uint64_t>& row_ptr = writer.row_ptr();
+
+    // PASS 2 — each chunk reads its rows again, merges them and pwrites its
+    // COL_IDX slice through append_subrange.
+    for_each_chunk_(bounds2, W, [&](uint64_t lo, uint64_t hi) {
+        static const std::vector<uint64_t> kNoEids;
+        std::vector<uint64_t> of, orr, dst;
+        std::vector<uint32_t> f, r;
+        std::unordered_set<uint32_t> seen;
+        lf.read_rows(lo, hi, of, f);
+        lr.read_rows(lo, hi, orr, r);
+        dst.reserve(static_cast<std::size_t>(row_ptr[hi] - row_ptr[lo]));
+        for (uint64_t u = lo; u < hi; ++u) {
+            const std::size_t i = static_cast<std::size_t>(u - lo);
+            merge_row_<true>(f.data() + of[i], of[i + 1] - of[i],
+                             r.data() + orr[i], orr[i + 1] - orr[i],
+                             !is_multigraph, dst, seen);
+        }
+        writer.append_subrange(lo, hi, dst, kNoEids);
+    }, "build_symmetric_snapshot(leaf concat)");
+
+    writer.finalize();
+    *bytes = writer.bytes_written();
+    std::cerr << "build_symmetric_snapshot: baked from the edge-index leaves ("
+              << W << " threads, " << (is_multigraph ? "multigraph" : "simple graph")
+              << ")\n";
+    return true;
+}
 }  // namespace
 
 uint64_t build_symmetric_snapshot(GQL::ProjectionStorage& storage,
@@ -262,6 +411,16 @@ uint64_t build_symmetric_snapshot(GQL::ProjectionStorage& storage,
                       storage.get_from_to_edge_index(), N);
             return build_symmetric_concat_parallel_(
                 proj_dir, N, rf, rr, /*dedup_by_node=*/!is_multigraph);
+        }
+    }
+
+    // LEAF PATH: no directional sidecars, so read the two edge-index leaves in
+    // parallel. Skipped when a self-verify is asked for, which the B+Tree path
+    // below performs.
+    if (!verify) {
+        uint64_t bytes = 0;
+        if (build_symmetric_from_leaves_(storage, proj_dir, N, &bytes)) {
+            return bytes;
         }
     }
 

@@ -46,10 +46,38 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <memory>
+#include <vector>
 
 #include "graph_models/gql/projection/topology_snapshot_writer.h"
 
 namespace GQL::Projection {
+
+/// Read-only access to the records of one edge-index `.leaf` (BITSET leaf
+/// format, the layout described above) by range of source nodes. Opening it
+/// only maps the file: each call finds its first page by binary search, so it
+/// reads the pages of its own range and nothing else. Several threads may call
+/// read_rows at once.
+class LeafRowReader {
+public:
+    explicit LeafRowReader(const std::filesystem::path& leaf_path);
+    ~LeafRowReader();
+    LeafRowReader(const LeafRowReader&)            = delete;
+    LeafRowReader& operator=(const LeafRowReader&) = delete;
+
+    /// Rows of the source nodes [lo, hi). `offsets` receives hi - lo + 1
+    /// entries, and the row of node u is dst[offsets[u - lo], offsets[u - lo + 1]),
+    /// holding the tag-stripped destination of each record in leaf order.
+    /// Throws std::runtime_error when the tag-stripped sources decrease along
+    /// the pages read, or when a destination does not fit in 32 bits.
+    void read_rows(uint64_t lo, uint64_t hi,
+                   std::vector<uint64_t>& offsets,
+                   std::vector<uint32_t>& dst) const;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
 
 /// Build one direction of the CSR sidecar by reading the corresponding
 /// B+Tree `.leaf` file via mmap.
