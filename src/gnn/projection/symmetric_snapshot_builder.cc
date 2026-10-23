@@ -25,15 +25,119 @@ namespace mdb::gnn {
 
 namespace {
 
-// FAST PATH — parallel concat bake straight from the two directional narrow CSR
+// Per-row undirected merge out(u) ++ in(u). On a SIMPLE graph (dedup_by_node) a
+// u<->v mutual pair is ONE undirected neighbor, so the row keeps the first
+// occurrence of each node id, in order: the distinct out-neighbors, then the
+// distinct in-neighbors that are not out-neighbors. On a multigraph every entry
+// stays (pure concat) so real parallel edges survive.
+//
+// Both directional rows come from B+Tree leaves keyed (src, dst, edge_id) and
+// (dst, src, edge_id), so each row is non-decreasing in node id. For sorted rows
+// the first-occurrence order is computed with two pointers and no hash set: an
+// out-neighbor is new when it differs from its predecessor, and an in-neighbor
+// is new when it differs from its predecessor and is absent from the out-row.
+// That is exactly what the per-row hash set produced, so the bytes are the same.
+// A row that is not sorted (possible only when node ids of several types mix in
+// one projection) takes the hash-set merge, as before.
+template <bool kEmit>
+uint64_t merge_row_(const uint32_t* f, uint64_t fd, const uint32_t* r, uint64_t rd,
+                    bool dedup_by_node, std::vector<uint64_t>& dst,
+                    std::unordered_set<uint32_t>& seen) {
+    if (!dedup_by_node) {
+        if constexpr (kEmit) {
+            for (uint64_t i = 0; i < fd; ++i) dst.push_back(f[i]);
+            for (uint64_t i = 0; i < rd; ++i) dst.push_back(r[i]);
+        }
+        return fd + rd;
+    }
+    if (!std::is_sorted(f, f + fd) || !std::is_sorted(r, r + rd)) {
+        seen.clear();
+        uint64_t n = 0;
+        for (uint64_t i = 0; i < fd; ++i)
+            if (seen.insert(f[i]).second) { if constexpr (kEmit) dst.push_back(f[i]); ++n; }
+        for (uint64_t i = 0; i < rd; ++i)
+            if (seen.insert(r[i]).second) { if constexpr (kEmit) dst.push_back(r[i]); ++n; }
+        return n;
+    }
+    uint64_t n = 0;
+    for (uint64_t i = 0; i < fd; ++i) {
+        if (i == 0 || f[i] != f[i - 1]) { if constexpr (kEmit) dst.push_back(f[i]); ++n; }
+    }
+    uint64_t j = 0;
+    for (uint64_t k = 0; k < rd; ++k) {
+        const uint32_t v = r[k];
+        if (k > 0 && v == r[k - 1]) continue;
+        while (j < fd && f[j] < v) ++j;
+        if (j < fd && f[j] == v) continue;
+        if constexpr (kEmit) dst.push_back(v);
+        ++n;
+    }
+    return n;
+}
+
+// Splits [0, N) into contiguous chunks of about the same number of directional
+// entries (out-degree plus in-degree), so a range of hub nodes is not left to a
+// single thread while the others idle. Chunks are handed out dynamically.
+std::vector<uint64_t> chunk_bounds_by_edges_(uint64_t N, const uint64_t* rp_f,
+                                             const uint64_t* rp_r, unsigned workers) {
+    const uint64_t total = rp_f[N] + rp_r[N];
+    const uint64_t chunks = std::max<uint64_t>(1, static_cast<uint64_t>(workers) * 16);
+    const uint64_t target = std::max<uint64_t>(1, total / chunks);
+    std::vector<uint64_t> bounds{0};
+    uint64_t next = target;
+    // Rows per chunk are capped so one flush never holds too many entries in RAM.
+    constexpr uint64_t kMaxRows = 1ULL << 20;
+    for (uint64_t u = 0; u < N; ++u) {
+        const uint64_t off = rp_f[u + 1] + rp_r[u + 1];
+        if (off >= next || u + 1 - bounds.back() >= kMaxRows) {
+            bounds.push_back(u + 1);
+            next = off + target;
+        }
+    }
+    if (bounds.back() != N) bounds.push_back(N);
+    return bounds;
+}
+
+// Runs fn(lo, hi) over every chunk with a pool of `workers` threads; the first
+// exception is rethrown after all threads join.
+template <class Fn>
+void for_each_chunk_(const std::vector<uint64_t>& bounds, unsigned workers, Fn fn,
+                     const char* what) {
+    std::atomic<std::size_t> next{0};
+    std::atomic<bool> failed{false};
+    std::string err;
+    std::mutex err_mu;
+    auto run = [&]() {
+        try {
+            for (;;) {
+                const std::size_t c = next.fetch_add(1);
+                if (c + 1 >= bounds.size() || failed.load()) return;
+                fn(bounds[c], bounds[c + 1]);
+            }
+        } catch (const std::exception& e) {
+            std::lock_guard<std::mutex> lk(err_mu);
+            if (err.empty()) err = e.what();
+            failed.store(true);
+        }
+    };
+    std::vector<std::thread> pool;
+    pool.reserve(workers);
+    for (unsigned w = 0; w < workers; ++w) pool.emplace_back(run);
+    for (auto& t : pool) t.join();
+    if (failed.load()) throw std::runtime_error(std::string(what) + ": " + err);
+}
+
+unsigned bake_workers_(uint64_t N) {
+    unsigned W = std::max(1u, std::thread::hardware_concurrency());
+    if (N < static_cast<uint64_t>(W) * 4096ULL)
+        W = std::max(1u, static_cast<unsigned>(std::max<uint64_t>(1, N / 4096ULL)));
+    return W;
+}
+
+// FAST PATH — parallel bake straight from the two directional narrow CSR
 // sidecars. Eligible when both topology_{fwd,rev}.csr are present, narrow
-// (id_width==4) and carry edge_ids: then the undirected merge is the edge_id-
-// keyed dedup over DISTINCT ids, which removes nothing, i.e. a pure concat
-// (out(u) ++ in(u)) — byte-identical to the accessor concat path. Concat needs
-// no per-node hash set, so it parallelizes trivially across node ranges and
-// reads raw col_idx32 rows (no per-node Neighbors object), exploiting every
-// core + the NVMe instead of the single-threaded accessor 2-pass. Reading the
-// mmap'd sidecars touches no B+Tree, so no QueryContext propagation is needed.
+// (id_width==4) and carry edge_ids. Reading the mmap'd sidecars touches no
+// B+Tree, so no QueryContext propagation is needed.
 uint64_t build_symmetric_concat_parallel_(
     const fs::path&                                proj_dir,
     uint64_t                                       N,
@@ -42,68 +146,21 @@ uint64_t build_symmetric_concat_parallel_(
     bool                                           dedup_by_node) {
     using GQL::Projection::TopologySnapshotWriter;
 
-    // Per-row undirected merge out(u) ++ in(u). On a SIMPLE graph
-    // (dedup_by_node) a u<->v mutual pair is ONE undirected neighbor, so dedup
-    // by node id; on a multigraph keep every entry (pure concat) so real
-    // parallel edges survive. The dedup set is per-row (O(degree)), so the bake
-    // stays out-of-core and parallel across disjoint node ranges.
-    auto merge_row = [dedup_by_node](const uint32_t* f, uint64_t fd,
-                                     const uint32_t* r, uint64_t rd,
-                                     std::vector<uint64_t>& dst,
-                                     std::unordered_set<uint32_t>& seen) {
-        if (!dedup_by_node) {
-            for (uint64_t i = 0; i < fd; ++i) dst.push_back(f[i]);
-            for (uint64_t i = 0; i < rd; ++i) dst.push_back(r[i]);
-            return;
-        }
-        seen.clear();
-        for (uint64_t i = 0; i < fd; ++i) if (seen.insert(f[i]).second) dst.push_back(f[i]);
-        for (uint64_t i = 0; i < rd; ++i) if (seen.insert(r[i]).second) dst.push_back(r[i]);
-    };
+    const unsigned W = bake_workers_(N);
+    const std::vector<uint64_t> bounds =
+        chunk_bounds_by_edges_(N, rf.row_ptr_base(), rr.row_ptr_base(), W);
 
-    // PASS 1 — row_ptr degrees. Concat degree is an O(1) ROW_PTR subtraction;
-    // the dedup degree is the realized per-row merge length, computed in
-    // parallel across disjoint ranges (each writes disjoint degrees[] slots).
+    // PASS 1 — the merged degree of every row (each chunk writes its own slots).
     std::vector<uint64_t> degrees(static_cast<std::size_t>(N));
-    if (!dedup_by_node) {
-        for (uint64_t u = 0; u < N; ++u) degrees[u] = rf.degree(u) + rr.degree(u);
-    } else {
-        std::atomic<bool> failed1{false};
-        std::string err1;
-        std::mutex err1_mu;
-        auto counter = [&](uint64_t lo, uint64_t hi) {
-            try {
-                std::vector<uint64_t> dst;
-                std::unordered_set<uint32_t> seen;
-                for (uint64_t u = lo; u < hi; ++u) {
-                    dst.clear();
-                    merge_row(rf.col_idx32_row(u), rf.degree(u),
-                              rr.col_idx32_row(u), rr.degree(u), dst, seen);
-                    degrees[u] = dst.size();
-                }
-            } catch (const std::exception& e) {
-                std::lock_guard<std::mutex> lk(err1_mu);
-                if (err1.empty()) err1 = e.what();
-                failed1.store(true);
-            }
-        };
-        unsigned W1 = std::max(1u, std::thread::hardware_concurrency());
-        if (N < static_cast<uint64_t>(W1) * 4096ULL)
-            W1 = std::max(1u, static_cast<unsigned>(std::max<uint64_t>(1, N / 4096ULL)));
-        std::vector<std::thread> pool1;
-        pool1.reserve(W1);
-        const uint64_t per1 = (N + W1 - 1) / W1;
-        for (unsigned w = 0; w < W1; ++w) {
-            const uint64_t lo = std::min<uint64_t>(N, static_cast<uint64_t>(w) * per1);
-            const uint64_t hi = std::min<uint64_t>(N, lo + per1);
-            if (lo >= hi) break;
-            pool1.emplace_back(counter, lo, hi);
+    for_each_chunk_(bounds, W, [&](uint64_t lo, uint64_t hi) {
+        std::vector<uint64_t> none;
+        std::unordered_set<uint32_t> seen;
+        for (uint64_t u = lo; u < hi; ++u) {
+            degrees[u] = merge_row_<false>(rf.col_idx32_row(u), rf.degree(u),
+                                           rr.col_idx32_row(u), rr.degree(u),
+                                           dedup_by_node, none, seen);
         }
-        for (auto& t : pool1) t.join();
-        if (failed1.load())
-            throw std::runtime_error(
-                "build_symmetric_snapshot(dedup degree pass): " + err1);
-    }
+    }, "build_symmetric_snapshot(dedup degree pass)");
 
     TopologySnapshotWriter writer(
         proj_dir,
@@ -113,71 +170,55 @@ uint64_t build_symmetric_concat_parallel_(
         N, std::move(degrees), /*include_edge_ids=*/false,
         /*symmetric_format=*/true);
 
-    // Worker pool sized to the machine — dynamic by available cores. Each worker
-    // owns a disjoint, contiguous src range and pwrites its COL_IDX slice via the
-    // parallel-safe append_subrange (no shared mutable writer state on that path).
-    unsigned hw = std::thread::hardware_concurrency();
-    unsigned W = std::max(1u, hw);
-    // Don't oversubscribe tiny graphs.
-    if (N < static_cast<uint64_t>(W) * 4096ULL) {
-        W = static_cast<unsigned>(std::max<uint64_t>(1, N / 4096ULL));
-        W = std::max(1u, W);
-    }
-
-    std::atomic<bool> failed{false};
-    std::string err;
-    std::mutex err_mu;
-    auto worker = [&](uint64_t lo, uint64_t hi) {
-        try {
-            // Out-of-core bake: flush per row-chunk so resident RAM is
-            // O(chunk edges) instead of O(range edges). On huge undirected
-            // graphs the previous whole-range dst materialized the entire
-            // undirected COL_IDX in heap (~M_undir * 8 B, ~26 GB on papers100M)
-            // across W workers and OOMed the auto-bake before sampling even
-            // started. append_subrange pwrites each sub-range at row_ptr[cs],
-            // so the chunked output is byte-identical to the whole-range write.
-            static const std::vector<uint64_t> kNoEids;
-            constexpr uint64_t kChunkRows = 1ULL << 20;  // 1M rows per flush
-            std::vector<uint64_t> dst;
-            std::unordered_set<uint32_t> seen;
-            for (uint64_t cs = lo; cs < hi; cs += kChunkRows) {
-                const uint64_t ce = std::min<uint64_t>(hi, cs + kChunkRows);
-                std::size_t cap = 0;
-                for (uint64_t u = cs; u < ce; ++u) cap += rf.degree(u) + rr.degree(u);
-                dst.clear();
-                dst.reserve(cap);
-                for (uint64_t u = cs; u < ce; ++u) {
-                    merge_row(rf.col_idx32_row(u), rf.degree(u),
-                              rr.col_idx32_row(u), rr.degree(u), dst, seen);
-                }
-                writer.append_subrange(cs, ce, dst, kNoEids);
-            }
-        } catch (const std::exception& e) {
-            std::lock_guard<std::mutex> lk(err_mu);
-            if (err.empty()) err = e.what();
-            failed.store(true);
+    // PASS 2 — each chunk merges its rows and pwrites its COL_IDX slice through
+    // the parallel-safe append_subrange; resident RAM is one chunk per thread.
+    for_each_chunk_(bounds, W, [&](uint64_t lo, uint64_t hi) {
+        static const std::vector<uint64_t> kNoEids;
+        std::vector<uint64_t> dst;
+        std::unordered_set<uint32_t> seen;
+        std::size_t cap = 0;
+        for (uint64_t u = lo; u < hi; ++u) cap += rf.degree(u) + rr.degree(u);
+        dst.reserve(cap);
+        for (uint64_t u = lo; u < hi; ++u) {
+            merge_row_<true>(rf.col_idx32_row(u), rf.degree(u),
+                             rr.col_idx32_row(u), rr.degree(u),
+                             dedup_by_node, dst, seen);
         }
-    };
-
-    std::vector<std::thread> pool;
-    pool.reserve(W);
-    const uint64_t per = (N + W - 1) / W;
-    for (unsigned w = 0; w < W; ++w) {
-        const uint64_t lo = std::min<uint64_t>(N, static_cast<uint64_t>(w) * per);
-        const uint64_t hi = std::min<uint64_t>(N, lo + per);
-        if (lo >= hi) break;
-        pool.emplace_back(worker, lo, hi);
-    }
-    for (auto& t : pool) t.join();
-    if (failed.load()) {
-        throw std::runtime_error(
-            "build_symmetric_snapshot(parallel concat): " + err);
-    }
+        writer.append_subrange(lo, hi, dst, kNoEids);
+    }, "build_symmetric_snapshot(parallel concat)");
 
     writer.finalize();
     return writer.bytes_written();
 }
 
+// Whether the projection has two distinct edges with the same (src, dst). The
+// forward sidecar lists each node's out-edges in B+Tree order (dst, edge_id), so
+// a parallel edge is two equal adjacent entries in a row: the same answer as the
+// single-threaded B+Tree scan of detect_parallel_edges, read in parallel from
+// the mmap'd sidecar. Returns -1 when a row is not sorted, so the caller falls
+// back to the B+Tree scan.
+int has_parallel_edges_in_sidecar_(GQL::Projection::TopologySnapshotReader& rf,
+                                   GQL::Projection::TopologySnapshotReader& rr,
+                                   uint64_t N) {
+    const unsigned W = bake_workers_(N);
+    const std::vector<uint64_t> bounds =
+        chunk_bounds_by_edges_(N, rf.row_ptr_base(), rr.row_ptr_base(), W);
+    std::atomic<bool> parallel{false};
+    std::atomic<bool> unsorted{false};
+    for_each_chunk_(bounds, W, [&](uint64_t lo, uint64_t hi) {
+        for (uint64_t u = lo; u < hi && !parallel.load(std::memory_order_relaxed)
+                                     && !unsorted.load(std::memory_order_relaxed); ++u) {
+            const uint32_t* f = rf.col_idx32_row(u);
+            const uint64_t fd = rf.degree(u);
+            for (uint64_t i = 1; i < fd; ++i) {
+                if (f[i] < f[i - 1]) { unsorted.store(true); return; }
+                if (f[i] == f[i - 1]) { parallel.store(true); return; }
+            }
+        }
+    }, "build_symmetric_snapshot(parallel-edge scan)");
+    if (unsorted.load()) return -1;
+    return parallel.load() ? 1 : 0;
+}
 }  // namespace
 
 uint64_t build_symmetric_snapshot(GQL::ProjectionStorage& storage,
@@ -211,9 +252,14 @@ uint64_t build_symmetric_snapshot(GQL::ProjectionStorage& storage,
             && (rf.has_edge_ids() || rr.has_edge_ids());
         if (fast) {
             // PRESERVE duplicate (parallel) neighbors ONLY on a genuine
-            // multigraph; a simple graph node-id dedups its mutual edges.
-            const bool is_multigraph = GQL::Projection::detect_parallel_edges(
-                storage.get_from_to_edge_index(), N);
+            // multigraph; a simple graph node-id dedups its mutual edges. The
+            // forward sidecar answers this in parallel; an unsorted row sends the
+            // question back to the single-threaded B+Tree scan.
+            const int in_sidecar = has_parallel_edges_in_sidecar_(rf, rr, N);
+            const bool is_multigraph = in_sidecar >= 0
+                ? in_sidecar == 1
+                : GQL::Projection::detect_parallel_edges(
+                      storage.get_from_to_edge_index(), N);
             return build_symmetric_concat_parallel_(
                 proj_dir, N, rf, rr, /*dedup_by_node=*/!is_multigraph);
         }
