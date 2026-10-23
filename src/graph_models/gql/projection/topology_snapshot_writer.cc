@@ -192,8 +192,10 @@ TopologySnapshotWriter::TopologySnapshotWriter(
     }
     num_edges_ = running;
 
-    // uint32 topology sidecar eligibility. Opt-in via the `MDB_GNN_TOPOLOGY_UINT32`
-    // env var; default OFF keeps the legacy uint64 layout byte-identical. The
+    // uint32 topology sidecar eligibility. On by default whenever the ids fit;
+    // `MDB_GNN_TOPOLOGY_UINT32=0` keeps the legacy uint64 layout. The narrow
+    // layout is the one the symmetric bake reads in parallel, so the sidecars that
+    // graph_project writes by default can feed it directly. The
     // narrow layout stores tag-stripped ordinals (node id & VALUE_MASK, edge id
     // & VALUE_MASK) as uint32, which is lossless because ObjectId encodes the
     // 8-bit type tag in the top byte — stripping it and storing only the lower
@@ -204,9 +206,9 @@ TopologySnapshotWriter::TopologySnapshotWriter(
     // edge ordinals < num_edges, both < 2^32. ROW_PTR stays uint64 (offsets can
     // exceed 2^32 for M > 4B).
     {
-        bool want_narrow = false;
+        bool want_narrow = true;
         if (const char* e = std::getenv("MDB_GNN_TOPOLOGY_UINT32")) {
-            want_narrow = (e[0] == '1' || e[0] == 't' || e[0] == 'T');
+            want_narrow = !(e[0] == '0' || e[0] == 'f' || e[0] == 'F' || e[0] == 'n' || e[0] == 'N');
         }
         const uint64_t kU32 = uint64_t{1} << 32;
         const bool node_fits = num_nodes_ < kU32;
