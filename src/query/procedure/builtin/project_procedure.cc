@@ -15,6 +15,10 @@
 #include "graph_models/gql/projection/index_set.h"
 #include "graph_models/gql/projection/native_projection_builder.h"
 #include "graph_models/gql/projection/projection_manager.h"
+#include "graph_models/gql/projection/projection_storage.h"
+#ifdef ENABLE_GNN
+#include "gnn/projection/symmetric_snapshot_builder.h"
+#endif
 #include "query/exceptions.h"
 #include "storage/dictionary/dictionary.h"
 #include "storage/index/bplus_tree/bpt_leaf_format.h"
@@ -472,15 +476,18 @@ ProjectProcedure::ParsedConfig ProjectProcedure::parse_config_options(ProcedureC
                              "indexSet='GNN_MINIMAL' (5 indexes vs ALL's 14). "
                              "Pass indexSet explicitly to override."
                           << std::endl;
-                if (!snapshot_explicit
-                    && graph_storage != BPT::GraphStorage::CSR_HYBRID) {
-                    build_topology_snapshot = true;
-                    std::cerr << "[graph_project] notice: also enabling "
-                                 "buildTopologySnapshot=true for O(1) sampling "
-                                 "neighbor access (pass buildTopologySnapshot:false "
-                                 "to override)."
-                              << std::endl;
-                }
+            }
+            // A GNN projection gets its topology sidecars by default, whatever
+            // the index set: the sampler reads them instead of the B+Trees, so
+            // the published pipeline needs no separate call to build them.
+            if (gnn_intent && !snapshot_explicit
+                && graph_storage != BPT::GraphStorage::CSR_HYBRID) {
+                build_topology_snapshot = true;
+                std::cerr << "[graph_project] notice: GNN intent detected — "
+                             "building the topology sidecars (topology_fwd.csr, "
+                             "topology_rev.csr and topology_sym.csr); pass "
+                             "buildTopologySnapshot:false to skip them."
+                          << std::endl;
             }
         }
     }
@@ -678,11 +685,40 @@ void ProjectProcedure::execute(ProcedureContext& ctx) {
         throw;
     }
 
+    // Step 10b: bake the undirected slice (topology_sym.csr) from the two
+    // directional sidecars the builder just wrote, so the projection leaves
+    // graph_project with all three topology files and sampling starts from them.
+    // A failed bake leaves the projection valid: gnn_offline_sample bakes the
+    // slice itself when it is missing. Its time is part of projectMillis.
+    int64_t sym_ms = 0;
+#ifdef ENABLE_GNN
+    if (cfg.build_topology_snapshot) {
+        const auto t_sym = std::chrono::steady_clock::now();
+        try {
+            GQL::ProjectionStorage storage(db_folder + "/projections/" + graph_name, db_folder);
+            storage.open();
+            if (storage.get_from_to_edge_index() != nullptr
+                && storage.get_to_from_edge_index() != nullptr) {
+                bool refused = false;
+                mdb::gnn::build_symmetric_snapshot(storage, /*verify=*/false,
+                                                   /*verify_sample=*/0, &refused);
+            }
+        } catch (const std::exception& e) {
+            std::cerr << "[graph_project] topology_sym.csr bake failed: " << e.what()
+                      << " — gnn_offline_sample will build it" << std::endl;
+        }
+        sym_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                     std::chrono::steady_clock::now() - t_sym).count();
+        std::cerr << "[graph_project] baked topology_sym.csr in " << sym_ms << " ms"
+                  << std::endl;
+    }
+#endif
+
     // Step 11: Yield results
     ctx.yield("graphName", ctx.create_string(graph_name));
     ctx.yield("nodeCount", ctx.create_int(static_cast<int64_t>(stats.node_count)));
     ctx.yield("relationshipCount", ctx.create_int(static_cast<int64_t>(stats.relationship_count)));
-    ctx.yield("projectMillis", ctx.create_int(stats.duration_ms.count()));
+    ctx.yield("projectMillis", ctx.create_int(stats.duration_ms.count() + sym_ms));
 
     // GNN extension yields (populated by builder during finalize)
     ctx.yield("featureDim", ctx.create_int(static_cast<int64_t>(stats.feature_dim)));
