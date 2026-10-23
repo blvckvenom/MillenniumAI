@@ -287,6 +287,7 @@ private:
         BPT::LeafFormat leaf_format;                      ///< `leafFormat` (default BITSET)
         BPT::GraphStorage graph_storage;                  ///< `graphStorage` (default BTREE)
         bool build_topology_snapshot;                     ///< `buildTopologySnapshot` (default false)
+        bool build_symmetric_snapshot;                    ///< `buildSymmetricSnapshot` (default true with GNN intent)
     };
 
     /// Parse the optional configuration map (argument index 3) into a

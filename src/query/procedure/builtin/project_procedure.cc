@@ -207,13 +207,12 @@ void flatten_relationship_projection(
 }
 
 // Computes the `topologySnapshotBytes` yield: the combined byte size of the
-// two mmap-backed CSR sidecar files (topology_fwd.csr and topology_rev.csr)
-// produced by the builder when buildTopologySnapshot=true. Reports 0 when the
-// flag was false, when neither direction was eligible (the active IndexSet
-// lacked both edge indexes), or when stat'ing the files fails for any reason
-// (filesystem errors are swallowed here — the projection itself is the real
-// build product). Assumes the build already finalized under
-// <db_folder>/projections/<graph_name>.
+// mmap-backed CSR sidecar files graph_project wrote: topology_fwd.csr and
+// topology_rev.csr when buildTopologySnapshot=true, and topology_sym.csr when
+// the undirected slice was baked. Reports 0 when none was written, or when
+// stat'ing the files fails for any reason (filesystem errors are swallowed
+// here — the projection itself is the real build product). Assumes the build
+// already finalized under <db_folder>/projections/<graph_name>.
 int64_t compute_topology_snapshot_bytes(
     const std::string& db_folder,
     const std::string& graph_name)
@@ -221,19 +220,15 @@ int64_t compute_topology_snapshot_bytes(
     int64_t snapshot_bytes = 0;
     try {
         std::string proj_dir = db_folder + "/projections/" + graph_name;
-        std::filesystem::path fwd = std::filesystem::path(proj_dir) / "topology_fwd.csr";
-        std::filesystem::path rev = std::filesystem::path(proj_dir) / "topology_rev.csr";
         std::error_code ec;
-        if (std::filesystem::exists(fwd, ec)) {
-            auto sz = std::filesystem::file_size(fwd, ec);
-            if (!ec) {
-                snapshot_bytes += static_cast<int64_t>(sz);
-            }
-        }
-        if (std::filesystem::exists(rev, ec)) {
-            auto sz = std::filesystem::file_size(rev, ec);
-            if (!ec) {
-                snapshot_bytes += static_cast<int64_t>(sz);
+        for (const char* name : {"topology_fwd.csr", "topology_rev.csr",
+                                 "topology_sym.csr"}) {
+            const std::filesystem::path p = std::filesystem::path(proj_dir) / name;
+            if (std::filesystem::exists(p, ec)) {
+                auto sz = std::filesystem::file_size(p, ec);
+                if (!ec) {
+                    snapshot_bytes += static_cast<int64_t>(sz);
+                }
             }
         }
     } catch (...) {
@@ -311,8 +306,11 @@ ProjectProcedure::ParsedConfig ProjectProcedure::parse_config_options(ProcedureC
     // byte-identical on disk. The flag is parsed below from the config map;
     // non-bool values raise QueryException.
     bool build_topology_snapshot = false;
-    // Track whether the caller explicitly set buildTopologySnapshot.
-    bool snapshot_explicit = false;
+    // Undirected slice (topology_sym.csr), the only sidecar the GPU sampler of
+    // an UNDIRECTED sample reads. On by default for a GNN projection; the
+    // `buildSymmetricSnapshot` key overrides it either way.
+    bool build_symmetric_snapshot = false;
+    bool symmetric_explicit = false;
 
     // Keep config_holder alive so config_dict pointer remains valid
     std::unique_ptr<Dictionary> config_holder;
@@ -430,7 +428,6 @@ ProjectProcedure::ParsedConfig ProjectProcedure::parse_config_options(ProcedureC
             bool found = false;
             ObjectId v = get_value_from_dict(
                 config_dict, "buildTopologySnapshot", found);
-            snapshot_explicit = found;
             if (found) {
                 auto t = GQL_OID::get_type(v);
                 if (t != GQL_OID::Type::BOOL) {
@@ -439,6 +436,20 @@ ProjectProcedure::ParsedConfig ProjectProcedure::parse_config_options(ProcedureC
                         "be a boolean (true or false).");
                 }
                 build_topology_snapshot = Common::Conversions::unpack_bool(v);
+            }
+        }
+        {
+            bool found = false;
+            ObjectId v = get_value_from_dict(
+                config_dict, "buildSymmetricSnapshot", found);
+            symmetric_explicit = found;
+            if (found) {
+                if (GQL_OID::get_type(v) != GQL_OID::Type::BOOL) {
+                    throw QueryException(
+                        "Configuration value for 'buildSymmetricSnapshot' must "
+                        "be a boolean (true or false).");
+                }
+                build_symmetric_snapshot = Common::Conversions::unpack_bool(v);
             }
         }
 
@@ -477,18 +488,23 @@ ProjectProcedure::ParsedConfig ProjectProcedure::parse_config_options(ProcedureC
                              "Pass indexSet explicitly to override."
                           << std::endl;
             }
-            // A GNN projection gets its topology sidecars by default, whatever
-            // the index set: the sampler reads them instead of the B+Trees, so
-            // the published pipeline needs no separate call to build them.
-            if (gnn_intent && !snapshot_explicit
+            // A GNN projection gets the undirected slice by default, whatever
+            // the index set: the GPU sampler of an UNDIRECTED sample reads it
+            // instead of the B+Trees, so the published pipeline needs no
+            // separate call to build it. The directional sidecars are written
+            // only when buildTopologySnapshot asks for them.
+            if (gnn_intent && !symmetric_explicit
                 && graph_storage != BPT::GraphStorage::CSR_HYBRID) {
-                build_topology_snapshot = true;
+                build_symmetric_snapshot = true;
                 std::cerr << "[graph_project] notice: GNN intent detected — "
-                             "building the topology sidecars (topology_fwd.csr, "
-                             "topology_rev.csr and topology_sym.csr); pass "
-                             "buildTopologySnapshot:false to skip them."
+                             "building the undirected topology slice "
+                             "(topology_sym.csr); pass "
+                             "buildSymmetricSnapshot:false to skip it."
                           << std::endl;
             }
+        }
+        if (graph_storage == BPT::GraphStorage::CSR_HYBRID) {
+            build_symmetric_snapshot = false;
         }
     }
 
@@ -506,6 +522,7 @@ ProjectProcedure::ParsedConfig ProjectProcedure::parse_config_options(ProcedureC
     parsed.leaf_format = leaf_format;
     parsed.graph_storage = graph_storage;
     parsed.build_topology_snapshot = build_topology_snapshot;
+    parsed.build_symmetric_snapshot = build_symmetric_snapshot;
     return parsed;
 }
 
@@ -685,14 +702,14 @@ void ProjectProcedure::execute(ProcedureContext& ctx) {
         throw;
     }
 
-    // Step 10b: bake the undirected slice (topology_sym.csr) from the two
-    // directional sidecars the builder just wrote, so the projection leaves
-    // graph_project with all three topology files and sampling starts from them.
-    // A failed bake leaves the projection valid: gnn_offline_sample bakes the
-    // slice itself when it is missing. Its time is part of projectMillis.
+    // Step 10b: bake the undirected slice (topology_sym.csr), from the
+    // directional sidecars when the builder wrote them and otherwise from the
+    // two edge-index leaves, so sampling starts from it. A failed bake leaves
+    // the projection valid: gnn_offline_sample bakes the slice itself when it
+    // is missing. Its time is part of projectMillis.
     int64_t sym_ms = 0;
 #ifdef ENABLE_GNN
-    if (cfg.build_topology_snapshot) {
+    if (cfg.build_symmetric_snapshot) {
         const auto t_sym = std::chrono::steady_clock::now();
         try {
             GQL::ProjectionStorage storage(db_folder + "/projections/" + graph_name, db_folder);
