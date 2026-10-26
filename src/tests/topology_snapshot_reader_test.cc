@@ -56,7 +56,16 @@ namespace {
 
 class TopologySnapshotReaderTest : public ::testing::Test {
 protected:
+    // These tests describe the uint64 layout. The writer picks the uint32 layout
+    // by default whenever the ids fit, and MDB_GNN_TOPOLOGY_UINT32=0 keeps the
+    // uint64 one, so the fixture sets it for every test and restores the prior
+    // value afterwards. Tests of the uint32 layout override it locally.
     void SetUp() override {
+        if (const char* prev = std::getenv("MDB_GNN_TOPOLOGY_UINT32")) {
+            had_width_env_ = true;
+            width_env_     = prev;
+        }
+        ::setenv("MDB_GNN_TOPOLOGY_UINT32", "0", /*overwrite=*/1);
         auto base = std::filesystem::temp_directory_path();
         std::random_device rd;
         std::mt19937_64 rng(rd());
@@ -71,6 +80,11 @@ protected:
     }
 
     void TearDown() override {
+        if (had_width_env_) {
+            ::setenv("MDB_GNN_TOPOLOGY_UINT32", width_env_.c_str(), 1);
+        } else {
+            ::unsetenv("MDB_GNN_TOPOLOGY_UINT32");
+        }
         if (!dir_.empty()) {
             std::error_code ec;
             std::filesystem::remove_all(dir_, ec);
@@ -100,6 +114,8 @@ protected:
     }
 
     std::filesystem::path dir_;
+    bool                  had_width_env_ = false;
+    std::string           width_env_;
 };
 
 ObjectId oid(uint64_t v) { return ObjectId(v); }
@@ -687,20 +703,21 @@ TEST_F(TopologySnapshotReaderTest, MoveSemanticsPreserveData) {
 
 // ===========================================================================
 // Narrow (uint32) topology sidecar layout — round-trip + losslessness vs the
-// default uint64 layout. When the MDB_GNN_TOPOLOGY_UINT32 environment variable
-// is set, the writer strips the 8-bit ObjectId type tag from each node and
-// edge id, stores only the lower 32 bits, and records the type tag once in
-// the sidecar header. On read, the reader reconstructs the full tagged
+// uint64 layout. In the narrow layout (the default when the ids fit, or with
+// MDB_GNN_TOPOLOGY_UINT32=1) the writer strips the 8-bit ObjectId type tag from
+// each node and edge id, stores only the lower 32 bits, and records the type
+// tag once in the sidecar header. On read, the reader reconstructs the full tagged
 // ObjectId by OR-ing the stored tag back in — achieving lossless round-trip
 // at roughly half the sidecar size. These tests force the narrow layout via a
 // RAII environment guard and verify that copy_neighbors / copy_edge_ids return
-// byte-identical tagged values compared with the default wide layout.
+// byte-identical tagged values compared with the uint64 layout.
 // ===========================================================================
 
 namespace {
 
-// Forces the narrow (uint32) writer opt-in for the test's duration; restores
-// the prior env on teardown so sibling tests stay on the default wide layout.
+// Forces the narrow (uint32) writer layout for the test's duration; restores
+// the prior env on teardown so sibling tests stay on the uint64 layout the
+// fixture pins.
 class NarrowEnvGuard {
 public:
     NarrowEnvGuard() {
@@ -756,7 +773,7 @@ TEST_F(TopologySnapshotReaderTest, NarrowRoundTripLosslessVsWide) {
     const auto narrow_dir = dir_ / "narrow";
     const auto wide_dir   = dir_ / "wide";
     { NarrowEnvGuard g; build(narrow_dir); }
-    build(wide_dir);  // env restored → wide layout
+    build(wide_dir);  // env restored to the fixture's "0" → wide layout
 
     auto rn = TopologySnapshotReader::open(
         narrow_dir, TopologySnapshotReader::Direction::FORWARD);
@@ -897,12 +914,36 @@ TEST_F(TopologySnapshotReaderTest, NarrowInconsistentDstTagThrows) {
         std::runtime_error);
 }
 
-// The default (env unset) layout stays wide even for a small graph — proves
-// the narrow path is strictly opt-in and the legacy layout is unchanged.
-TEST_F(TopologySnapshotReaderTest, DefaultLayoutStaysWideWithoutOptIn) {
-    ::unsetenv("MDB_GNN_TOPOLOGY_UINT32");  // ensure clean default
+// With the variable unset, a small graph gets the uint32 layout: the default
+// is narrow whenever the ids fit. The zero-copy uint64 span is unavailable
+// there and the width-agnostic copy restores the tagged ObjectId.
+TEST_F(TopologySnapshotReaderTest, DefaultLayoutIsNarrowWhenIdsFit) {
+    ::unsetenv("MDB_GNN_TOPOLOGY_UINT32");
     write_fake_source_leaf(TopologySnapshotWriter::Direction::FORWARD,
-                           "default-wide-payload");
+                           "default-narrow-payload");
+    TopologySnapshotWriter w(dir_, TopologySnapshotWriter::Direction::FORWARD,
+                             /*num_nodes=*/2, /*degrees=*/{1, 0},
+                             /*include_edge_ids=*/false);
+    w.append_edge(oid(0), oid(kDstTag | 1), ObjectId());
+    w.finalize();
+
+    auto r = TopologySnapshotReader::open(
+        dir_, TopologySnapshotReader::Direction::FORWARD);
+    ASSERT_TRUE(r.has_data());
+    EXPECT_EQ(r.id_width(), kTopologySnapshotIdWidthNarrow);
+    std::vector<uint64_t> n0;
+    r.copy_neighbors(0, n0);
+    ASSERT_EQ(n0.size(), 1u);
+    EXPECT_EQ(n0[0], kDstTag | 1);
+    EXPECT_THROW(r.neighbors(0), TopologySnapshotFormatError);
+}
+
+// MDB_GNN_TOPOLOGY_UINT32=0 keeps the uint64 layout, whose zero-copy span
+// holds the full tagged ObjectId.
+TEST_F(TopologySnapshotReaderTest, ZeroOptOutKeepsWideLayout) {
+    ::setenv("MDB_GNN_TOPOLOGY_UINT32", "0", /*overwrite=*/1);
+    write_fake_source_leaf(TopologySnapshotWriter::Direction::FORWARD,
+                           "opt-out-wide-payload");
     TopologySnapshotWriter w(dir_, TopologySnapshotWriter::Direction::FORWARD,
                              /*num_nodes=*/2, /*degrees=*/{1, 0},
                              /*include_edge_ids=*/false);
@@ -913,7 +954,6 @@ TEST_F(TopologySnapshotReaderTest, DefaultLayoutStaysWideWithoutOptIn) {
         dir_, TopologySnapshotReader::Direction::FORWARD);
     ASSERT_TRUE(r.has_data());
     EXPECT_EQ(r.id_width(), kTopologySnapshotIdWidth);
-    // Wide layout keeps the full tagged ObjectId in the zero-copy span.
     auto n0 = r.neighbors(0);
     ASSERT_EQ(n0.size(), 1u);
     EXPECT_EQ(n0[0], kDstTag | 1);

@@ -19,6 +19,7 @@
 //   - Parallel reader safety.
 
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -48,7 +49,16 @@ namespace {
 // Creates a hermetic, unique temporary directory. Cleaned in TearDown.
 class TopologySnapshotWriterTest : public ::testing::Test {
 protected:
+    // The directional tests describe the uint64 layout. The writer picks the
+    // uint32 layout by default whenever the ids fit, and MDB_GNN_TOPOLOGY_UINT32=0
+    // keeps the uint64 one, so the fixture sets it for every test and restores
+    // the prior value afterwards. The symmetric writer is narrow either way.
     void SetUp() override {
+        if (const char* prev = std::getenv("MDB_GNN_TOPOLOGY_UINT32")) {
+            had_width_env_ = true;
+            width_env_     = prev;
+        }
+        ::setenv("MDB_GNN_TOPOLOGY_UINT32", "0", /*overwrite=*/1);
         auto base = std::filesystem::temp_directory_path();
         std::random_device rd;
         // Re-seed between tests to avoid collisions if two test cases run in
@@ -65,6 +75,11 @@ protected:
     }
 
     void TearDown() override {
+        if (had_width_env_) {
+            ::setenv("MDB_GNN_TOPOLOGY_UINT32", width_env_.c_str(), 1);
+        } else {
+            ::unsetenv("MDB_GNN_TOPOLOGY_UINT32");
+        }
         if (!dir_.empty()) {
             std::error_code ec;
             std::filesystem::remove_all(dir_, ec);  // best-effort
@@ -122,6 +137,8 @@ protected:
     }
 
     std::filesystem::path dir_;
+    bool                  had_width_env_ = false;
+    std::string           width_env_;
 };
 
 // Shorthand.
