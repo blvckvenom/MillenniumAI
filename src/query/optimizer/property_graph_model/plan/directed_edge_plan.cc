@@ -5,6 +5,9 @@
 #include "query/executor/binding_iter/edge_direction_left.h"
 #include "query/executor/binding_iter/edge_direction_right.h"
 #include "query/executor/binding_iter/index_scan.h"
+#include "graph_models/gql/projection/projection_query_context.h"
+#include "query/executor/binding_iter/empty_binding_iter.h"
+#include "query/query_context.h"
 
 using namespace GQL;
 
@@ -59,6 +62,19 @@ void DirectedEdgePlan::set_input_vars(const std::set<VarId>& input_vars)
 
 std::unique_ptr<BindingIter> DirectedEdgePlan::get_binding_iter() const
 {
+    // A directed pattern matches no undirected edge. A projection keeps its
+    // undirected edges in the same from_to_edge and to_from_edge indexes as
+    // the directed ones, so when every edge of the projection is undirected
+    // the scans below would return them all; the answer is empty instead. A
+    // projection mixing both kinds still returns its undirected edges here.
+    auto& qctx = get_query_ctx();
+    if (qctx.is_using_projection() && qctx.projection_ctx && qctx.projection_ctx->storage) {
+        auto& storage = *qctx.projection_ctx->storage;
+        if (storage.get_directed_edge_count() == 0 && storage.get_undirected_edge_count() > 0) {
+            return std::make_unique<EmptyBindingIter>();
+        }
+    }
+
     std::array<std::unique_ptr<ScanRange>, 3> ranges;
     if (edge_assigned) {
         ranges[0] = ScanRange::get(edge, edge_assigned);

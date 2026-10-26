@@ -6,6 +6,7 @@
 #include "query/executor/binding_iter/edge_direction_undirected.h"
 #include "query/executor/binding_iter/index_scan.h"
 #include "query/executor/binding_iter/union.h"
+#include "query/optimizer/property_graph_model/plan/projection_edge_iter.h"
 
 using namespace GQL;
 
@@ -53,6 +54,14 @@ void AnyDirectionEdgePlan::set_input_vars(const std::set<VarId>& input_vars)
 
 std::unique_ptr<BindingIter> AnyDirectionEdgePlan::get_binding_iter() const
 {
+    if (get_query_ctx().is_using_projection()) {
+        // A projection stores each edge once and keeps no separate index for
+        // undirected edges; the scans below assume the main graph's layout.
+        return projection_edge_pattern_iter(
+            edge, from, to, direction_var, edge_assigned, from_assigned, to_assigned, false
+        );
+    }
+
     if (edge_assigned) {
         std::array<std::unique_ptr<ScanRange>, 3> ranges_right;
         ranges_right[0] = ScanRange::get(edge, edge_assigned);

@@ -1,0 +1,5 @@
+USE eo_und
+MATCH (x)
+WHERE element_id(x) = '_n1'
+MATCH (x)-[:CITES]-(m)
+RETURN count(*) AS n_rows

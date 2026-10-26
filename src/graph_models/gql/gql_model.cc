@@ -449,18 +449,12 @@ BPlusTree<3>& GQLModel::get_edge_n1_n2() {
             throw QueryException("Projection context not loaded for '" + ctx.active_projection + "'");
         }
         if (!ctx.projection_ctx->edge_n1_n2_index) {
-            // Fallback to from_to_edge_index for older projections without edge_n1_n2_index.
-            // If that too is absent (e.g. GNN_MINIMAL would still contain it, but a
-            // hypothetical preset without FROM_TO_EDGE would not), surface the
-            // richer missing-index diagnostic naming the preferred edge_n1_n2 index.
-            logger.debug() << "edge_n1_n2_index not available, falling back to from_to_edge_index";
-            if (!ctx.projection_ctx->from_to_edge_index) {
-                throw QueryException(make_missing_index_message(
-                    ctx.active_projection,
-                    GQL::ProjectionIndex::EDGE_N1_N2,
-                    ctx.projection_ctx->index_set));
-            }
-            return *ctx.projection_ctx->from_to_edge_index;
+            // No substitute: from_to_edge orders its records (from, to, edge)
+            // and a scan that expects (edge, n1, n2) would read it as noise.
+            throw QueryException(make_missing_index_message(
+                ctx.active_projection,
+                GQL::ProjectionIndex::EDGE_N1_N2,
+                ctx.projection_ctx->index_set));
         }
         return *ctx.projection_ctx->edge_n1_n2_index;
     }

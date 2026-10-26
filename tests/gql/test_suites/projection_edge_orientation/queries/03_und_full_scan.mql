@@ -1,0 +1,3 @@
+USE eo_und
+MATCH (a)-[e:CITES]-(b)
+RETURN count(*) AS n_rows, count(DISTINCT e) AS n_edges

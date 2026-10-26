@@ -1,0 +1,3 @@
+CALL graph_project('eo_nat', 'Paper', 'CITES', {orientation: 'NATURAL'})
+YIELD graphName, relationshipCount
+RETURN graphName, relationshipCount

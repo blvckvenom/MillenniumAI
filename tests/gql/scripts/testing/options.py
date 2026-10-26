@@ -63,6 +63,7 @@ TEST_SUITES: list[str] = [
     "projection_advanced",
     "projection_adaptive_buffer",
     "projection_no_labels",
+    "projection_edge_orientation",
     "list_exprs",
 ]
 

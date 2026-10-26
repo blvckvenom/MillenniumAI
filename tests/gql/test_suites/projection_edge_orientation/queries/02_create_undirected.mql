@@ -1,0 +1,3 @@
+CALL graph_project('eo_und', 'Paper', 'CITES', {orientation: 'UNDIRECTED'})
+YIELD graphName, relationshipCount
+RETURN graphName, relationshipCount

@@ -1,0 +1,3 @@
+USE eo_nat
+MATCH (a)-[e:CITES]->(b)
+RETURN count(*) AS n_rows

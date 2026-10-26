@@ -301,8 +301,22 @@ graphName,relationshipCount
 **Interpretación honesta:** los tres modos reportan `relationshipCount = 50`.
 El campo cuenta aristas lógicas materializadas, no *slots* físicos. La
 diferencia aparece al consultar con `USE`: `NATURAL` matchea
-`(a)-[e]->(b)`; `REVERSE` matchea `(b)-[e]->(a)`; `UNDIRECTED` matchea en
-ambas direcciones usando `~[e]~`.
+`(a)-[e]->(b)`; `REVERSE` matchea `(b)-[e]->(a)`; `UNDIRECTED` no matchea
+ningún patrón dirigido y sí `(a)-[e]-(b)` y `(a)~[e]~(b)`.
+
+Una proyección guarda cada arista **una sola vez** (la no dirigida en orden
+canónico, el id menor primero; la dirigida tal como se escribió) y los dos
+índices `from_to_edge` y `to_from_edge` llevan ese registro en los dos
+órdenes. Un patrón de cualquier dirección o no dirigido devuelve, como en el
+grafo principal, **las dos orientaciones de cada arista**: `MATCH (a)-[e]-(b)
+RETURN count(*)` da el doble de `relationshipCount`, y anclar `a` o anclar `b`
+en un nodo da su grado en los dos casos. Con etiqueta en la arista
+(`-[:CITES]-`) el plan busca por arista y necesita el índice `edge_n1_n2`,
+que solo construye `indexSet: 'ALL'`; sin etiqueta el patrón se resuelve con
+`from_to_edge` y `to_from_edge` y funciona también sobre `GNN_MINIMAL`
+(desde 2026-09-22; antes el patrón con etiqueta perdía las aristas
+almacenadas en la otra orientación y el patrón sin etiqueta contaba cada
+arista tres veces).
 
 ### Overhead de storage
 

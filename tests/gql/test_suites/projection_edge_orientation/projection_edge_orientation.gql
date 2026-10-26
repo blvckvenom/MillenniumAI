@@ -1,0 +1,12 @@
+// Four papers; N1 is cited by N0, N2 and N3 and cites N2, so N1 has degree 4
+// and one reciprocal pair (N1<->N2). Projected UNDIRECTED, every edge is stored
+// once in canonical order; the queries check that both orientations are still
+// answered, whichever endpoint the pattern anchors.
+N0 :Paper
+N1 :Paper
+N2 :Paper
+N3 :Paper
+N0->N1 :CITES
+N2->N1 :CITES
+N3->N1 :CITES
+N1->N2 :CITES
