@@ -39,4 +39,4 @@ for the pipeline.
 
 To run again the ogbn-papers100M experiment of the AMW 2026 paper, see
 [docs/MillenniumDB.wiki/Reproducing-AMW-2026.md](docs/MillenniumDB.wiki/Reproducing-AMW-2026.md): it explains how to build the `amw2026` release,
-the code the paper measured, or this branch, and lists every query of the run, in order.
+which holds the code of this branch, or this branch itself, and lists every query of the run, in order.

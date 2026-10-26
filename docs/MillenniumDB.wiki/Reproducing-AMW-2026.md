@@ -23,18 +23,19 @@ The work has four stages, each one a query to the server:
 
 ## 2. Which code to use
 
-Two versions of the code run these queries:
+The same code runs these queries in two forms:
 
-- **The amw2026 release** of this repository, file `MillenniumDB-amw2026.tar.gz`. It is the code the paper measured,
-  commit `1ff6b6602bbd48faa1057c222ff68a55b4390ef7`, plus one change: `graph_project` writes the undirected copy of the
-  topology by itself (section 7). Use it to repeat the paper's runs as they were made. The archive holds the complete
-  source, except internal working notes that take no part in the build.
-- **The `main` branch**, which carries later code and the same change to `graph_project`.
+- **The amw2026 release** of this repository, file `MillenniumDB-amw2026.tar.gz`, built from the `main` branch. Besides
+  the four queries of the procedure, it answers the paper's hybrid queries, which combine a search over the embeddings
+  written back by training with a graph pattern: a `CALL` composes with the `MATCH` that follows it, `ELEMENT_ID` names a
+  node or an edge, and an edge pattern over a projection answers both orientations. `graph_project` writes the
+  undirected copy of the topology by itself (section 7). The archive holds the complete source, except editor settings
+  that take no part in the build.
+- **The `main` branch**, which holds the same code.
 
-The two versions read the list of fanouts in opposite orders. The paper writes `[10,15,20]` in the order of DGL and
-DiskGNN, with the hop next to the seeds last. `main` reads that order, so the paper's queries run on it as printed. The
-release reads the list from the seeds outwards, so on the release the same configuration is written `[20,15,10]`.
-Section 8 gives the sampling call for each version.
+Both read the list of fanouts in the order of DGL and DiskGNN, as the paper writes it: `[10,15,20]`, with the hop next
+to the seeds last. The paper's queries run on either as printed. The paper's runs were made on commit
+`1ff6b6602bbd48faa1057c222ff68a55b4390ef7`, an earlier state of this code that read the list from the seeds outwards.
 
 ## 3. Hardware used
 
@@ -159,7 +160,7 @@ RETURN *
 **Step 2. Sampling.** Batches of 1,024 seeds with the official split, the graph treated as undirected, and random seed
 42. The sampler runs on the GPU over the file of section 7.
 
-On `main`, the fanouts are written as in the paper:
+The fanouts are written as in the paper:
 
 ```sql
 CALL gnn_offline_sample(
@@ -177,9 +178,6 @@ CALL gnn_offline_sample(
 YIELD totalBatches, uniqueNodes, sampleContentFp
 RETURN *
 ```
-
-On the release, write `[20,15,10]` in place of `[10,15,20]` and leave the rest as it is. Copying `[10,15,20]` into the
-release samples the other configuration: 10 neighbours next to the seeds and 20 at the third hop.
 
 The runs behind the paper also passed `useFourLevelTopologyStore`, `useAdjacencyCache` and `useL3MmapSidecar` set to
 `true`, which are their default values, and `l1CacheMb: 512` and `l2CacheMb: 6144`, which only size the topology cache
