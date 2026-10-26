@@ -14,9 +14,6 @@ void IndexScan<N>::_begin(Binding& parent_binding)
 template<std::size_t N>
 void IndexScan<N>::_reset()
 {
-    std::array<uint64_t, N> min_ids;
-    std::array<uint64_t, N> max_ids;
-
     for (uint_fast32_t i = 0; i < N; ++i) {
         min_ids[i] = ranges[i]->get_min(*parent_binding);
         max_ids[i] = ranges[i]->get_max(*parent_binding);
@@ -33,14 +30,25 @@ void IndexScan<N>::_reset()
 template<std::size_t N>
 bool IndexScan<N>::_next()
 {
-    auto next = it.next();
-    if (next != nullptr) {
+    while (true) {
+        auto next = it.next();
+        if (next == nullptr) {
+            return false;
+        }
+        bool inside = true;
+        for (uint_fast32_t i = 0; i < N; ++i) {
+            if ((*next)[i] < min_ids[i] || (*next)[i] > max_ids[i]) {
+                inside = false;
+                break;
+            }
+        }
+        if (!inside) {
+            continue;
+        }
         for (uint_fast32_t i = 0; i < N; ++i) {
             ranges[i]->try_assign(*parent_binding, ObjectId((*next)[i]));
         }
         return true;
-    } else {
-        return false;
     }
 }
 

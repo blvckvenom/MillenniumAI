@@ -32,5 +32,14 @@ private:
     BPlusTree<N>& bpt;
     BptIter<N> it;
 
+    // The per-component bounds of the current search. The B+Tree serves the
+    // lexicographic interval [min_ids, max_ids], which is wider than the box
+    // the ranges describe whenever a fixed component follows a free one (an
+    // edge index searched by edge and destination with the source free
+    // returns the edge's tuple whatever its destination). _next() keeps only
+    // the records inside the box.
+    std::array<uint64_t, N> min_ids;
+    std::array<uint64_t, N> max_ids;
+
     Binding* parent_binding;
 };
