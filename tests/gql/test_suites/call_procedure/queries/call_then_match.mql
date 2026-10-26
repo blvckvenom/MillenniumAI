@@ -1,0 +1,3 @@
+CALL graph_exists('nonexistent_projection') YIELD exists
+MATCH (n)
+RETURN n, exists

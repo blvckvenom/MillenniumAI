@@ -597,12 +597,32 @@ void PathBindingIterConstructor::visit(OpCallProcedure& op_call)
     }
 
     // Create CallProcedure binding iterator
-    tmp_iter = std::make_unique<CallProcedure>(
+    auto call_iter = std::make_unique<CallProcedure>(
         op_call.procedure,
         std::move(binding_arguments),
         std::move(yield_pairs),
         op_call.optional
     );
+
+    // A CALL is one primitive statement of a linear query, like a MATCH: what it
+    // yields is bound for every statement that follows, and it sees every variable
+    // bound before it. Two consequences the earlier code missed. First, the yielded
+    // variables enter assigned_vars, so a later pattern that names one of them
+    // (CALL ... YIELD node ... MATCH (node)-[:CITES]-(m)) plans an index lookup
+    // keyed by the bound node instead of an unconstrained scan that re-binds the
+    // variable and yields the cross product of the two statements. Second, when a
+    // statement precedes the CALL, the two are composed as a nested loop join,
+    // the same way visit(OpGraphPatternList) composes a pattern with what came
+    // before it; CallProcedure re-evaluates its arguments on every reset, so the
+    // arguments may name variables of the preceding statement.
+    for (const auto& item : op_call.yield_items) {
+        assigned_vars.insert(item.var);
+    }
+    if (tmp_iter != nullptr) {
+        tmp_iter = std::make_unique<IndexNestedLoopJoin>(std::move(tmp_iter), std::move(call_iter));
+    } else {
+        tmp_iter = std::move(call_iter);
+    }
 }
 
 std::unique_ptr<BindingIter>

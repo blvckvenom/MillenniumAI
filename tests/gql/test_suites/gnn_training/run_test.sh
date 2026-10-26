@@ -674,6 +674,61 @@ else
 fi
 
 # =============================================================================
+# Step 9c: a CALL composes with the statements around it
+# =============================================================================
+# A CALL is one primitive statement of a linear query. What it yields must stay
+# bound for the MATCH that follows (CALL ... YIELD node ... MATCH (node) is a
+# join on node, not a cross product), and a MATCH before the CALL must keep its
+# bindings. Exercised here over embeddings written back by gnn_predict and an
+# HNSW index declared on that property, the shape a hybrid pattern-plus-
+# similarity query takes.
+# =============================================================================
+info "Step 9c: CALL ... YIELD joins with the MATCH that follows, and keeps the bindings of the MATCH before it"
+
+WB_RESULT=$(timeout 120 curl -s -H "Accept:text/csv" -X POST \
+    "http://localhost:$PORT" -d "CALL gnn_predict('cora_s', 'node_features', 'final_model', {
+        writeProperty: 'embedding', exportEmbeddings: false, outputDir: 'predict_wb'
+    }) YIELD nodesWritten RETURN nodesWritten" 2>/dev/null)
+WB_NODES=$(echo "$WB_RESULT" | tail -n 1 | tr -d '[:space:]')
+if [ "$WB_NODES" = "2708" ]; then
+    pass "Composition: gnn_predict wrote the embedding property on 2708 nodes"
+else
+    fail "Composition: gnn_predict writeProperty returned '$WB_NODES' nodes (expected 2708)"
+fi
+
+IDX_RESULT=$(query "CALL gnn_hnsw_create_property('cora_join_idx', 'embedding', {projection: 'cora', metric: 'cosine', seed: 42}) YIELD nodeCount RETURN nodeCount")
+IDX_NODES=$(echo "$IDX_RESULT" | tail -n 1 | tr -d '[:space:]')
+if [ "$IDX_NODES" = "2708" ]; then
+    pass "Composition: HNSW index over the written property covers 2708 nodes"
+else
+    fail "Composition: gnn_hnsw_create_property returned '$IDX_NODES' (expected 2708)"
+fi
+
+# (a) the yielded variable named again in the next MATCH: k rows, not k x |V|
+JOIN_ROWS=$(query "USE cora CALL gnn_hnsw_search('cora_join_idx', 163, 5, 64) YIELD node, nodeId, distance MATCH (node) RETURN count(*)" | tail -n 1 | tr -d '[:space:]')
+if [ "$JOIN_ROWS" = "5" ]; then
+    pass "Composition: CALL ... YIELD node MATCH (node) returns the 5 yielded rows"
+else
+    fail "Composition: CALL ... YIELD node MATCH (node) returned $JOIN_ROWS rows (expected 5; 13540 is the cross product)"
+fi
+
+# (b) the same join written with an explicit equality must agree
+EQ_ROWS=$(query "USE cora CALL gnn_hnsw_search('cora_join_idx', 163, 5, 64) YIELD node, nodeId, distance MATCH (x) WHERE x = node RETURN count(*)" | tail -n 1 | tr -d '[:space:]')
+if [ "$EQ_ROWS" = "5" ]; then
+    pass "Composition: MATCH (x) WHERE x = node agrees (5 rows)"
+else
+    fail "Composition: MATCH (x) WHERE x = node returned $EQ_ROWS rows (expected 5)"
+fi
+
+# (c) a MATCH before the CALL: one call per outer row, bindings kept
+PRE_ROWS=$(query "USE cora MATCH (n) CALL gnn_hnsw_search('cora_join_idx', 163, 1, 64) YIELD nodeId RETURN count(n)" | tail -n 1 | tr -d '[:space:]')
+if [ "$PRE_ROWS" = "2708" ]; then
+    pass "Composition: MATCH (n) CALL ... keeps n bound on all 2708 rows"
+else
+    fail "Composition: MATCH (n) CALL ... RETURN count(n) gave $PRE_ROWS (expected 2708)"
+fi
+
+# =============================================================================
 # Summary
 # =============================================================================
 echo ""
