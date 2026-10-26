@@ -96,6 +96,11 @@ public:
         tmp = std::make_unique<ExprLabels>(expr.var, expr.type);
     }
 
+    void visit(ExprElementId& expr)
+    {
+        tmp = std::make_unique<ExprElementId>(expr.var);
+    }
+
     void visit(ExprProperties& expr)
     {
         tmp = std::make_unique<ExprProperties>(expr.var, expr.type);

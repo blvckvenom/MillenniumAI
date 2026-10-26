@@ -56,6 +56,7 @@ TEST_SUITES: list[str] = [
     "path_binding",
     "group_by",
     "call_procedure",
+    "element_id",
     "projection_native",
     "projection_properties",
     "projection_comprehensive",

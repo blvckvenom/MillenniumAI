@@ -2305,6 +2305,14 @@ std::any QueryVisitor::visitLabelsFunction(GQLParser::LabelsFunctionContext* ctx
     return 0;
 }
 
+std::any QueryVisitor::visitElementIdFunction(GQLParser::ElementIdFunctionContext* ctx)
+{
+    LOG_VISITOR
+    VarId var = get_query_ctx().get_or_create_var(ctx->variable()->getText());
+    current_expr = std::make_unique<ExprElementId>(var);
+    return 0;
+}
+
 std::any QueryVisitor::visitPropertiesFunction(GQLParser::PropertiesFunctionContext* ctx)
 {
     LOG_VISITOR

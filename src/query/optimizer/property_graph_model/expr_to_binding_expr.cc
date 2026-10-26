@@ -526,6 +526,11 @@ void ExprToBindingExpr::visit(ExprLabels& expr)
     }
 }
 
+void ExprToBindingExpr::visit(ExprElementId& expr)
+{
+    tmp = std::make_unique<BindingExprElementId>(expr.var);
+}
+
 void ExprToBindingExpr::visit(ExprCast& expr)
 {
     expr.expr->accept_visitor(*this);

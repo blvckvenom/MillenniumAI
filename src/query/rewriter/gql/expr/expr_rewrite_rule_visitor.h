@@ -463,6 +463,7 @@ public:
     void visit(GQL::ExprVar&) override { }
     void visit(GQL::ExprProperty&) override { }
     void visit(GQL::ExprLabels&) override { }
+    void visit(GQL::ExprElementId&) override { }
     void visit(GQL::ExprProperties&) override { }
 
 private:

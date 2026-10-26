@@ -455,6 +455,11 @@ void ExprPrinter::visit(ExprLabels& expr)
     os << "LABELS(" << expr.var << ")";
 }
 
+void ExprPrinter::visit(ExprElementId& expr)
+{
+    os << "ELEMENT_ID(" << expr.var << ")";
+}
+
 void ExprPrinter::visit(ExprProperties& expr)
 {
     os << "PROPERTIES(" << expr.var << ")";

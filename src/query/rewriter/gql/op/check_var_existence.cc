@@ -75,6 +75,9 @@ void CheckVarExistence::visit(GQL::OpReturn& op_return)
 
     std::set<VarId> expr_variables;
     for (auto& item : op_return.return_items) {
+        if (item.expr == nullptr) {
+            throw QuerySemanticException("RETURN item has no expression: the parser accepted a construct the query builder does not support");
+        }
         expr_variables.merge(item.expr->get_all_vars());
     }
     check_expr_variables(expr_variables);

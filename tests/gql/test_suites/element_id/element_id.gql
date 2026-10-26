@@ -1,0 +1,6 @@
+N0 :Person name:"0" age:10
+N1 :Person name:"1" age:11
+N2 :Person name:"2" age:12
+N0->N1 :Knows :simple name:"0->1"
+N0->N2 :Knows :simple name:"0->2"
+N2->N2 :Loops :simple name:"2->2"
