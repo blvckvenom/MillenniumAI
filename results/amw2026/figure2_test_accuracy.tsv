@@ -1,0 +1,20 @@
+# Backs: Figure 2, top right (test accuracy at the best-validation epoch of the ten
+# sampling-seed runs; x position = rank of the seed in ascending order) and the MillenniumDB
+# ogbn-papers100M cell of Table 1. Same values as papers100m_training_runs.tsv.
+# Summary rows: mean and sample SD over the ten runs. The dashed reference lines of the figure are
+# DiskGNN's published values: test 0.6591 and best validation 0.6908 (the CSV
+# offgs_plot/offgs_data/acc/offline_ogbn-papers100M_10,15,20_SAGE_256_0.2_1.0.csv of the DiskGNN
+# repository at commit 2a6e1f5, last row: best validation 69.08, test at best validation 65.91).
+x	sampling_seed	test_acc_at_best_val	best_val_acc	best_val_epoch_0based
+1	7	0.65956	0.69267	36
+2	42	0.65762	0.69094	37
+3	123	0.65811	0.68889	42
+4	133	0.65834	0.69035	38
+5	555	0.65698	0.69050	38
+6	777	0.65829	0.69215	41
+7	1001	0.65659	0.69038	28
+8	2024	0.65912	0.69078	38
+9	4242	0.65726	0.69032	42
+10	31337	0.65753	0.69015	46
+mean		0.6579	0.6907	
+sd		0.0009	0.0011	

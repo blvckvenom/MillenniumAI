@@ -1,0 +1,10 @@
+# Backs: the OOM cells of Tables 1 and 2, the paragraph 'Scale', and the DiskGNN reference
+# values of Table 1 and Figure 2. One row per observed outcome on ogbn-papers100M.
+# All runs on the same desktop as MillenniumDB (30 GiB of RAM available, 16 GB GPU).
+system	outcome	stage_reached	detail
+PyG	out of memory	before completing the first epoch	killed by the Linux kernel's OOM killer in two attempts (anonymous resident memory about 30 GB); the run configuration was not recorded
+DGL 2.5	out of memory	dataset loading (DglNodePropPredDataset), before the first epoch	killed by the kernel's OOM killer 61 s after start, inside a systemd user scope, while loading the graph and features; the script configured SAGEConv mean, hidden 256, fanouts 10,15,20, batch 1024, undirected graph, official splits
+Neo4j GDS 2026.06	import succeeds	neo4j-admin database import full	111,059,956 nodes and 1,615,685,872 relationships in 14 min 55 s (14.9 min), peak 2.697 GiB
+Neo4j GDS 2026.06	topology projection succeeds	gds.graph.project, topology only, undirected	3,231,371,744 relationships in 279,760 ms (280 s)
+Neo4j GDS 2026.06	out of memory	gds.graph.project with the feature property	java.lang.OutOfMemoryError: Java heap space after 56 s, with the heap set to 24 GB
+DiskGNN (published)	reference values		test 0.6591 and best validation 0.6908, read from the last row of offgs_plot/offgs_data/acc/offline_ogbn-papers100M_10,15,20_SAGE_256_0.2_1.0.csv in the DiskGNN repository (best validation 69.08, test at best validation 65.91); measured by its authors on a 748 GB server

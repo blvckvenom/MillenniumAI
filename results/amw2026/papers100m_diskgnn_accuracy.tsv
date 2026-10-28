@@ -1,0 +1,21 @@
+# Backs: the DiskGNN ogbn-papers100M cell of Table 1 (0.6504) and the sentence 'On our desktop,
+# a single DiskGNN run reaches only 0.6504'.
+# DiskGNN at commit 2a6e1f5, unmodified, 50 epochs with its own example settings for
+# ogbn-papers100M (GraphSAGE, hidden 256, dropout 0.2, fanouts 10,15,20, batch 1024, default
+# 5 GB feature cache: 2e9 bytes GPU + 3e9 bytes host). DiskGNN's evaluator keeps the whole feature
+# matrix in pinned memory and is killed on this machine, so its checkpoints were scored by an
+# external script every fifth epoch with node-wise sampled inference at the training fanouts.
+# One row per scored checkpoint. epoch is zero-based as DiskGNN numbers it. The reported value is
+# the test accuracy of the row with the highest validation accuracy (epoch 39: val 0.684, test
+# 0.6504). Validation and test node counts are the official ogbn-papers100M splits.
+epoch	val_acc	test_acc	val_nodes	test_nodes
+4	0.658	0.6271	125265	214338
+9	0.6767	0.6426	125265	214338
+14	0.6781	0.6462	125265	214338
+19	0.6694	0.6452	125265	214338
+24	0.682	0.6534	125265	214338
+29	0.6771	0.6495	125265	214338
+34	0.6825	0.6539	125265	214338
+39	0.684	0.6504	125265	214338
+44	0.6736	0.6477	125265	214338
+49	0.6782	0.6449	125265	214338

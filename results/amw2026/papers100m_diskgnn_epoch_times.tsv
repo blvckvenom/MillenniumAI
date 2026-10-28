@@ -1,0 +1,74 @@
+# Backs: the DiskGNN ogbn-papers100M Training cell of Table 2 (51.4 min = sum of the 50 epoch
+# times / 60), and the sentence 'DiskGNN averages 62 s per epoch with its default 5 GB cache;
+# measured cold over three epochs, its epoch time falls from 81 s at 5 GB to 63 s at 10 GB and
+# 41 s at 15 GB'.
+# epoch_s is the 'Epoch Time' DiskGNN's trainer logs for each epoch (zero-based). 62 s is the mean
+# of the 50-epoch run (61.66 s). The cold-sweep values of the text are the mean over the three
+# epochs of each sweep run as DiskGNN prints it ('Avg Epoch Time': 80.9, 63.0, 41.2 s); each sweep
+# run cleared DiskGNN's packed cache, packed it again at that size and trained right after.
+# Cache sizes: DiskGNN's gpu_cache_size and cpu_cache_size arguments, in bytes.
+series	gpu_cache_bytes	host_cache_bytes	epoch	epoch_s
+50-epoch run, 5 GB cache	2e9	3e9	0	63.806
+50-epoch run, 5 GB cache	2e9	3e9	1	62.154
+50-epoch run, 5 GB cache	2e9	3e9	2	62.083
+50-epoch run, 5 GB cache	2e9	3e9	3	61.942
+50-epoch run, 5 GB cache	2e9	3e9	4	61.921
+50-epoch run, 5 GB cache	2e9	3e9	5	62.214
+50-epoch run, 5 GB cache	2e9	3e9	6	62.036
+50-epoch run, 5 GB cache	2e9	3e9	7	61.777
+50-epoch run, 5 GB cache	2e9	3e9	8	62.124
+50-epoch run, 5 GB cache	2e9	3e9	9	57.063
+50-epoch run, 5 GB cache	2e9	3e9	10	60.336
+50-epoch run, 5 GB cache	2e9	3e9	11	62.222
+50-epoch run, 5 GB cache	2e9	3e9	12	62.429
+50-epoch run, 5 GB cache	2e9	3e9	13	62.058
+50-epoch run, 5 GB cache	2e9	3e9	14	61.872
+50-epoch run, 5 GB cache	2e9	3e9	15	61.795
+50-epoch run, 5 GB cache	2e9	3e9	16	61.698
+50-epoch run, 5 GB cache	2e9	3e9	17	61.958
+50-epoch run, 5 GB cache	2e9	3e9	18	61.782
+50-epoch run, 5 GB cache	2e9	3e9	19	61.892
+50-epoch run, 5 GB cache	2e9	3e9	20	62.603
+50-epoch run, 5 GB cache	2e9	3e9	21	62.286
+50-epoch run, 5 GB cache	2e9	3e9	22	62.331
+50-epoch run, 5 GB cache	2e9	3e9	23	62.208
+50-epoch run, 5 GB cache	2e9	3e9	24	62.135
+50-epoch run, 5 GB cache	2e9	3e9	25	62.008
+50-epoch run, 5 GB cache	2e9	3e9	26	62.036
+50-epoch run, 5 GB cache	2e9	3e9	27	61.971
+50-epoch run, 5 GB cache	2e9	3e9	28	61.753
+50-epoch run, 5 GB cache	2e9	3e9	29	62.451
+50-epoch run, 5 GB cache	2e9	3e9	30	62.525
+50-epoch run, 5 GB cache	2e9	3e9	31	62.377
+50-epoch run, 5 GB cache	2e9	3e9	32	62.572
+50-epoch run, 5 GB cache	2e9	3e9	33	62.082
+50-epoch run, 5 GB cache	2e9	3e9	34	62.228
+50-epoch run, 5 GB cache	2e9	3e9	35	57.738
+50-epoch run, 5 GB cache	2e9	3e9	36	57.315
+50-epoch run, 5 GB cache	2e9	3e9	37	56.925
+50-epoch run, 5 GB cache	2e9	3e9	38	57.501
+50-epoch run, 5 GB cache	2e9	3e9	39	62.296
+50-epoch run, 5 GB cache	2e9	3e9	40	62.503
+50-epoch run, 5 GB cache	2e9	3e9	41	62.524
+50-epoch run, 5 GB cache	2e9	3e9	42	62.445
+50-epoch run, 5 GB cache	2e9	3e9	43	62.346
+50-epoch run, 5 GB cache	2e9	3e9	44	62.149
+50-epoch run, 5 GB cache	2e9	3e9	45	62.027
+50-epoch run, 5 GB cache	2e9	3e9	46	62.005
+50-epoch run, 5 GB cache	2e9	3e9	47	61.711
+50-epoch run, 5 GB cache	2e9	3e9	48	62.319
+50-epoch run, 5 GB cache	2e9	3e9	49	62.486
+50-epoch run, 5 GB cache	2e9	3e9	mean	61.660
+50-epoch run, 5 GB cache	2e9	3e9	sum	3083.018
+cold sweep, 5 GB cache	2e9	3e9	0	83.563
+cold sweep, 5 GB cache	2e9	3e9	1	80.869
+cold sweep, 5 GB cache	2e9	3e9	2	80.916
+cold sweep, 5 GB cache	2e9	3e9	mean	81.783
+cold sweep, 10 GB cache	2e9	8e9	0	57.490
+cold sweep, 10 GB cache	2e9	8e9	1	53.778
+cold sweep, 10 GB cache	2e9	8e9	2	72.277
+cold sweep, 10 GB cache	2e9	8e9	mean	61.182
+cold sweep, 15 GB cache	2e9	1e+10	0	42.170
+cold sweep, 15 GB cache	2e9	1e+10	1	43.384
+cold sweep, 15 GB cache	2e9	1e+10	2	39.003
+cold sweep, 15 GB cache	2e9	1e+10	mean	41.519

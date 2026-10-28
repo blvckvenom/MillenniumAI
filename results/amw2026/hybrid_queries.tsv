@@ -1,0 +1,22 @@
+# Backs: the paragraph 'Hybrid queries' and Listing 3 of the camera-ready version (added after the
+# reviews; it is not in the submitted version).
+# Setup: ogbn-papers100M, the GNN_MINIMAL projection of Listing 1, embeddings written back from
+# the best checkpoint of the seed-42 training run for the 1,546,782 labelled nodes (train,
+# validation and test seeds), then an HNSW index over them. Anchor: node 602.
+# Queries run three times each on a warm server; median_s is the median of the three.
+# Paper figures: index lookup 13 ms (Q1), one-hop forms 15 to 18 ms (Q2 to Q5b), the query of
+# the listing 35 ms (Q6); write-back 513 s; index build 1,285 s.
+# The HNSW procedures (gnn_hnsw_create_property, gnn_hnsw_search) and the composition of CALL
+# with MATCH are not in the workshop release; these times come from a later build of the
+# development branch. Index and projection names follow the paper's listing.
+step	what	query	result	rep1_s	rep2_s	rep3_s	median_s
+write-back	gnn_predict from the best_model checkpoint of the seed-42 run (epoch 38 one-based, val 0.6909), writeProperty 'embedding', writeCoverage 'seeds'		1,546,782 nodes written, embedding width 256	513			513
+index build	gnn_hnsw_create_property over the written property, metric cosine, seed 42		1,546,782 nodes, dimension 256, buildTimeMs 1,285,170	1285.170			1285.170
+Q1	index lookup alone: top-10 neighbours of paper 602	CALL gnn_hnsw_search('papers_emb',602,10,128) YIELD nodeId, distance RETURN *	10 result rows	0.026	0.013	0.010	0.013
+Q2	one hop: citations of each of the top-10	USE papers100M CALL gnn_hnsw_search('papers_emb',602,10,128) YIELD node, nodeId, distance MATCH (node)-[]-(m) RETURN nodeId, count(*) AS citations GROUP BY nodeId	10 result rows	0.019	0.012	0.015	0.015
+Q3	one hop: neighbours of the top-10 that have an embedding	USE papers100M CALL gnn_hnsw_search('papers_emb',602,10,128) YIELD node, nodeId, distance MATCH (node)-[]-(m) WHERE m.embedding IS NOT NULL RETURN count(*) AS labelled_neighbours	1 result rows	0.016	0.013	0.015	0.015
+Q4	one hop, the found node as second endpoint	USE papers100M CALL gnn_hnsw_search('papers_emb',602,10,128) YIELD node, nodeId, distance MATCH (m)-[]-(node) RETURN count(*) AS rows	1 result rows	0.019	0.015	0.018	0.018
+Q5	one hop: neighbours of paper 602 ranked by similarity	USE papers100M CALL gnn_hnsw_search('papers_emb',602,1,16) YIELD node MATCH (node)-[]-(b) WHERE b.embedding IS NOT NULL RETURN b, cosineDistance(node.embedding, b.embedding) AS d ORDER BY d LIMIT 5	0 result rows	0.018	0.012	0.017	0.017
+Q5b	one hop: neighbours of the top-10 ranked by similarity	USE papers100M CALL gnn_hnsw_search('papers_emb',602,10,128) YIELD node, nodeId, distance MATCH (node)-[]-(b) WHERE b.embedding IS NOT NULL RETURN nodeId, b, cosineDistance(node.embedding, b.embedding) AS d ORDER BY d LIMIT 5	5 result rows	0.016	0.018	0.014	0.016
+Q6	two hops from the top-5 ranked by similarity (the query of the paper's listing)	USE papers100M CALL gnn_hnsw_search('papers_emb',602,5,128) YIELD node, nodeId, distance MATCH (node)-[]-(m)-[]-(k) WHERE k.embedding IS NOT NULL AND k <> node RETURN nodeId, k, cosineDistance(node.embedding, k.embedding) AS d ORDER BY d LIMIT 10	10 result rows	0.061	0.034	0.035	0.035
+Q7	count of nodes carrying the property (scan of all 111M nodes)	USE papers100M MATCH (n) WHERE n.embedding IS NOT NULL RETURN count(*) AS written	1 result rows	24.304	24.653	24.203	24.304

@@ -1,0 +1,192 @@
+# Backs: the Cora, ogbn-arxiv and ogbn-products columns of Table 1 (accuracy) and Table 2
+# (end-to-end time), and the paragraph 'Comparison to general frameworks'. One row per run.
+# Protocol (all systems but Neo4j GDS): two-layer GraphSAGE-mean of width 256, Adam, official
+# splits, node-wise sampled inference at the training fanouts, test accuracy taken at the epoch
+# of best validation accuracy. Fanouts in DGL order / batch / lr / dropout / epochs:
+# Cora [5,10] / 64 / 0.01 / 0.5 / 100; ogbn-arxiv [10,15] / 1024 / 0.01 / 0.5 / 30;
+# ogbn-products [5,10] / 512 / 0.005 / 0.3 / 40. Seeds: 7 13 42 123 555 777 1001 2024 4242 31337
+# (ogbn-products: 7 13 42).
+# run_set: 'mdb' MillenniumDB (cosine schedule, its default); 'cosine_lr' PyG and DGL with the
+# same cosine schedule (the accuracies of Table 1); 'constant_lr' an earlier set of PyG and DGL
+# runs with the same configuration and a constant learning rate, whose median times are the
+# PyG and DGL cells of Table 2 (its accuracies are not in the paper); 'diskgnn_cache_8.79pct'
+# DiskGNN at commit 2a6e1f5, unmodified, with the learning rate and cosine schedule injected from
+# outside its tree, seeded before each step, and a feature cache of 8.79% of the feature matrix
+# (the fraction its default 5 GB cache is of ogbn-papers100M), split 40/60 between GPU and host;
+# 'neo4j' Neo4j GDS, a different two-stage protocol (unsupervised GraphSAGE embeddings, then a
+# logistic-regression or MLP classifier chosen by cross-validation), on CPU.
+# Table 1 cell = mean +- sample SD of test_acc_at_best_val over the rows with in_table1 = yes.
+# Table 2 cell = median of time_s over the rows with in_table2 = yes (MillenniumDB: the single
+# run that paid import and index construction; DiskGNN: see table2_runtime.tsv).
+# Columns: best_val_epoch is zero-based (MillenniumDB, DiskGNN) or one-based (PyG, DGL), as each
+# harness logs it, and empty for Neo4j GDS, which has no epoch to select. For DiskGNN,
+# best_val_acc and best_val_epoch are recomputed from its per-epoch validation curve (first
+# epoch with the maximum validation accuracy), and test_acc_at_best_val is the test accuracy at
+# that epoch. time_s and time_scope: wall time of the run and what it includes; for PyG and DGL
+# with the cosine schedule it is the difference between the start and end timestamps the
+# harness prints. sample_s, pack_s, train_s: DiskGNN's per-step wall times. peak_ram_mib and
+# peak_vram_mib: peak resident memory of the measured process and peak GPU memory, MiB, where
+# the harness recorded them (for MillenniumDB the server process, sampled after start-up, so
+# the import step is not covered).
+system	dataset	seed	run_set	lr_schedule	test_acc_at_best_val	best_val_acc	best_val_epoch	final_test_acc	time_s	time_scope	sample_s	pack_s	train_s	peak_ram_mib	peak_vram_mib	in_table1	in_table2
+MillenniumDB	Cora	7	mdb	cosine	0.794000	0.788000	1	0.719000	2.963	sampling + store + training (projection reused)				1887.1	362.0	yes	no
+MillenniumDB	Cora	13	mdb	cosine	0.799000	0.786000	2	0.725000	2.970	sampling + store + training (projection reused)				1863.7	342.0	yes	no
+MillenniumDB	Cora	42	mdb	cosine	0.797000	0.790000	14	0.810000	4.647	import + projection + sampling + store + training				1884.3	364.0	yes	yes
+MillenniumDB	Cora	123	mdb	cosine	0.808000	0.796000	1	0.745000	2.973	sampling + store + training (projection reused)				1865.3	340.0	yes	no
+MillenniumDB	Cora	555	mdb	cosine	0.794000	0.780000	1	0.704000	2.977	sampling + store + training (projection reused)				1864.4	360.0	yes	no
+MillenniumDB	Cora	777	mdb	cosine	0.775000	0.786000	1	0.722000	2.978	sampling + store + training (projection reused)				1865.7	362.0	yes	no
+MillenniumDB	Cora	1001	mdb	cosine	0.792000	0.778000	58	0.786000	3.965	sampling + store + training (projection reused)				1867.1	364.0	yes	no
+MillenniumDB	Cora	2024	mdb	cosine	0.791000	0.792000	18	0.773000	2.967	sampling + store + training (projection reused)				1864.4	360.0	yes	no
+MillenniumDB	Cora	4242	mdb	cosine	0.785000	0.790000	3	0.757000	2.966	sampling + store + training (projection reused)				1882.0	362.0	yes	no
+MillenniumDB	Cora	31337	mdb	cosine	0.766000	0.782000	9	0.781000	2.977	sampling + store + training (projection reused)				1905.3	362.0	yes	no
+PyG	Cora	7	cosine_lr	cosine	0.7980	0.7920	69	0.7980	3.884	dataset load from a preprocessed cache + training + evaluation				1428.6	342.0	yes	no
+PyG	Cora	13	cosine_lr	cosine	0.8040	0.7800	8	0.7930	3.679	dataset load from a preprocessed cache + training + evaluation				1426.0	344.0	yes	no
+PyG	Cora	42	cosine_lr	cosine	0.7990	0.7840	2	0.8070	3.845	dataset load from a preprocessed cache + training + evaluation				1426.1	342.0	yes	no
+PyG	Cora	123	cosine_lr	cosine	0.7830	0.7640	63	0.7830	3.912	dataset load from a preprocessed cache + training + evaluation				1426.1	342.0	yes	no
+PyG	Cora	555	cosine_lr	cosine	0.7960	0.7740	2	0.7700	3.916	dataset load from a preprocessed cache + training + evaluation				1426.1	342.0	yes	no
+PyG	Cora	777	cosine_lr	cosine	0.8020	0.7900	13	0.7870	4.833	dataset load from a preprocessed cache + training + evaluation				1426.4	342.0	yes	no
+PyG	Cora	1001	cosine_lr	cosine	0.8050	0.7800	2	0.8110	4.952	dataset load from a preprocessed cache + training + evaluation				1426.2	342.0	yes	no
+PyG	Cora	2024	cosine_lr	cosine	0.7960	0.7900	5	0.8110	5.115	dataset load from a preprocessed cache + training + evaluation				1426.3	342.0	yes	no
+PyG	Cora	4242	cosine_lr	cosine	0.8080	0.8000	3	0.7870	5.161	dataset load from a preprocessed cache + training + evaluation				1426.3	342.0	yes	no
+PyG	Cora	31337	cosine_lr	cosine	0.7970	0.7940	2	0.7710	5.199	dataset load from a preprocessed cache + training + evaluation				1426.1	342.0	yes	no
+PyG	Cora	7	constant_lr	constant	0.805000	0.790000	7	0.805000	3.789	dataset load from a preprocessed cache + training + evaluation				1433.2	342.0	no	yes
+PyG	Cora	13	constant_lr	constant	0.805000	0.782000	8	0.795000	3.772	dataset load from a preprocessed cache + training + evaluation				1433.4	344.0	no	yes
+PyG	Cora	42	constant_lr	constant	0.799000	0.784000	2	0.810000	3.616	dataset load from a preprocessed cache + training + evaluation				1435.0	342.0	no	yes
+PyG	Cora	123	constant_lr	constant	0.791000	0.768000	77	0.791000	3.890	dataset load from a preprocessed cache + training + evaluation				1433.1	342.0	no	yes
+PyG	Cora	555	constant_lr	constant	0.796000	0.774000	2	0.770000	3.685	dataset load from a preprocessed cache + training + evaluation				1433.1	342.0	no	yes
+PyG	Cora	777	constant_lr	constant	0.801000	0.790000	13	0.784000	3.828	dataset load from a preprocessed cache + training + evaluation				1433.5	342.0	no	yes
+PyG	Cora	1001	constant_lr	constant	0.805000	0.780000	2	0.809000	3.665	dataset load from a preprocessed cache + training + evaluation				1435.6	342.0	no	yes
+PyG	Cora	2024	constant_lr	constant	0.792000	0.790000	5	0.810000	3.771	dataset load from a preprocessed cache + training + evaluation				1433.6	342.0	no	yes
+PyG	Cora	4242	constant_lr	constant	0.807000	0.800000	3	0.787000	3.693	dataset load from a preprocessed cache + training + evaluation				1437.0	342.0	no	yes
+PyG	Cora	31337	constant_lr	constant	0.797000	0.794000	2	0.776000	3.702	dataset load from a preprocessed cache + training + evaluation				1436.1	342.0	no	yes
+DGL	Cora	7	cosine_lr	cosine	0.7980	0.7880	19	0.8010	27.511	dataset load from a preprocessed cache + training + evaluation				1459.3	340.0	yes	no
+DGL	Cora	13	cosine_lr	cosine	0.7950	0.7860	14	0.7880	30.113	dataset load from a preprocessed cache + training + evaluation				1414.5	322.0	yes	no
+DGL	Cora	42	cosine_lr	cosine	0.7820	0.7560	68	0.7820	37.753	dataset load from a preprocessed cache + training + evaluation				1402.6	340.0	yes	no
+DGL	Cora	123	cosine_lr	cosine	0.7810	0.7640	3	0.7870	30.015	dataset load from a preprocessed cache + training + evaluation				1417.4	340.0	yes	no
+DGL	Cora	555	cosine_lr	cosine	0.7770	0.7560	9	0.7790	31.239	dataset load from a preprocessed cache + training + evaluation				1460.7	342.0	yes	no
+DGL	Cora	777	cosine_lr	cosine	0.8020	0.7900	7	0.8030	31.354	dataset load from a preprocessed cache + training + evaluation				1459.6	322.0	yes	no
+DGL	Cora	1001	cosine_lr	cosine	0.7730	0.7760	5	0.7720	29.637	dataset load from a preprocessed cache + training + evaluation				1403.5	322.0	yes	no
+DGL	Cora	2024	cosine_lr	cosine	0.7820	0.7880	13	0.7810	31.662	dataset load from a preprocessed cache + training + evaluation				1415.9	342.0	yes	no
+DGL	Cora	4242	cosine_lr	cosine	0.7670	0.7740	3	0.7710	30.181	dataset load from a preprocessed cache + training + evaluation				1417.6	340.0	yes	no
+DGL	Cora	31337	cosine_lr	cosine	0.7980	0.7920	7	0.7920	31.227	dataset load from a preprocessed cache + training + evaluation				1461.1	342.0	yes	no
+DGL	Cora	7	constant_lr	constant	0.788000	0.782000	5	0.793000	28.686	dataset load from a preprocessed cache + training + evaluation				1380.6	340.0	no	yes
+DGL	Cora	13	constant_lr	constant	0.795000	0.786000	13	0.787000	29.187	dataset load from a preprocessed cache + training + evaluation				1382.0	322.0	no	yes
+DGL	Cora	42	constant_lr	constant	0.785000	0.758000	27	0.779000	28.338	dataset load from a preprocessed cache + training + evaluation				1381.7	340.0	no	yes
+DGL	Cora	123	constant_lr	constant	0.781000	0.764000	3	0.789000	28.076	dataset load from a preprocessed cache + training + evaluation				1380.5	340.0	no	yes
+DGL	Cora	555	constant_lr	constant	0.779000	0.758000	99	0.780000	29.384	dataset load from a preprocessed cache + training + evaluation				1438.9	342.0	no	yes
+DGL	Cora	777	constant_lr	constant	0.801000	0.790000	7	0.802000	28.437	dataset load from a preprocessed cache + training + evaluation				1393.7	322.0	no	yes
+DGL	Cora	1001	constant_lr	constant	0.773000	0.774000	5	0.772000	27.375	dataset load from a preprocessed cache + training + evaluation				1394.8	322.0	no	yes
+DGL	Cora	2024	constant_lr	constant	0.784000	0.788000	13	0.784000	29.013	dataset load from a preprocessed cache + training + evaluation				1437.0	342.0	no	yes
+DGL	Cora	4242	constant_lr	constant	0.768000	0.774000	3	0.771000	28.019	dataset load from a preprocessed cache + training + evaluation				1438.3	340.0	no	yes
+DGL	Cora	31337	constant_lr	constant	0.798000	0.792000	7	0.788000	28.862	dataset load from a preprocessed cache + training + evaluation				1438.7	342.0	no	yes
+DiskGNN	Cora	7	diskgnn_cache_8.79pct	cosine	0.797000	0.800000	46	0.799000	6.988	sampling + packing + training (preparation and external evaluation excluded)	1.617	1.465	3.905			yes	no
+DiskGNN	Cora	13	diskgnn_cache_8.79pct	cosine	0.795000	0.794000	94	0.791000	6.949	sampling + packing + training (preparation and external evaluation excluded)	1.611	1.425	3.913			yes	no
+DiskGNN	Cora	42	diskgnn_cache_8.79pct	cosine	0.792000	0.794000	5	0.781000	7.070	sampling + packing + training (preparation and external evaluation excluded)	1.666	1.442	3.961			yes	no
+DiskGNN	Cora	123	diskgnn_cache_8.79pct	cosine	0.802000	0.802000	4	0.790000	6.983	sampling + packing + training (preparation and external evaluation excluded)	1.604	1.425	3.954			yes	no
+DiskGNN	Cora	555	diskgnn_cache_8.79pct	cosine	0.801000	0.796000	11	0.798000	6.979	sampling + packing + training (preparation and external evaluation excluded)	1.603	1.460	3.916			yes	no
+DiskGNN	Cora	777	diskgnn_cache_8.79pct	cosine	0.795000	0.790000	11	0.788000	7.260	sampling + packing + training (preparation and external evaluation excluded)	1.624	1.694	3.943			yes	no
+DiskGNN	Cora	1001	diskgnn_cache_8.79pct	cosine	0.799000	0.790000	31	0.801000	6.994	sampling + packing + training (preparation and external evaluation excluded)	1.610	1.446	3.938			yes	no
+DiskGNN	Cora	2024	diskgnn_cache_8.79pct	cosine	0.791000	0.792000	58	0.789000	7.086	sampling + packing + training (preparation and external evaluation excluded)	1.631	1.466	3.988			yes	no
+DiskGNN	Cora	4242	diskgnn_cache_8.79pct	cosine	0.799000	0.792000	6	0.796000	7.246	sampling + packing + training (preparation and external evaluation excluded)	1.608	1.710	3.927			yes	no
+DiskGNN	Cora	31337	diskgnn_cache_8.79pct	cosine	0.798000	0.804000	10	0.794000	7.017	sampling + packing + training (preparation and external evaluation excluded)	1.633	1.503	3.881			yes	no
+Neo4j GDS	Cora	7	neo4j	n/a (two-stage)	0.608000	0.582000		0.608000	125.670	import + projection + embedding training + classifier training + evaluation				19312	0	yes	yes
+Neo4j GDS	Cora	13	neo4j	n/a (two-stage)	0.605000	0.582000		0.605000	127.440	import + projection + embedding training + classifier training + evaluation				19314	0	yes	yes
+Neo4j GDS	Cora	42	neo4j	n/a (two-stage)	0.629000	0.588000		0.629000	125.850	import + projection + embedding training + classifier training + evaluation				19312	0	yes	yes
+Neo4j GDS	Cora	123	neo4j	n/a (two-stage)	0.603000	0.580000		0.603000	125.550	import + projection + embedding training + classifier training + evaluation				19316	0	yes	yes
+Neo4j GDS	Cora	555	neo4j	n/a (two-stage)	0.607000	0.574000		0.607000	127.150	import + projection + embedding training + classifier training + evaluation				19318	0	yes	yes
+Neo4j GDS	Cora	777	neo4j	n/a (two-stage)	0.623000	0.580000		0.623000	129.420	import + projection + embedding training + classifier training + evaluation				19319	0	yes	yes
+Neo4j GDS	Cora	1001	neo4j	n/a (two-stage)	0.608000	0.558000		0.608000	126.830	import + projection + embedding training + classifier training + evaluation				19320	0	yes	yes
+Neo4j GDS	Cora	2024	neo4j	n/a (two-stage)	0.605000	0.574000		0.605000	125.310	import + projection + embedding training + classifier training + evaluation				19320	0	yes	yes
+Neo4j GDS	Cora	4242	neo4j	n/a (two-stage)	0.610000	0.578000		0.610000	127.510	import + projection + embedding training + classifier training + evaluation				19321	0	yes	yes
+Neo4j GDS	Cora	31337	neo4j	n/a (two-stage)	0.602000	0.576000		0.602000	128.790	import + projection + embedding training + classifier training + evaluation				19326	0	yes	yes
+MillenniumDB	ogbn-arxiv	7	mdb	cosine	0.676851	0.686835	25	0.674362	11.031	sampling + store + training (projection reused)				2446.6	526.0	yes	no
+MillenniumDB	ogbn-arxiv	13	mdb	cosine	0.678950	0.691332	26	0.680555	10.016	sampling + store + training (projection reused)				2473.8	526.0	yes	no
+MillenniumDB	ogbn-arxiv	42	mdb	cosine	0.687344	0.697540	28	0.686460	13.316	import + projection + sampling + store + training				2592.4	526.0	yes	yes
+MillenniumDB	ogbn-arxiv	123	mdb	cosine	0.686768	0.694688	27	0.684217	11.011	sampling + store + training (projection reused)				2483.9	546.0	yes	no
+MillenniumDB	ogbn-arxiv	555	mdb	cosine	0.685657	0.693547	27	0.685102	11.021	sampling + store + training (projection reused)				2473.0	546.0	yes	no
+MillenniumDB	ogbn-arxiv	777	mdb	cosine	0.680987	0.689587	26	0.680184	10.017	sampling + store + training (projection reused)				2652.0	526.0	yes	no
+MillenniumDB	ogbn-arxiv	1001	mdb	cosine	0.685246	0.699185	29	0.685246	11.022	sampling + store + training (projection reused)				2443.6	546.0	yes	no
+MillenniumDB	ogbn-arxiv	2024	mdb	cosine	0.690842	0.695896	25	0.687694	11.027	sampling + store + training (projection reused)				2467.9	526.0	yes	no
+MillenniumDB	ogbn-arxiv	4242	mdb	cosine	0.693291	0.699956	25	0.691274	11.010	sampling + store + training (projection reused)				2457.2	526.0	yes	no
+MillenniumDB	ogbn-arxiv	31337	mdb	cosine	0.689402	0.697507	24	0.683662	10.027	sampling + store + training (projection reused)				2442.8	526.0	yes	no
+PyG	ogbn-arxiv	7	cosine_lr	cosine	0.6957	0.7072	28	0.6959	48.958	dataset load from a preprocessed cache + training + evaluation				1774.0	1430.0	yes	no
+PyG	ogbn-arxiv	13	cosine_lr	cosine	0.6959	0.7079	27	0.6972	48.330	dataset load from a preprocessed cache + training + evaluation				1778.4	1292.0	yes	no
+PyG	ogbn-arxiv	42	cosine_lr	cosine	0.6994	0.7084	28	0.7004	49.082	dataset load from a preprocessed cache + training + evaluation				1779.0	1650.0	yes	no
+PyG	ogbn-arxiv	123	cosine_lr	cosine	0.6987	0.7069	27	0.6963	48.018	dataset load from a preprocessed cache + training + evaluation				1776.7	1536.0	yes	no
+PyG	ogbn-arxiv	555	cosine_lr	cosine	0.6996	0.7096	30	0.6993	50.604	dataset load from a preprocessed cache + training + evaluation				1777.4	1320.0	yes	no
+PyG	ogbn-arxiv	777	cosine_lr	cosine	0.6963	0.7048	29	0.6966	48.874	dataset load from a preprocessed cache + training + evaluation				1775.6	1186.0	yes	no
+PyG	ogbn-arxiv	1001	cosine_lr	cosine	0.6982	0.7089	27	0.6981	47.700	dataset load from a preprocessed cache + training + evaluation				1775.7	1322.0	yes	no
+PyG	ogbn-arxiv	2024	cosine_lr	cosine	0.6990	0.7072	26	0.6972	48.198	dataset load from a preprocessed cache + training + evaluation				1776.8	1320.0	yes	no
+PyG	ogbn-arxiv	4242	cosine_lr	cosine	0.6955	0.7058	28	0.6960	48.702	dataset load from a preprocessed cache + training + evaluation				1775.1	1392.0	yes	no
+PyG	ogbn-arxiv	31337	cosine_lr	cosine	0.6991	0.7075	24	0.6961	48.461	dataset load from a preprocessed cache + training + evaluation				1776.6	1302.0	yes	no
+PyG	ogbn-arxiv	7	constant_lr	constant	0.695718	0.703010	18	0.689073	46.208	dataset load from a preprocessed cache + training + evaluation				1743.6	1430.0	no	yes
+PyG	ogbn-arxiv	13	constant_lr	constant	0.694978	0.702305	27	0.687303	47.315	dataset load from a preprocessed cache + training + evaluation				1746.5	1292.0	no	yes
+PyG	ogbn-arxiv	42	constant_lr	constant	0.697858	0.702977	20	0.694875	45.535	dataset load from a preprocessed cache + training + evaluation				1742.0	1650.0	no	yes
+PyG	ogbn-arxiv	123	constant_lr	constant	0.689134	0.700795	26	0.689916	47.752	dataset load from a preprocessed cache + training + evaluation				1744.2	1536.0	no	yes
+PyG	ogbn-arxiv	555	constant_lr	constant	0.689093	0.701366	29	0.685616	46.663	dataset load from a preprocessed cache + training + evaluation				1743.2	1320.0	no	yes
+PyG	ogbn-arxiv	777	constant_lr	constant	0.687365	0.700795	30	0.687550	48.123	dataset load from a preprocessed cache + training + evaluation				1744.3	1186.0	no	yes
+PyG	ogbn-arxiv	1001	constant_lr	constant	0.689176	0.702742	27	0.687386	46.107	dataset load from a preprocessed cache + training + evaluation				1743.3	1322.0	no	yes
+PyG	ogbn-arxiv	2024	constant_lr	constant	0.694607	0.703614	30	0.695801	46.203	dataset load from a preprocessed cache + training + evaluation				1742.2	1320.0	no	yes
+PyG	ogbn-arxiv	4242	constant_lr	constant	0.694978	0.703312	30	0.695760	47.598	dataset load from a preprocessed cache + training + evaluation				1744.6	1392.0	no	yes
+PyG	ogbn-arxiv	31337	constant_lr	constant	0.696747	0.700829	30	0.697735	47.115	dataset load from a preprocessed cache + training + evaluation				1746.6	1302.0	no	yes
+DGL	ogbn-arxiv	7	cosine_lr	cosine	0.6942	0.7023	20	0.6911	60.206	dataset load from a preprocessed cache + training + evaluation				1703.9	400.0	yes	no
+DGL	ogbn-arxiv	13	cosine_lr	cosine	0.6955	0.7034	30	0.6955	59.911	dataset load from a preprocessed cache + training + evaluation				1695.2	400.0	yes	no
+DGL	ogbn-arxiv	42	cosine_lr	cosine	0.6942	0.7037	26	0.6924	57.708	dataset load from a preprocessed cache + training + evaluation				1695.4	400.0	yes	no
+DGL	ogbn-arxiv	123	cosine_lr	cosine	0.6927	0.7059	29	0.6926	59.533	dataset load from a preprocessed cache + training + evaluation				1693.3	414.0	yes	no
+DGL	ogbn-arxiv	555	cosine_lr	cosine	0.6954	0.7050	28	0.6949	58.764	dataset load from a preprocessed cache + training + evaluation				1705.2	400.0	yes	no
+DGL	ogbn-arxiv	777	cosine_lr	cosine	0.6944	0.7057	28	0.6945	59.926	dataset load from a preprocessed cache + training + evaluation				1702.9	400.0	yes	no
+DGL	ogbn-arxiv	1001	cosine_lr	cosine	0.6941	0.7034	29	0.6935	61.546	dataset load from a preprocessed cache + training + evaluation				1748.4	400.0	yes	no
+DGL	ogbn-arxiv	2024	cosine_lr	cosine	0.6953	0.7032	25	0.6938	57.285	dataset load from a preprocessed cache + training + evaluation				1703.7	400.0	yes	no
+DGL	ogbn-arxiv	4242	cosine_lr	cosine	0.6922	0.7009	25	0.6917	59.179	dataset load from a preprocessed cache + training + evaluation				1695.7	400.0	yes	no
+DGL	ogbn-arxiv	31337	cosine_lr	cosine	0.6944	0.7054	28	0.6948	59.469	dataset load from a preprocessed cache + training + evaluation				1702.2	400.0	yes	no
+DGL	ogbn-arxiv	7	constant_lr	constant	0.692468	0.697775	20	0.686377	51.581	dataset load from a preprocessed cache + training + evaluation				1715.3	400.0	no	yes
+DGL	ogbn-arxiv	13	constant_lr	constant	0.689772	0.700829	27	0.694854	50.199	dataset load from a preprocessed cache + training + evaluation				1665.4	400.0	no	yes
+DGL	ogbn-arxiv	42	constant_lr	constant	0.692550	0.699453	27	0.689999	48.916	dataset load from a preprocessed cache + training + evaluation				1663.7	400.0	no	yes
+DGL	ogbn-arxiv	123	constant_lr	constant	0.692776	0.700191	22	0.680987	48.700	dataset load from a preprocessed cache + training + evaluation				1672.2	414.0	no	yes
+DGL	ogbn-arxiv	555	constant_lr	constant	0.686809	0.697809	26	0.684361	51.804	dataset load from a preprocessed cache + training + evaluation				1680.2	400.0	no	yes
+DGL	ogbn-arxiv	777	constant_lr	constant	0.687077	0.699822	28	0.689896	50.548	dataset load from a preprocessed cache + training + evaluation				1712.9	400.0	no	yes
+DGL	ogbn-arxiv	1001	constant_lr	constant	0.687488	0.699990	26	0.693311	52.645	dataset load from a preprocessed cache + training + evaluation				1663.3	400.0	no	yes
+DGL	ogbn-arxiv	2024	constant_lr	constant	0.694607	0.701567	30	0.694607	51.725	dataset load from a preprocessed cache + training + evaluation				1670.1	400.0	no	yes
+DGL	ogbn-arxiv	4242	constant_lr	constant	0.693928	0.698782	26	0.673230	50.525	dataset load from a preprocessed cache + training + evaluation				1713.0	400.0	no	yes
+DGL	ogbn-arxiv	31337	constant_lr	constant	0.690040	0.700728	29	0.681295	51.205	dataset load from a preprocessed cache + training + evaluation				1716.2	400.0	no	yes
+DiskGNN	ogbn-arxiv	7	diskgnn_cache_8.79pct	cosine	0.693990	0.705527	28	0.693126	18.196	sampling + packing + training (preparation and external evaluation excluded)	2.177	2.105	13.914			yes	no
+DiskGNN	ogbn-arxiv	13	diskgnn_cache_8.79pct	cosine	0.693723	0.704453	28	0.694978	18.010	sampling + packing + training (preparation and external evaluation excluded)	2.034	2.100	13.876			yes	no
+DiskGNN	ogbn-arxiv	42	diskgnn_cache_8.79pct	cosine	0.695801	0.707708	28	0.695492	17.662	sampling + packing + training (preparation and external evaluation excluded)	1.935	1.927	13.680			yes	no
+DiskGNN	ogbn-arxiv	123	diskgnn_cache_8.79pct	cosine	0.694895	0.705393	24	0.695924	17.835	sampling + packing + training (preparation and external evaluation excluded)	2.064	2.010	13.760			yes	no
+DiskGNN	ogbn-arxiv	555	diskgnn_cache_8.79pct	cosine	0.695471	0.705493	27	0.693825	17.888	sampling + packing + training (preparation and external evaluation excluded)	2.095	2.002	13.790			yes	no
+DiskGNN	ogbn-arxiv	777	diskgnn_cache_8.79pct	cosine	0.696788	0.706165	29	0.696788	17.623	sampling + packing + training (preparation and external evaluation excluded)	2.020	2.062	13.541			yes	no
+DiskGNN	ogbn-arxiv	1001	diskgnn_cache_8.79pct	cosine	0.693352	0.705561	26	0.693949	17.873	sampling + packing + training (preparation and external evaluation excluded)	2.027	2.430	13.416			yes	no
+DiskGNN	ogbn-arxiv	2024	diskgnn_cache_8.79pct	cosine	0.698578	0.707272	21	0.697652	17.809	sampling + packing + training (preparation and external evaluation excluded)	2.105	2.123	13.582			yes	no
+DiskGNN	ogbn-arxiv	4242	diskgnn_cache_8.79pct	cosine	0.694402	0.703413	26	0.696624	19.057	sampling + packing + training (preparation and external evaluation excluded)	2.041	3.314	13.702			yes	no
+DiskGNN	ogbn-arxiv	31337	diskgnn_cache_8.79pct	cosine	0.695718	0.704252	29	0.695718	17.896	sampling + packing + training (preparation and external evaluation excluded)	2.012	2.073	13.811			yes	no
+Neo4j GDS	ogbn-arxiv	7	neo4j	n/a (two-stage)	0.662901	0.669955		0.662901	1260.550	import + projection + embedding training + classifier training + evaluation				19426	0	yes	yes
+Neo4j GDS	ogbn-arxiv	13	neo4j	n/a (two-stage)	0.657717	0.668345		0.657717	1310.180	import + projection + embedding training + classifier training + evaluation				19442	0	yes	yes
+Neo4j GDS	ogbn-arxiv	42	neo4j	n/a (two-stage)	0.661441	0.671633		0.661441	1235.560	import + projection + embedding training + classifier training + evaluation				19420	0	yes	yes
+Neo4j GDS	ogbn-arxiv	123	neo4j	n/a (two-stage)	0.654342	0.665727		0.654342	1248.650	import + projection + embedding training + classifier training + evaluation				19507	0	yes	yes
+Neo4j GDS	ogbn-arxiv	555	neo4j	n/a (two-stage)	0.664013	0.674083		0.664013	1326.100	import + projection + embedding training + classifier training + evaluation				19732	0	yes	yes
+Neo4j GDS	ogbn-arxiv	777	neo4j	n/a (two-stage)	0.661873	0.672539		0.661873	1257.520	import + projection + embedding training + classifier training + evaluation				19732	0	yes	yes
+Neo4j GDS	ogbn-arxiv	1001	neo4j	n/a (two-stage)	0.661996	0.669653		0.661996	1291.190	import + projection + embedding training + classifier training + evaluation				19732	0	yes	yes
+Neo4j GDS	ogbn-arxiv	2024	neo4j	n/a (two-stage)	0.659239	0.670929		0.659239	1275.450	import + projection + embedding training + classifier training + evaluation				19732	0	yes	yes
+Neo4j GDS	ogbn-arxiv	4242	neo4j	n/a (two-stage)	0.656400	0.666969		0.656400	1312.420	import + projection + embedding training + classifier training + evaluation				19732	0	yes	yes
+Neo4j GDS	ogbn-arxiv	31337	neo4j	n/a (two-stage)	0.656462	0.669788		0.656462	1272.640	import + projection + embedding training + classifier training + evaluation				19732	0	yes	yes
+MillenniumDB	ogbn-products	7	mdb	cosine	0.763578	0.904407	38	0.763476	143.310	sampling + store + training (projection reused)				14296.1	1344.0	yes	no
+MillenniumDB	ogbn-products	13	mdb	cosine	0.762417	0.907382	39	0.762417	153.305	sampling + store + training (projection reused)				14312.5	1344.0	yes	no
+MillenniumDB	ogbn-products	42	mdb	cosine	0.763866	0.905017	35	0.765265	217.532	import + projection + sampling + store + training				12741.6	1344.0	yes	yes
+PyG	ogbn-products	7	cosine_lr	cosine	0.7662	0.9120	39	0.7660	748.446	dataset load from a preprocessed cache + training + evaluation				20692.4	576.0	yes	no
+PyG	ogbn-products	13	cosine_lr	cosine	0.7629	0.9122	33	0.7652	687.987	dataset load from a preprocessed cache + training + evaluation				20780.1	576.0	yes	no
+PyG	ogbn-products	42	cosine_lr	cosine	0.7650	0.9123	36	0.7672	804.866	dataset load from a preprocessed cache + training + evaluation				20215.2	632.0	yes	no
+PyG	ogbn-products	7	constant_lr	constant	0.745732	0.902729	32	0.743123	560.138	dataset load from a preprocessed cache + training + evaluation				20575.4	576.0	no	yes
+PyG	ogbn-products	13	constant_lr	constant	0.749410	0.902067	33	0.738769	440.210	dataset load from a preprocessed cache + training + evaluation				20575.5	576.0	no	yes
+PyG	ogbn-products	42	constant_lr	constant	0.748382	0.902195	30	0.753298	562.685	dataset load from a preprocessed cache + training + evaluation				20575.1	632.0	no	yes
+DGL	ogbn-products	7	cosine_lr	cosine	0.7688	0.9113	37	0.7698	1364.115	dataset load from a preprocessed cache + training + evaluation				20587.8	360.0	yes	no
+DGL	ogbn-products	13	cosine_lr	cosine	0.7699	0.9112	40	0.7699	1479.404	dataset load from a preprocessed cache + training + evaluation				20588.0	360.0	yes	no
+DGL	ogbn-products	42	cosine_lr	cosine	0.7683	0.9117	37	0.7696	1395.220	dataset load from a preprocessed cache + training + evaluation				20587.9	360.0	yes	no
+DGL	ogbn-products	7	constant_lr	constant	0.748517	0.900593	37	0.746603	521.532	dataset load from a preprocessed cache + training + evaluation				20180.1	360.0	no	yes
+DGL	ogbn-products	13	constant_lr	constant	0.749711	0.901737	27	0.740951	579.125	dataset load from a preprocessed cache + training + evaluation				20558.4	360.0	no	yes
+DGL	ogbn-products	42	constant_lr	constant	0.751055	0.902830	32	0.737938	486.771	dataset load from a preprocessed cache + training + evaluation				20203.0	360.0	no	yes
+DiskGNN	ogbn-products	7	diskgnn_cache_8.79pct	cosine	0.753803	0.905094	31	0.755227	64.620	sampling + packing + training (preparation and external evaluation excluded)	3.182	3.501	57.937			yes	no
+DiskGNN	ogbn-products	13	diskgnn_cache_8.79pct	cosine	0.754796	0.904229	33	0.756058	64.617	sampling + packing + training (preparation and external evaluation excluded)	3.235	3.421	57.961			yes	no
+DiskGNN	ogbn-products	42	diskgnn_cache_8.79pct	cosine	0.756763	0.905958	35	0.756547	64.959	sampling + packing + training (preparation and external evaluation excluded)	3.225	3.523	58.211			yes	no
+Neo4j GDS	ogbn-products	7	neo4j	n/a (two-stage)	0.684095	0.837474		0.684095	5034.640	import + projection + embedding training + classifier training + evaluation				23868	0	yes	yes
+Neo4j GDS	ogbn-products	13	neo4j	n/a (two-stage)	0.683121	0.842204		0.683121	6026.610	import + projection + embedding training + classifier training + evaluation				23912	0	yes	yes
+Neo4j GDS	ogbn-products	42	neo4j	n/a (two-stage)	0.683564	0.842586		0.683564	5823.020	import + projection + embedding training + classifier training + evaluation				23765	0	yes	yes

@@ -1,0 +1,24 @@
+# Backs: the 'sampling' and 'store' segments of Figure 2 (bottom left), the sampling and store
+# build peaks of Figure 2 (bottom centre), the 9.2 GB feature cache of the text, and the
+# Preparation column of Table 2. One row per sampling seed: gnn_offline_sample followed by
+# gnn_build_feature_store {bakeBlocks:true, autoCache:true} on the projection of Listing 1.
+# Paper figures: sampling 13.3 min = mean of sample_wall_s / 60; store 37.9 min = mean of
+# build_wall_s / 60; feature cache 9.2 GB = mean of gpu_cache_mib + cpu_cache_mib (8,734 MiB,
+# that is 9.16e9 bytes).
+# Columns: *_wall_s are wall times of the procedure call in seconds; sample_compute_ms and
+# build_time_ms are the times the procedures yield (computeMillis, buildTimeMs);
+# sample_content_fp is the content fingerprint the sampler yields (distinct seeds give distinct
+# samples); l1_nodes to l4_nodes, gpu_cache_mib, cpu_cache_mib, total_disk_mib and blocks_mib are
+# the YIELD columns of gnn_build_feature_store (MiB); *_peak_host_rss_gib and *_peak_gpu_used_gib
+# are maxima of the server's resident set and of device memory in use, sampled every 5 s, in GiB.
+sampling_seed	sample_wall_s	sample_compute_ms	sampling_backend	total_batches	train_batches	val_batches	test_batches	unique_nodes	sample_content_fp	sample_peak_host_rss_gib	sample_peak_gpu_used_gib	build_wall_s	build_time_ms	l1_nodes	l2_nodes	l3_nodes	l4_nodes	gpu_cache_mib	cpu_cache_mib	total_disk_mib	blocks_mib	build_peak_host_rss_gib
+7	713	705118	GPU_VRAM_COPY	1512	1179	123	210	47945533	ed99c3d3efcb4322	20.12	13.31	2374	2336303	8333312	8388608	20063936	74274100	4132	4160	112949	23602	25.94
+42	682	673506	GPU_VRAM_COPY	1512	1179	123	210	47954438	0eef60ad3e207de5	19.99	13.25	1925	1890450	8992768	8388608	19410445	74268135	4459	4160	109882	23603	26.00
+123	834	825748	GPU_VRAM_COPY	1512	1179	123	210	47947042	3bbb5b76d42a72fd	20.17	13.25	2218	2190676	9334784	8388608	19063169	74273395	4629	4160	108332	23604	25.69
+133	809	801438	GPU_VRAM_COPY	1512	1179	123	210	47944154	47ac5e781a6d5f5b	21.32	13.25	2316	2279445	9527296	8388608	18865036	74279016	4724	4160	107511	23601	26.31
+555	819	811119	GPU_VRAM_COPY	1512	1179	123	210	47955972	3f62690b3bfce677	18.53	13.25	2366	2326004	9015296	8388608	19388272	74267780	4470	4160	109779	23603	26.70
+777	833	825603	GPU_VRAM_COPY	1512	1179	123	210	47959035	32dce58bc07a7d43	20.46	13.25	2234	2197163	9885696	8388608	18517823	74267829	4902	4160	106102	23604	26.61
+1001	832	824162	GPU_VRAM_COPY	1512	1179	123	210	47942263	e8f463b47a9c338a	20.54	13.25	2426	2386550	9318400	8388608	19075658	74277290	4621	4160	108403	23602	25.80
+2024	805	796704	GPU_VRAM_COPY	1512	1179	123	210	47963508	89d022f5d690543c	21.43	13.25	2281	2242777	9861120	8388608	18547172	74263056	4890	4160	106216	23604	26.48
+4242	823	814597	GPU_VRAM_COPY	1512	1179	123	210	47947745	a28b4bc6653bece9	20.82	13.25	2272	2235169	8368128	8388608	20026443	74276777	4149	4160	112759	23602	26.45
+31337	826	817407	GPU_VRAM_COPY	1512	1179	123	210	47966249	fb40987593c80df6	18.38	13.25	2307	2268231	9611264	8388608	18795193	74264891	4766	4160	107195	23603	26.64
