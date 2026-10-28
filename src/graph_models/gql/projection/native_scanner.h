@@ -16,10 +16,6 @@ namespace GQL {
  *
  * Provides low-level access to label_node, label_edge, and from_to_edge indexes
  * with callback-based iteration for memory efficiency.
- *
- * NOTE: This is a forward declaration header. The implementation will be provided
- * by another agent. This allows NativeProjectionBuilder to compile without the
- * full scanner implementation.
  */
 class NativeScanner {
 public:

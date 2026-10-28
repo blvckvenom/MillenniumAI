@@ -159,7 +159,7 @@ using Procedures::Orientation;
 using Procedures::Aggregation;
 using Procedures::PropertyConfig;
 
-// Forward declaration (NativeScanner implemented by another agent)
+// Forward declaration (defined in native_scanner.h)
 class NativeScanner;
 
 // Forward declaration for the serialized-scan pipeline (one pass per
