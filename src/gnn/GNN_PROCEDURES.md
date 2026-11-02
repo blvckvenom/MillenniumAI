@@ -293,6 +293,53 @@ Requires `ENABLE_GNN=ON` at build time and LibTorch.
 
 ---
 
+### gnn_embed
+
+Compute the embedding of every node of a projection from a saved checkpoint, one layer at
+a time, and export them. Each layer scans the edge B+Trees once in ObjectId order, draws each
+node's neighbours with the same keyed draw as `gnn_predict`'s `extraNodes`, and writes the
+layer to a scratch file, so each node is computed once per layer and host memory holds only
+chunks.
+
+```gql
+CALL gnn_embed('sample_name', 'node_features', 'best_model', {
+    seed: 42, threads: 8, batchSize: 2048, outputDir: 'all_nodes',
+    scratchDir: '/data/nvme/scratch', scratchPrecision: 'float32'
+})
+YIELD nodesEmbedded, embeddingDim, exportDir, totalMillis, peakScratchBytes
+RETURN *
+```
+
+**Parameters:** the arguments of `gnn_predict`. The sample supplies the projection, the
+default fanouts and the base of a relative checkpoint path; its batches and feature store are
+not read.
+
+**Options:**
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| fanouts | LIST<INT> | the sample's | Neighbours per hop, in DGL order like `gnn_offline_sample`; -1 takes a whole neighbourhood |
+| fanoutsNearestFirst | BOOL | false | Read `fanouts` in hop order (first element = hop next to the node) |
+| seed | INT | 42 | Seed of the neighbour draws; the same seed gives the same embeddings |
+| threads | INT | 8 | Workers that gather rows and average neighbours |
+| batchSize | INT | 2048 | Nodes per chunk |
+| outputDir | STRING | 'default' | Export directory under `gnn_output/` |
+| export | BOOL | true | Write the export (the only output until `writeProperty` exists) |
+| scratchDir | STRING | `{outputDir}/scratch` | Absolute path for the intermediate layers; keep it on NVMe |
+| scratchPrecision | STRING | 'float32' | 'float16' halves the scratch; the export stays float32 |
+
+**YIELD columns:** `checkpointPath`, `nodesEmbedded`, `embeddingDim`, `numLayers`,
+`exportDir`, `totalMillis`, `scanMillis`, `gatherMillis`, `computeMillis`, `writeMillis`,
+`peakScratchBytes`.
+
+**Outputs on disk**, one row per node in ascending ObjectId order:
+- `projections/{proj}/gnn_output/{outputDir}/node_ids.npy` — [N] uint64 ObjectId values
+- `projections/{proj}/gnn_output/{outputDir}/node_embeddings.npy` — [N, hidden_dim] float32
+
+The scratch holds at most two intermediate layers of [N, hidden_dim] at once, and is removed
+when the call ends.
+
+---
+
 ## graph_project GNN Extension
 
 The standard `graph_project` procedure (see `GQL-Projections.md`) accepts optional GNN

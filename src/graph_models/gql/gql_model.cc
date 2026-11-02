@@ -33,6 +33,7 @@
 #include "query/procedure/builtin/gnn_build_topology_snapshot_procedure.h"
 #include "query/procedure/builtin/gnn_train_procedure.h"
 #include "query/procedure/builtin/gnn_predict_procedure.h"
+#include "query/procedure/builtin/gnn_embed_procedure.h"
 #include "query/procedure/builtin/gnn_list_checkpoints_procedure.h"
 #include "query/procedure/builtin/gnn_checkpoint_exists_procedure.h"
 #include "query/procedure/builtin/gnn_checkpoint_delete_procedure.h"
@@ -102,6 +103,9 @@ std::unique_ptr<ModelDestroyer> GQLModel::init(const std::string& db_folder)
 
     // Register GNN prediction procedure (inference from checkpoint)
     catalog.register_procedure(std::make_unique<GQL::Procedures::GnnPredictProcedure>());
+
+    // Register GNN embedding procedure (every node's embedding, layer by layer)
+    catalog.register_procedure(std::make_unique<GQL::Procedures::GnnEmbedProcedure>());
 
     // Register GNN checkpoint listing procedure
     catalog.register_procedure(std::make_unique<GQL::Procedures::GnnListCheckpointsProcedure>());
