@@ -2372,6 +2372,49 @@ if(GTest_FOUND AND ENABLE_GNN AND
 endif()
 
 # ============================================================================
+# Layer-wise inference tests
+# ============================================================================
+# The engine behind gnn_embed against a dense reference on real projections,
+# and its ordered B+Tree scan against the per-node range queries of the
+# extra-node sampler. Linker recipe mirrors topology_frequency_profiler_test.
+if(GTest_FOUND AND ENABLE_GNN AND
+   EXISTS "${CMAKE_SOURCE_DIR}/src/tests/layerwise_inference_test.cc")
+    add_executable(layerwise_inference_test
+        ${CMAKE_SOURCE_DIR}/src/tests/layerwise_inference_test.cc
+    )
+    set_target_properties(layerwise_inference_test PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
+        BUILD_RPATH "${CMAKE_SOURCE_DIR}/third_party/libtorch/lib"
+        INSTALL_RPATH "${CMAKE_SOURCE_DIR}/third_party/libtorch/lib"
+    )
+    target_link_libraries(layerwise_inference_test
+        GTest::gtest_main
+        GTest::gtest
+        mdb_gnn_core
+        millenniumdb
+        antlr4_cpp_runtime
+        ${FS}
+        ssl
+        crypto
+        ${ICU_LIBRARIES}
+        ${ASYNC_IO_LIBS}
+        ${TBB_LIBS}
+        ${LZ4_LIBS}
+        ${TORCH_LIBRARIES}
+    )
+    add_test(
+        NAME LayerwiseInferenceTests
+        COMMAND $<TARGET_FILE:layerwise_inference_test>
+        WORKING_DIRECTORY tests
+    )
+    set(ASAN_SUPP_FILE "${CMAKE_SOURCE_DIR}/tests/asan_suppressions.txt")
+    if(EXISTS "${ASAN_SUPP_FILE}")
+        set_property(TEST LayerwiseInferenceTests PROPERTY
+            ENVIRONMENT "LSAN_OPTIONS=suppressions=${ASAN_SUPP_FILE}")
+    endif()
+endif()
+
+# ============================================================================
 # L1HashCache tests
 # ============================================================================
 # Pure data-structure tests for the hot-tier RAM hash cache (lifted from
