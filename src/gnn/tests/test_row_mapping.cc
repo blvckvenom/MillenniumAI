@@ -584,3 +584,30 @@ TEST_F(RowMappingTest, RowMapping_ConcurrentFirstFindIsCorrect) {
         EXPECT_EQ(r.value(), i);
     }
 }
+
+// ===========================================================================
+// Ascending-ObjectId walk (sorted_entry), from the lazily built index and from
+// the persisted .idx sidecar
+// ===========================================================================
+
+TEST_F(RowMappingTest, SortedEntryWalksAscendingObjectIds) {
+    std::vector<ObjectId> ids = {ObjectId(300), ObjectId(100), ObjectId(400), ObjectId(200)};
+    const std::vector<std::pair<uint64_t, uint64_t>> expected = {
+        {100, 1}, {200, 3}, {300, 0}, {400, 2}};
+    auto path = test_path("sorted_entry.rmap");
+    auto idx_path = fs::path(path.string() + ".idx");
+
+    {
+        auto rm = RowMapping::create(path, ids);
+        for (uint64_t i = 0; i < expected.size(); ++i) {
+            EXPECT_EQ(rm.sorted_entry(i), expected[i]) << "built index, position " << i;
+        }
+        EXPECT_THROW(rm.sorted_entry(expected.size()), std::out_of_range);
+    }
+    ASSERT_TRUE(fs::exists(idx_path)) << "the first sorted_entry() should persist the .idx";
+
+    auto reopened = RowMapping::open(path);
+    for (uint64_t i = 0; i < expected.size(); ++i) {
+        EXPECT_EQ(reopened.sorted_entry(i), expected[i]) << "persisted index, position " << i;
+    }
+}

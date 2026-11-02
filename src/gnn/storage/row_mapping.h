@@ -50,6 +50,11 @@ public:
     /// For duplicate ObjectIds, returns the first occurrence.
     std::optional<uint64_t> find(ObjectId target) const;
 
+    /// The @p i-th entry in ascending ObjectId order, as (oid.id, row index),
+    /// for i < size(). Walking i from 0 visits the nodes in the order the edge
+    /// B+Trees key them. Same sorted index as find(), built on first use.
+    std::pair<uint64_t, uint64_t> sorted_entry(uint64_t i) const;
+
     /// Number of entries.
     uint64_t size() const { return count_; }
 
@@ -89,6 +94,10 @@ private:
     void build_index() const;
     void persist_sorted_index_() const;
     bool try_load_persisted_index_();
+
+    /// The (oid.id, row) pairs sorted by oid.id: the mmap'd sidecar when one
+    /// was loaded, otherwise sorted_index_, built on the first call.
+    const std::pair<uint64_t, uint64_t>* sorted_pairs_() const;
 
     /// 64-bit fingerprint of the .rmap permutation (order-sensitive FNV-1a
     /// over the ObjectId array). Binds a persisted .idx sidecar to the exact

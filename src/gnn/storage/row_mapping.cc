@@ -263,17 +263,36 @@ std::optional<uint64_t> RowMapping::find(ObjectId target) const {
         throw std::runtime_error("RowMapping::find: not mapped");
     }
 
+    const auto* sorted = sorted_pairs_();
+    auto it = std::lower_bound(sorted, sorted + count_,
+        std::make_pair(target.id, uint64_t(0)),
+        [](const auto& a, const auto& b) { return a.first < b.first; });
+
+    if (it != sorted + count_ && it->first == target.id) {
+        return it->second;
+    }
+    return std::nullopt;
+}
+
+// --- sorted_entry() ---
+
+std::pair<uint64_t, uint64_t> RowMapping::sorted_entry(uint64_t i) const {
+    if (mmap_ptr_ == nullptr) {
+        throw std::runtime_error("RowMapping::sorted_entry: not mapped");
+    }
+    if (i >= count_) {
+        throw std::out_of_range("RowMapping::sorted_entry: position " + std::to_string(i)
+                                + " out of range (size " + std::to_string(count_) + ")");
+    }
+    return sorted_pairs_()[i];
+}
+
+const std::pair<uint64_t, uint64_t>* RowMapping::sorted_pairs_() const {
     // Fast path: a mmap'd sorted-index sidecar (<path>.idx) was loaded at
     // open() — search it directly via binary search without paying the
     // O(N log N) lazy build cost.
     if (idx_data_ != nullptr) {
-        auto it = std::lower_bound(idx_data_, idx_data_ + count_,
-            std::make_pair(target.id, uint64_t(0)),
-            [](const auto& a, const auto& b) { return a.first < b.first; });
-        if (it != idx_data_ + count_ && it->first == target.id) {
-            return it->second;
-        }
-        return std::nullopt;
+        return idx_data_;
     }
 
     std::call_once(*build_index_flag_, [this] {
@@ -284,15 +303,7 @@ std::optional<uint64_t> RowMapping::find(ObjectId target) const {
         // and the in-memory sorted_index_ remains valid regardless.
         try { persist_sorted_index_(); } catch (...) { /* ignore */ }
     });
-
-    auto it = std::lower_bound(sorted_index_.begin(), sorted_index_.end(),
-        std::make_pair(target.id, uint64_t(0)),
-        [](const auto& a, const auto& b) { return a.first < b.first; });
-
-    if (it != sorted_index_.end() && it->first == target.id) {
-        return it->second;
-    }
-    return std::nullopt;
+    return sorted_index_.data();
 }
 
 // --- build_index() ---
