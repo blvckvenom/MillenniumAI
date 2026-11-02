@@ -90,6 +90,29 @@ public:
         const std::vector<int64_t>& active_sizes_per_layer
     );
 
+    /**
+     * @brief Conv @p k on inputs whose neighbours are already averaged, followed
+     *        by what get_embeddings() applies after that conv.
+     *
+     * Computes convs_[k]([x_self ‖ neighbor_mean]) and, for k > 0, the ReLU, the
+     * dropout (training mode only) and the optional L2 normalization.
+     * get_embeddings() runs every conv through this method, so a caller that
+     * averages the neighbours itself, as layer-wise inference over a whole
+     * graph does, applies exactly the same function.
+     *
+     * @param k              Conv index in [0, num_layers). convs_[num_layers-1]
+     *                       reads input_dim columns, the others hidden_dim.
+     * @param x_self         [n, D_in] representation of each node.
+     * @param neighbor_mean  [n, D_in] mean of its neighbours' representations,
+     *                       zero for a node without neighbours.
+     * @return               [n, hidden_dim].
+     */
+    torch::Tensor apply_layer(
+        int64_t k,
+        const torch::Tensor& x_self,
+        const torch::Tensor& neighbor_mean
+    );
+
     const GraphSAGEConfig& config() const { return config_; }
 
     /**
@@ -109,7 +132,7 @@ private:
      * @param x           [|A_{k+1}|, D_in] features for the src active set.
      * @param edge_index  [2, E] with src in [0, |A_{k+1}|), dst in [0, |A_k|).
      * @param num_dst     = |A_k|. Output size at dim 0.
-     * @param linear      The layer's Linear module (2*D_in -> D_out).
+     * @param k           The conv to apply, through apply_layer().
      * @return            [|A_k|, D_out].
      *
      * Self-feature: uses x.slice(0, 0, num_dst) — relies on the prefix
@@ -119,7 +142,7 @@ private:
         torch::Tensor x,
         torch::Tensor edge_index,
         int64_t num_dst,
-        torch::nn::Linear& linear
+        int64_t k
     );
 
     std::vector<torch::nn::Linear> convs_;

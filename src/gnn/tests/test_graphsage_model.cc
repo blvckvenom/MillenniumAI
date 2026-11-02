@@ -315,3 +315,52 @@ TEST(GraphSAGEModelTest, ForwardMatchesEmbeddingsPlusClassifier) {
     EXPECT_EQ(emb.size(1), cfg.hidden_dim);
     EXPECT_EQ(logits.size(1), cfg.num_classes);
 }
+
+// ============================================================================
+// Test 14: apply_layer composed by hand reproduces get_embeddings
+// ============================================================================
+TEST(GraphSAGEModelTest, ApplyLayerReproducesGetEmbeddings) {
+    for (bool normalize : {false, true}) {
+        auto cfg = small_config();
+        cfg.normalize = normalize;
+        GraphSAGEModel model(cfg);
+        model.eval();
+
+        torch::NoGradGuard no_grad;
+        auto x = torch::randn({10, 4});
+
+        // k=1: rows 3,4,5 of A_1 each have one neighbour (rows 6,7,8 of x);
+        // rows 0,1,2 have none, so their mean is zero.
+        auto mean1 = torch::zeros({6, 4});
+        mean1.slice(0, 3, 6).copy_(x.slice(0, 6, 9));
+        auto h1 = model.apply_layer(1, x.slice(0, 0, 6), mean1);
+
+        // k=0: seed i has the single neighbour 3+i.
+        auto mean0 = h1.slice(0, 3, 6);
+        auto manual = model.apply_layer(0, h1.slice(0, 0, 3), mean0);
+
+        auto emb = model.get_embeddings(x, two_layer_edges(), two_layer_active_sizes());
+        EXPECT_TRUE(torch::allclose(manual, emb, /*rtol=*/1e-6, /*atol=*/1e-7))
+            << "normalize=" << normalize;
+    }
+}
+
+// ============================================================================
+// Test 15: apply_layer rejects a conv index or shapes it cannot apply
+// ============================================================================
+TEST(GraphSAGEModelTest, ApplyLayerValidatesArguments) {
+    auto cfg = small_config();  // num_layers = 2
+    GraphSAGEModel model(cfg);
+    model.eval();
+    torch::NoGradGuard no_grad;
+
+    auto x = torch::randn({5, cfg.hidden_dim});
+    EXPECT_THROW(model.apply_layer(-1, x, x), std::invalid_argument);
+    EXPECT_THROW(model.apply_layer(2, x, x), std::invalid_argument);
+    EXPECT_THROW(model.apply_layer(0, x, torch::randn({4, cfg.hidden_dim})),
+                 std::invalid_argument);
+
+    auto out = model.apply_layer(0, x, x);
+    EXPECT_EQ(out.size(0), 5);
+    EXPECT_EQ(out.size(1), cfg.hidden_dim);
+}

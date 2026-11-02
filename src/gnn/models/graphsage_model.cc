@@ -110,7 +110,7 @@ torch::Tensor GraphSAGEModel::sage_conv(
     torch::Tensor x,
     torch::Tensor edge_index,
     int64_t num_dst,
-    torch::nn::Linear& linear)
+    int64_t k)
 {
     // Move edge_index to the same device as features.
     auto ei  = edge_index.to(x.device());
@@ -134,11 +134,45 @@ torch::Tensor GraphSAGEModel::sage_conv(
     // so the first num_dst rows of x are exactly the self-features for A_k.
     auto x_self = x.slice(/*dim=*/0, /*start=*/0, /*end=*/num_dst);
 
-    // Concatenate self + aggregated.
-    auto combined = torch::cat({x_self, agg}, /*dim=*/1);         // [num_dst, 2*D_in]
+    return apply_layer(k, x_self, agg);                            // [num_dst, D_out]
+}
 
-    auto out = linear->forward(combined);                          // [num_dst, D_out]
-    return out;
+// ============================================================================
+// apply_layer — the conv on averaged inputs, then the inter-layer activation
+// ============================================================================
+
+torch::Tensor GraphSAGEModel::apply_layer(
+    int64_t k,
+    const torch::Tensor& x_self,
+    const torch::Tensor& neighbor_mean)
+{
+    if (k < 0 || k >= (int64_t)convs_.size()) {
+        throw std::invalid_argument(
+            "GraphSAGEModel::apply_layer: k must be in [0, "
+            + std::to_string(convs_.size()) + "), got " + std::to_string(k));
+    }
+    if (x_self.dim() != 2 || !x_self.sizes().equals(neighbor_mean.sizes())) {
+        throw std::invalid_argument(
+            "GraphSAGEModel::apply_layer: x_self and neighbor_mean must be 2-D "
+            "tensors of the same shape");
+    }
+
+    // Concatenate self + aggregated.
+    auto combined = torch::cat({x_self, neighbor_mean}, /*dim=*/1);  // [n, 2*D_in]
+
+    auto x = convs_[k]->forward(combined);                           // [n, D_out]
+
+    if (k > 0) {
+        // Activation + regularization between hidden layers (not after last conv).
+        x = torch::relu(x);
+        if (is_training()) {
+            x = torch::dropout(x, config_.dropout, /*train=*/true);
+        }
+        if (config_.normalize) {
+            x = x / x.norm(2, /*dim=*/1, /*keepdim=*/true).clamp_min(1e-6);
+        }
+    }
+    return x;
 }
 
 // ============================================================================
@@ -224,18 +258,7 @@ torch::Tensor GraphSAGEModel::get_embeddings(
         // At full width num_dst is every row, so sage_conv's self slice is the
         // whole of x and the conv keeps all |A_K| rows for the next layer.
         const int64_t num_dst = shrink_active_sets_ ? active_sizes_per_layer[k] : x.size(0);
-        x = sage_conv(x, edge_indices[k], num_dst, convs_[k]);
-
-        if (k > 0) {
-            // Activation + regularization between hidden layers (not after last conv).
-            x = torch::relu(x);
-            if (is_training()) {
-                x = torch::dropout(x, config_.dropout, /*train=*/true);
-            }
-            if (config_.normalize) {
-                x = x / x.norm(2, /*dim=*/1, /*keepdim=*/true).clamp_min(1e-6);
-            }
-        }
+        x = sage_conv(x, edge_indices[k], num_dst, k);
     }
 
     // After the final conv at k=0, x has shape [num_seeds, hidden_dim]. At
