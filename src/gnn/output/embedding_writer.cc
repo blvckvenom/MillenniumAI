@@ -4,6 +4,7 @@
 #include "system/tensor_manager.h"
 
 #include "gnn/output/embedding_writer.h"
+#include "gnn/output/written_export.h"
 
 #include <algorithm>
 #include <atomic>
@@ -1253,101 +1254,6 @@ private:
     bool                                   loaded_ = false;
 };
 
-// written_ids.npy and written_embeddings.npy, sized up front and filled by
-// row with pwrite, so rows can arrive in any order and the files hold the
-// same bytes whatever the order was.
-class WrittenExport {
-public:
-    WrittenExport(const std::filesystem::path& dir, uint64_t rows, uint64_t dim)
-        : rows_(rows), dim_(dim)
-    {
-        std::filesystem::create_directories(dir);
-        ids_fd_ = open_(dir / "written_ids.npy", "<u8", "(" + std::to_string(rows) + ",)",
-                        rows * sizeof(uint64_t), ids_off_);
-        emb_fd_ = open_(dir / "written_embeddings.npy", "<f4",
-                        "(" + std::to_string(rows) + ", " + std::to_string(dim) + ")",
-                        rows * dim * sizeof(float), emb_off_);
-    }
-
-    ~WrittenExport() {
-        if (ids_fd_ >= 0) ::close(ids_fd_);
-        if (emb_fd_ >= 0) ::close(emb_fd_);
-    }
-
-    WrittenExport(const WrittenExport&) = delete;
-    WrittenExport& operator=(const WrittenExport&) = delete;
-
-    void put(uint64_t row, uint64_t node_value, const float* emb) {
-        if (row >= rows_) {
-            throw std::out_of_range("EmbeddingWriter export: row " + std::to_string(row)
-                                    + " past " + std::to_string(rows_));
-        }
-        write_all_(ids_fd_, &node_value, sizeof(uint64_t), ids_off_ + row * sizeof(uint64_t));
-        write_all_(emb_fd_, emb, dim_ * sizeof(float), emb_off_ + row * dim_ * sizeof(float));
-    }
-
-    void finish() {
-        for (int fd : {ids_fd_, emb_fd_}) {
-            if (::fsync(fd) != 0) {
-                throw std::runtime_error("EmbeddingWriter export: fsync failed");
-            }
-        }
-    }
-
-private:
-    // The NPY 1.0 layout: magic, version, a little-endian uint16 header
-    // length, and a header dict padded with spaces and ended by a newline so
-    // that the data starts on a multiple of 64 bytes.
-    static int open_(const std::filesystem::path& path, const std::string& descr,
-                     const std::string& shape, uint64_t data_bytes, uint64_t& data_off)
-    {
-        std::string dict = "{'descr': '" + descr + "', 'fortran_order': False, 'shape': "
-                         + shape + ", }";
-        const size_t pre = 10;
-        size_t total = pre + dict.size() + 1;
-        const size_t pad = (64 - total % 64) % 64;
-        dict.append(pad, ' ');
-        dict.push_back('\n');
-        std::string header("\x93NUMPY\x01\x00", 8);
-        const uint16_t hlen = static_cast<uint16_t>(dict.size());
-        header.push_back(static_cast<char>(hlen & 0xFF));
-        header.push_back(static_cast<char>(hlen >> 8));
-        header += dict;
-        data_off = header.size();
-
-        const int fd = ::open(path.c_str(), O_CREAT | O_TRUNC | O_RDWR, 0644);
-        if (fd < 0) {
-            throw std::runtime_error("EmbeddingWriter export: cannot create " + path.string());
-        }
-        write_all_(fd, header.data(), header.size(), 0);
-        if (::ftruncate(fd, static_cast<off_t>(data_off + data_bytes)) != 0) {
-            ::close(fd);
-            throw std::runtime_error("EmbeddingWriter export: cannot size " + path.string());
-        }
-        return fd;
-    }
-
-    static void write_all_(int fd, const void* data, size_t n, uint64_t off) {
-        const char* p = static_cast<const char*>(data);
-        while (n > 0) {
-            const ssize_t w = ::pwrite(fd, p, n, static_cast<off_t>(off));
-            if (w <= 0) {
-                throw std::runtime_error("EmbeddingWriter export: pwrite failed");
-            }
-            p   += w;
-            n   -= static_cast<size_t>(w);
-            off += static_cast<uint64_t>(w);
-        }
-    }
-
-    uint64_t rows_;
-    uint64_t dim_;
-    int      ids_fd_ = -1;
-    int      emb_fd_ = -1;
-    uint64_t ids_off_ = 0;
-    uint64_t emb_off_ = 0;
-};
-
 } // namespace
 
 std::vector<uint64_t> EmbeddingWriter::select_extra_rows(uint64_t                     num_rows,
@@ -1509,7 +1415,9 @@ void EmbeddingWriter::write_extra_nodes_(
     std::unique_ptr<WrittenExport> exporter;
     const auto t_seed_export = clock::now();
     if (!config_.export_dir.empty()) {
-        exporter = std::make_unique<WrittenExport>(config_.export_dir, num_seeds + extra.size(), dim);
+        exporter = std::make_unique<WrittenExport>(config_.export_dir, "written_ids.npy",
+                                                   "written_embeddings.npy",
+                                                   num_seeds + extra.size(), dim);
         for (uint64_t i = 0; i < num_seeds; ++i) {
             torch::Tensor e = seed_map.at(seed_rows[i]).cpu().contiguous().to(torch::kFloat32);
             exporter->put(i, row_mapping_.get(seed_rows[i]).get_value(), e.data_ptr<float>());

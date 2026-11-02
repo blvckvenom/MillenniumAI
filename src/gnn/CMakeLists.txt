@@ -196,6 +196,7 @@ add_library(mdb_gnn_core STATIC
 
     # Phase 6: Output / Embedding Writer
     output/embedding_writer.cc
+    output/written_export.cc
     output/model_checkpoint.cc
     output/auto_checkpointer.cc
 )
