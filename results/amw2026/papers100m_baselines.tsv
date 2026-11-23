@@ -1,9 +1,13 @@
 # Backs: the OOM cells of Tables 1 and 2, the paragraph 'Scale', and the DiskGNN reference
 # values of Table 1 and Figure 2. One row per observed outcome on ogbn-papers100M.
 # All runs on the same desktop as MillenniumDB (30 GiB of RAM available, 16 GB GPU).
+# Memory limits: the PyG attempts had none (the kernel killed them when the whole machine ran out of memory); the
+# DGL probe ran inside a systemd scope limited to 27 GiB with no swap, and an earlier DGL attempt without any
+# limit was killed the same way as PyG; Neo4j GDS ran with a Java heap of 24 GB. The kernel and systemd log lines
+# that show this are in baselines_memory_log.txt.
 system	outcome	stage_reached	detail
-PyG	out of memory	before completing the first epoch	killed by the Linux kernel's OOM killer in two attempts (anonymous resident memory about 30 GB); the run configuration was not recorded
-DGL 2.5	out of memory	dataset loading (DglNodePropPredDataset), before the first epoch	killed by the kernel's OOM killer 61 s after start, inside a systemd user scope, while loading the graph and features; the script configured SAGEConv mean, hidden 256, fanouts 10,15,20, batch 1024, undirected graph, official splits
+PyG	out of memory	before completing the first epoch	killed by the Linux kernel's OOM killer in two attempts (anonymous resident memory about 30 GB), with no memory limit on the process: the kernel log reports a global out-of-memory condition; the run configuration was not recorded
+DGL 2.5	out of memory	dataset loading (DglNodePropPredDataset), before the first epoch	killed by the kernel's OOM killer 61 s after start, inside a systemd user scope limited to 27 GiB of memory with no swap, while loading the graph and features (on 2026-06-16 a DGL process building the same graph with no memory limit was killed too, at 28.9 GB of anonymous memory); the script configured SAGEConv mean, hidden 256, fanouts 10,15,20, batch 1024, undirected graph, official splits
 Neo4j GDS 2026.06	import succeeds	neo4j-admin database import full	111,059,956 nodes and 1,615,685,872 relationships in 14 min 55 s (14.9 min), peak 2.697 GiB
 Neo4j GDS 2026.06	topology projection succeeds	gds.graph.project, topology only, undirected	3,231,371,744 relationships in 279,760 ms (280 s)
 Neo4j GDS 2026.06	out of memory	gds.graph.project with the feature property	java.lang.OutOfMemoryError: Java heap space after 56 s, with the heap set to 24 GB

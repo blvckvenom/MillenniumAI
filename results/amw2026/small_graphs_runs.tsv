@@ -28,6 +28,10 @@
 # peak_vram_mib: peak resident memory of the measured process and peak GPU memory, MiB, where
 # the harness recorded them (for MillenniumDB the server process, sampled after start-up, so
 # the import step is not covered).
+# Memory limits: the PyG, DGL and MillenniumDB processes ran with no memory limit (the campaign started them
+# directly, outside any control group); the Neo4j server ran with a Java heap of 21 GB and a page cache of 1 GB at
+# the end of the campaign, which began with 18 GB and 2 GB and raised the heap after a Java heap error on
+# ogbn-products on 2026-07-15.
 system	dataset	seed	run_set	lr_schedule	test_acc_at_best_val	best_val_acc	best_val_epoch	final_test_acc	time_s	time_scope	sample_s	pack_s	train_s	peak_ram_mib	peak_vram_mib	in_table1	in_table2
 MillenniumDB	Cora	7	mdb	cosine	0.794000	0.788000	1	0.719000	2.963	sampling + store + training (projection reused)				1887.1	362.0	yes	no
 MillenniumDB	Cora	13	mdb	cosine	0.799000	0.786000	2	0.725000	2.970	sampling + store + training (projection reused)				1863.7	342.0	yes	no

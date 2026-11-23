@@ -49,6 +49,7 @@ The TSV files also open in any spreadsheet; skip the lines that start with `#`.
 | `papers100m_diskgnn_accuracy.tsv` | DiskGNN's accuracy on ogbn-papers100M on the same machine (Table 1) |
 | `papers100m_diskgnn_epoch_times.tsv` | DiskGNN's epoch times and cache sweep on ogbn-papers100M (Table 2 and text) |
 | `papers100m_baselines.tsv` | PyG, DGL and Neo4j GDS on ogbn-papers100M, and DiskGNN's published values |
+| `baselines_memory_log.txt` | the kernel and systemd log lines that show which of those runs had a memory limit and which were killed because the machine ran out of memory |
 | `hybrid_queries.tsv` | the write-back, the HNSW index and the hybrid queries of the camera-ready version |
 
 The paper's figures are the means and spreads of these rows: for example, the 0.6579 +- 0.0009 of Table 1 is the
