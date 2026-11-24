@@ -40,6 +40,7 @@ The TSV files also open in any spreadsheet; skip the lines that start with `#`.
 | `table1_accuracy.tsv` | Table 1 (test accuracy at the best-validation epoch), one row per cell |
 | `table2_runtime.tsv` | Table 2 (execution time), one row per cell |
 | `small_graphs_runs.tsv` | every run on Cora, ogbn-arxiv and ogbn-products behind Tables 1 and 2, all systems |
+| `small_graphs_stage_times.tsv` | the time of each stage (import, projection, sampling, feature store, training) of the MillenniumDB runs of `small_graphs_runs.tsv`, with the epochs each one trained |
 | `papers100m_training_runs.tsv` | the 19 training runs on ogbn-papers100M: accuracy, time, feature-cache hits, memory peaks |
 | `papers100m_preparation_runs.tsv` | sampling and feature-store build for each of the ten sampling seeds |
 | `figure2_test_accuracy.tsv` | Figure 2, top right |

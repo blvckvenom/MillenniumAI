@@ -1,0 +1,46 @@
+# Backs: the time of each stage of the MillenniumDB runs on Cora, ogbn-arxiv and ogbn-products of the workshop
+# campaign (the 'mdb' rows of small_graphs_runs.tsv), as the runner of that campaign timed them. One row per
+# run. The run with scope 'import to training' of each graph is the one behind the MillenniumDB cell of
+# Table 2; the other seeds reused its import and its projection.
+# Protocol of these runs, which differs from the one of vldb2027/small_graphs_runs.tsv: a binary built in July
+# 2026 from the tree at source_commit, not the final binary of the submission; one server, started after the
+# import, for all the calls of a run; no memory limit. The runner script of the campaign sends
+# gnn_offline_sample with useFourLevelTopologyStore:false and no numWorkers option (the runs report 8 workers)
+# and gnn_train with saveOnBestVal:false and saveFinal:false, so no checkpoint is written.
+# Columns:
+#   dataset, seed: the graph and the seed of the run (sampling and training)
+#   scope: the stages the run paid
+#   import_s, project_s, sample_s, build_s, train_s: wall time of the import command and of the graph_project,
+#             gnn_offline_sample, gnn_build_feature_store and gnn_train calls, as the client measured them;
+#             empty when the run reused the stage
+#   stage_sum_s: sum of the stage columns of the row
+#   time_total_s: wall time of the whole run, from its start to after the server stopped, so it also covers
+#             starting and stopping the server; it is the time_s of small_graphs_runs.tsv
+#   epochs, epochs_run: epochs requested and epochs trained (fewer when the early stop ended the run)
+#   patience: the patience the row records; empty when the row does not record it (the defaults of the
+#             runner were 10 for ogbn-arxiv and 15 for ogbn-products)
+#   source_commit: commit of the tree the run was launched from; timestamp_utc: end of the run
+dataset	seed	scope	import_s	project_s	sample_s	build_s	train_s	stage_sum_s	time_total_s	epochs	epochs_run	patience	source_commit	timestamp_utc
+Cora	42	import to training	0.667	0.251	0.034	0.620	1.096	2.668	4.647	100	100	999	dfa82193	2026-07-15T21:19:53.422084+00:00
+Cora	7	sampling to training			0.163	0.623	0.931	1.717	2.963	100	100	999	dfa82193	2026-07-15T21:19:56.421134+00:00
+Cora	13	sampling to training			0.163	0.605	0.918	1.686	2.970	100	100	999	dfa82193	2026-07-15T21:19:59.428151+00:00
+Cora	123	sampling to training			0.164	0.606	0.936	1.706	2.973	100	100	999	dfa82193	2026-07-15T21:20:02.438447+00:00
+Cora	555	sampling to training			0.166	0.623	0.920	1.709	2.977	100	100	999	dfa82193	2026-07-15T21:20:05.453514+00:00
+Cora	777	sampling to training			0.164	0.612	0.922	1.698	2.978	100	100	999	dfa82193	2026-07-15T21:20:08.468984+00:00
+Cora	1001	sampling to training			0.163	0.822	0.927	1.912	3.965	100	100	999	dfa82193	2026-07-15T21:20:12.472107+00:00
+Cora	2024	sampling to training			0.209	0.618	0.927	1.754	2.967	100	100	999	dfa82193	2026-07-15T21:20:15.477440+00:00
+Cora	4242	sampling to training			0.161	0.609	0.933	1.703	2.966	100	100	999	dfa82193	2026-07-15T21:20:18.480516+00:00
+Cora	31337	sampling to training			0.169	0.591	0.950	1.710	2.977	100	100	999	dfa82193	2026-07-15T21:20:21.496007+00:00
+ogbn-arxiv	42	import to training	1.298	0.745	1.097	1.709	6.602	11.451	13.316	30	30		dfa82193	2026-07-14T21:45:22.063140+00:00
+ogbn-arxiv	7	sampling to training			1.149	1.773	6.187	9.109	11.031	30	30		dfa82193	2026-07-14T21:45:33.131014+00:00
+ogbn-arxiv	13	sampling to training			1.138	1.736	5.957	8.831	10.016	30	29		dfa82193	2026-07-14T21:45:43.193085+00:00
+ogbn-arxiv	123	sampling to training			1.131	1.771	6.026	8.928	11.011	30	30		dfa82193	2026-07-14T21:45:54.237545+00:00
+ogbn-arxiv	555	sampling to training			1.137	1.772	6.016	8.925	11.021	30	29		dfa82193	2026-07-14T21:46:05.295300+00:00
+ogbn-arxiv	777	sampling to training			1.148	1.786	5.756	8.690	10.017	30	28		dfa82193	2026-07-14T21:46:15.351260+00:00
+ogbn-arxiv	1001	sampling to training			1.144	1.739	6.137	9.020	11.022	30	30		dfa82193	2026-07-14T21:46:26.410549+00:00
+ogbn-arxiv	2024	sampling to training			1.132	1.823	5.956	8.911	11.027	30	30		dfa82193	2026-07-14T21:46:37.477052+00:00
+ogbn-arxiv	4242	sampling to training			1.206	1.807	6.197	9.210	11.010	30	30		dfa82193	2026-07-14T21:46:48.523731+00:00
+ogbn-arxiv	31337	sampling to training			1.182	1.704	5.478	8.364	10.027	30	27		dfa82193	2026-07-14T21:46:58.587214+00:00
+ogbn-products	42	import to training	42.294	33.256	40.102	34.480	65.788	215.920	217.532	40	40		dfa82193	2026-07-14T22:07:55.103007+00:00
+ogbn-products	7	sampling to training			38.293	34.415	68.926	141.634	143.310	40	40		dfa82193	2026-07-14T22:10:18.448746+00:00
+ogbn-products	13	sampling to training			38.189	33.114	79.177	150.480	153.305	40	40		dfa82193	2026-07-14T22:12:51.790877+00:00
