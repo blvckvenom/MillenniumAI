@@ -1,8 +1,10 @@
 #include "query/procedure/builtin/gnn_embed_procedure.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -13,6 +15,7 @@
 #include "gnn/models/graphsage_model.h"
 #include "gnn/output/layerwise_inference.h"
 #include "gnn/output/model_checkpoint.h"
+#include "gnn/output/property_tensor_writer.h"
 #include "gnn/output/written_export.h"
 #include "gnn/projection/gnn_meta.h"
 #include "gnn/sampling/sample_storage.h"
@@ -78,6 +81,66 @@ private:
     mdb::gnn::WrittenExport export_;
 };
 
+// Each embedding as a tensor value of a node property of the projection: the
+// records gnn_predict's writeProperty writes, so the property reads like any
+// other node property and gnn_hnsw_create_property can index it. Nothing is
+// kept per node; a rewrite leaves one record per node.
+class PropertySink final : public mdb::gnn::LayerwiseInference::Sink {
+public:
+    PropertySink(GQL::ProjectionStorage& storage, const std::string& property, uint64_t dim)
+        : writer_(storage, property), dim_(dim)
+    {
+        writer_.begin();
+    }
+
+    void put(uint64_t, ObjectId node, const float* embedding) override {
+        const auto start = std::chrono::steady_clock::now();
+        writer_.write(node, embedding, dim_);
+        write_ms_ += ms_since(start);
+    }
+
+    /// Persists the records written so far: for the failure path, so the
+    /// on-disk indexes match the catalog saved before the first record.
+    void flush() { writer_.flush(); }
+
+    /// Persists and checks both indexes; the count it returns is the one
+    /// that can be reported as written.
+    uint64_t finish() {
+        const auto start = std::chrono::steady_clock::now();
+        const uint64_t n = writer_.finish();
+        write_ms_ += ms_since(start);
+        return n;
+    }
+
+    uint64_t written() const { return writer_.written(); }
+    double   write_ms() const { return write_ms_; }
+
+private:
+    static double ms_since(std::chrono::steady_clock::time_point start) {
+        return std::chrono::duration<double, std::milli>(
+                   std::chrono::steady_clock::now() - start).count();
+    }
+
+    mdb::gnn::PropertyTensorWriter writer_;
+    uint64_t                       dim_;
+    double                         write_ms_ = 0.0;
+};
+
+// One inference run, every output: each embedding goes to every sink.
+class TeeSink final : public mdb::gnn::LayerwiseInference::Sink {
+public:
+    void add(mdb::gnn::LayerwiseInference::Sink& sink) { sinks_.push_back(&sink); }
+
+    void put(uint64_t position, ObjectId node, const float* embedding) override {
+        for (auto* sink : sinks_) {
+            sink->put(position, node, embedding);
+        }
+    }
+
+private:
+    std::vector<mdb::gnn::LayerwiseInference::Sink*> sinks_;
+};
+
 } // namespace
 
 void GnnEmbedProcedure::execute(ProcedureContext& ctx) {
@@ -103,6 +166,7 @@ void GnnEmbedProcedure::execute(ProcedureContext& ctx) {
     int64_t     batch_size      = 2048;
     std::string output_dir_name = "default";
     bool        do_export       = true;
+    std::string write_property;
     std::string scratch_arg;
     auto        precision       = LayerwiseInference::ScratchPrecision::FLOAT32;
 
@@ -158,16 +222,14 @@ void GnnEmbedProcedure::execute(ProcedureContext& ctx) {
                     "gnn_embed: scratchPrecision must be 'float32' or 'float16', got '" + *v + "'");
             }
         }
-        if (opts.get_value("writeProperty")) {
-            throw std::runtime_error(
-                "gnn_embed: writeProperty is not implemented yet; the embeddings are exported "
-                "to node_embeddings.npy");
+        if (auto v = opts.get_string("writeProperty")) {
+            write_property = *v;
+            if (!write_property.empty()) validate_safe_name(write_property, "writeProperty");
         }
     }
-    if (!do_export) {
+    if (!do_export && write_property.empty()) {
         throw std::runtime_error(
-            "gnn_embed: export:false leaves nothing to produce, since writeProperty is not "
-            "implemented yet");
+            "gnn_embed: export:false without writeProperty leaves nothing to produce");
     }
 
     // ----- Sample, projection and gnn_meta -----
@@ -260,11 +322,22 @@ void GnnEmbedProcedure::execute(ProcedureContext& ctx) {
 
     GQL::ProjectionStorage proj_storage(proj_dir, db_folder);
     proj_storage.open();
+
+    // The property sink first: it registers the key, creates the property
+    // indexes when the projection has none and saves the catalog, all before
+    // the edge scan opens its cursors.
+    const auto hidden = static_cast<uint64_t>(gnn_config.hidden_dim);
+    std::unique_ptr<PropertySink> property_sink;
+    if (!write_property.empty()) {
+        property_sink = std::make_unique<PropertySink>(proj_storage, write_property, hidden);
+    }
+
     // The sample catalog does not record the orientation; gnn_predict assumes
     // UNDIRECTED as well, which is how the papers100M samples were built.
     BptNeighborScan scan(proj_storage, EdgeOrientation::UNDIRECTED);
 
     // ----- Run -----
+    // Created even without the export: the default scratch lives under it.
     auto output_dir = fs::path(proj_dir) / "gnn_output" / output_dir_name;
     fs::create_directories(output_dir);
 
@@ -276,22 +349,60 @@ void GnnEmbedProcedure::execute(ProcedureContext& ctx) {
     config.scratch_dir       = scratch_arg.empty() ? output_dir / "scratch" : fs::path(scratch_arg);
     config.scratch_precision = precision;
 
+    TeeSink sinks;
+    std::unique_ptr<ExportSink> export_sink;
+    if (do_export) {
+        export_sink = std::make_unique<ExportSink>(output_dir, rm.size(), hidden);
+        sinks.add(*export_sink);
+    }
+    if (property_sink) {
+        sinks.add(*property_sink);
+    }
+
     LayerwiseInference engine(model, fm, rm, scan, config);
-    ExportSink sink(output_dir, rm.size(), static_cast<uint64_t>(gnn_config.hidden_dim));
-    const auto result = engine.run(sink);
-    sink.finish();
+    LayerwiseInference::Result result;
+    try {
+        result = engine.run(sinks);
+    } catch (const std::exception& e) {
+        if (property_sink) {
+            // The records that went in stay on disk under the catalog saved
+            // before the first one; a re-run replaces them.
+            try {
+                property_sink->flush();
+            } catch (...) {
+                // keep the original error
+            }
+            throw std::runtime_error(
+                "gnn_embed: failed after writing " + std::to_string(property_sink->written())
+                + " of " + std::to_string(rm.size()) + " nodes to property '" + write_property
+                + "': " + e.what());
+        }
+        throw;
+    }
+    if (export_sink) {
+        export_sink->finish();
+    }
+    uint64_t nodes_written = 0;
+    double   property_ms   = 0.0;
+    if (property_sink) {
+        nodes_written = property_sink->finish();
+        property_ms   = property_sink->write_ms();
+    }
 
     // ----- Yields -----
     ctx.yield("checkpointPath",   ctx.create_string(fs::absolute(ckpt_basename).string()));
     ctx.yield("nodesEmbedded",    ctx.create_int(static_cast<int64_t>(result.nodes)));
+    ctx.yield("nodesWritten",     ctx.create_int(static_cast<int64_t>(nodes_written)));
     ctx.yield("embeddingDim",     ctx.create_int(static_cast<int64_t>(result.embedding_dim)));
     ctx.yield("numLayers",        ctx.create_int(static_cast<int64_t>(result.layers)));
-    ctx.yield("exportDir",        ctx.create_string(fs::absolute(output_dir).string()));
+    ctx.yield("exportDir",        ctx.create_string(
+                                      do_export ? fs::absolute(output_dir).string() : std::string()));
     ctx.yield("totalMillis",      ctx.create_float(static_cast<float>(result.total_ms)));
     ctx.yield("scanMillis",       ctx.create_float(static_cast<float>(result.scan_ms)));
     ctx.yield("gatherMillis",     ctx.create_float(static_cast<float>(result.gather_ms)));
     ctx.yield("computeMillis",    ctx.create_float(static_cast<float>(result.compute_ms)));
     ctx.yield("writeMillis",      ctx.create_float(static_cast<float>(result.write_ms)));
+    ctx.yield("propertyMillis",   ctx.create_float(static_cast<float>(property_ms)));
     ctx.yield("peakScratchBytes", ctx.create_int(static_cast<int64_t>(result.peak_scratch_bytes)));
     ctx.yield_row();
 }

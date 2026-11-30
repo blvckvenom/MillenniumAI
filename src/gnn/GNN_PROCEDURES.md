@@ -296,17 +296,19 @@ Requires `ENABLE_GNN=ON` at build time and LibTorch.
 ### gnn_embed
 
 Compute the embedding of every node of a projection from a saved checkpoint, one layer at
-a time, and export them. Each layer scans the edge B+Trees once in ObjectId order, draws each
-node's neighbours with the same keyed draw as `gnn_predict`'s `extraNodes`, and writes the
-layer to a scratch file, so each node is computed once per layer and host memory holds only
-chunks.
+a time, export them and/or write them back as a node property. Each layer scans the edge
+B+Trees once in ObjectId order, draws each node's neighbours with the same keyed draw as
+`gnn_predict`'s `extraNodes`, and writes the layer to a scratch file, so each node is computed
+once per layer and host memory holds only chunks. The final layer streams to its outputs node
+by node: nothing per node is kept in memory, with or without the write-back.
 
 ```gql
 CALL gnn_embed('sample_name', 'node_features', 'best_model', {
     seed: 42, threads: 8, batchSize: 2048, outputDir: 'all_nodes',
-    scratchDir: '/data/nvme/scratch', scratchPrecision: 'float32'
+    scratchDir: '/data/nvme/scratch', scratchPrecision: 'float32',
+    writeProperty: 'embedding'
 })
-YIELD nodesEmbedded, embeddingDim, exportDir, totalMillis, peakScratchBytes
+YIELD nodesEmbedded, nodesWritten, embeddingDim, exportDir, totalMillis, propertyMillis, peakScratchBytes
 RETURN *
 ```
 
@@ -323,13 +325,18 @@ not read.
 | threads | INT | 8 | Workers that gather rows and average neighbours |
 | batchSize | INT | 2048 | Nodes per chunk |
 | outputDir | STRING | 'default' | Export directory under `gnn_output/` |
-| export | BOOL | true | Write the export (the only output until `writeProperty` exists) |
+| export | BOOL | true | Write the export; `false` is accepted only with `writeProperty` |
+| writeProperty | STRING | none | Write every node's embedding as a tensor value of this node property of the projection, the records `gnn_predict`'s `writeProperty` writes |
 | scratchDir | STRING | `{outputDir}/scratch` | Absolute path for the intermediate layers; keep it on NVMe |
 | scratchPrecision | STRING | 'float32' | 'float16' halves the scratch; the export stays float32 |
 
-**YIELD columns:** `checkpointPath`, `nodesEmbedded`, `embeddingDim`, `numLayers`,
-`exportDir`, `totalMillis`, `scanMillis`, `gatherMillis`, `computeMillis`, `writeMillis`,
-`peakScratchBytes`.
+**YIELD columns:** `checkpointPath`, `nodesEmbedded`, `nodesWritten`, `embeddingDim`,
+`numLayers`, `exportDir`, `totalMillis`, `scanMillis`, `gatherMillis`, `computeMillis`,
+`writeMillis`, `propertyMillis`, `peakScratchBytes`. `nodesWritten` is the number of nodes
+whose embedding reached the property (0 without `writeProperty`); it is reported only after
+both property indexes pass their structural check, as in `gnn_predict`. `writeMillis` covers
+the scratch rows and every output; `propertyMillis` is the part spent on the property records
+alone. `exportDir` is empty with `export: false`.
 
 **Outputs on disk**, one row per node in ascending ObjectId order:
 - `projections/{proj}/gnn_output/{outputDir}/node_ids.npy` — [N] uint64 ObjectId values
@@ -337,6 +344,22 @@ not read.
 
 The scratch holds at most two intermediate layers of [N, hidden_dim] at once, and is removed
 when the call ends.
+
+**Write-back (`writeProperty`).** Each embedding is stored as a float tensor in the
+database's tensor store (`tensors.dat`) and bound to its node by one record in each property
+index of the projection, `node_key_value` and `key_value_node`, inserted one node at a time
+in ascending ObjectId order while the last layer is computed. The property then reads like
+any other: `USE proj MATCH (n) RETURN n.embedding`, `cosineDistance(a.embedding, b.embedding)`,
+and `gnn_hnsw_create_property('idx', 'embedding', {projection: 'proj'})` indexes it. A node's
+earlier values under the property are removed before the new record goes in, so running the
+call again leaves one record per node, and `gnn_predict` with the same `writeProperty` keeps
+working on the projection afterwards. The tensor store is append-only but deduplicates
+identical bytes: a rerun that produces the same vectors (same checkpoint, fanouts, `seed` and
+`batchSize`) stores nothing new, while one that produces other vectors leaves the previous
+copies as dead space in `tensors.dat`, which nothing compacts. Each embedding costs its
+`hidden_dim * 4` bytes plus a 2-byte size prefix in the store (1,026 B at width 256) and two
+24-byte index records. The export and the write-back come from one inference run; with
+`export: false` only the property is written.
 
 ---
 
