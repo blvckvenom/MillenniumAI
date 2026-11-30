@@ -670,281 +670,12 @@ GraphSample EmbeddingWriter::build_graph_sample(
 // =============================================================================
 // Phase C: write_to_projection
 //
-// Persists all embeddings as tensor node properties in the projection.
-//
-// Strategy: Since the projection is already built (B+Trees finalized), we
-// cannot use ProjectionStorage::add_node_property() which buffers for bulk
-// build.  Instead, we insert directly into the B+Trees via
-// BPlusTree<3>::insert().
-//
-// If the projection was built without node property indexes
-// (include_node_properties=false), we create empty B+Trees first so that
-// subsequent queries can find the embedding property.
+// Persists all embeddings as tensor node properties in the projection, one
+// record per node through PropertyTensorWriter: the projection is already
+// built (B+Trees finalized), so the records go in through BPlusTree::insert
+// rather than the bulk build, and a projection built without node property
+// indexes gets empty ones first.
 // =============================================================================
-
-uint64_t EmbeddingWriter::next_available_key_id(
-    const std::unordered_map<std::string, uint64_t>& node_keys,
-    const std::unordered_map<std::string, uint64_t>& edge_keys)
-{
-    // Start at the synthetic base (mirroring NativeProjectionBuilder's
-    // RENAME_KEY_SYNTHETIC_START) and go one past every id already in use.
-    // Both namespaces are scanned because the builder allocates node and
-    // edge synthetic ids from a single shared counter.
-    uint64_t next_id = EMBEDDING_KEY_SYNTHETIC_BASE;
-    for (const auto& [name, id] : node_keys) {
-        if (id >= next_id) {
-            next_id = id + 1;
-        }
-    }
-    for (const auto& [name, id] : edge_keys) {
-        if (id >= next_id) {
-            next_id = id + 1;
-        }
-    }
-    return next_id;
-}
-
-uint64_t EmbeddingWriter::resolve_property_key_id(
-    GQL::ProjectionStorage& storage,
-    const std::string&      property_name)
-{
-    // ProjectionStorage::open() restores statistics from the on-disk catalog
-    // but not the property key maps, so a storage opened from disk starts
-    // with empty key maps even when earlier sessions registered keys.
-    // Re-sync them before allocating: otherwise an existing property would
-    // be re-allocated under a colliding id, and the save_catalog() at flush
-    // time would drop every previously persisted key from the catalog.
-    // register_node_key / register_edge_key keep the first binding for a
-    // name, so in-memory registrations from this session always win.
-    const std::filesystem::path catalog_file =
-        std::filesystem::path(storage.get_projection_dir()) / "catalog.dat";
-    if (std::filesystem::exists(catalog_file)) {
-        GQL::ProjectionCatalog catalog(storage.get_projection_dir());
-        catalog.load();
-        for (const auto& [name, id] : catalog.node_keys2id) {
-            storage.register_node_key(name, id);
-        }
-        for (const auto& [name, id] : catalog.edge_keys2id) {
-            storage.register_edge_key(name, id);
-        }
-    }
-
-    // Reuse the existing binding when the property was already registered.
-    auto existing = storage.get_node_key_id(property_name);
-    if (existing) {
-        return *existing;
-    }
-
-    // Allocate a fresh id strictly above every id in use, refusing to bind
-    // an id that already belongs to a different property (two names on one
-    // key id would make their values indistinguishable at query time).
-    const uint64_t key_id_raw = next_available_key_id(
-        storage.get_node_keys(), storage.get_edge_keys());
-
-    for (const auto& [name, id] : storage.get_node_keys()) {
-        if (id == key_id_raw) {
-            throw std::runtime_error(
-                "EmbeddingWriter: key id " + std::to_string(key_id_raw)
-                + " for property '" + property_name
-                + "' is already bound to property '" + name + "'");
-        }
-    }
-
-    storage.register_node_key(property_name, key_id_raw);
-
-    // register_node_key silently ignores a name that is already present, so
-    // verify the binding actually took the id we allocated.
-    auto bound = storage.get_node_key_id(property_name);
-    if (!bound || *bound != key_id_raw) {
-        throw std::runtime_error(
-            "EmbeddingWriter: failed to register property key '"
-            + property_name + "' under id " + std::to_string(key_id_raw));
-    }
-
-    return key_id_raw;
-}
-
-EmbeddingWriter::PropertyTarget EmbeddingWriter::prepare_property_write_()
-{
-    // -------------------------------------------------------------------------
-    // Step 1: Resolve (or allocate + register) the property key
-    // -------------------------------------------------------------------------
-
-    uint64_t key_id_raw = resolve_property_key_id(projection_storage_,
-                                                  config_.property_name);
-
-    ObjectId key_oid(key_id_raw | ObjectId::MASK_NODE_KEY);
-
-    // -------------------------------------------------------------------------
-    // Step 2: Ensure node property B+Tree indexes exist
-    //
-    // If the projection was built without include_node_properties, the
-    // node_key_value and key_value_node indexes will be nullptr.  Create
-    // empty B+Trees so we can insert into them.
-    // -------------------------------------------------------------------------
-
-    // Ensure node property B+Trees exist — creates empty indexes if the
-    // projection was built without properties (e.g., STRING syntax).
-    projection_storage_.ensure_node_property_indexes();
-
-    auto* nkv_index = projection_storage_.get_node_key_value_index();
-    auto* kvn_index = projection_storage_.get_key_value_node_index();
-
-    // Persist the catalog (carrying the key registered above) BEFORE any
-    // property record is inserted: pages dirtied by a partially-completed
-    // loop can still reach disk via the buffer pool, and records under a
-    // key id that never made it into catalog.dat would be unresolvable.
-    // flush() is idempotent — it only rebuilds indexes when streaming
-    // buffers have pending records (they don't; we use direct inserts).
-    projection_storage_.flush();
-
-    return {key_oid, nkv_index, kvn_index};
-}
-
-void EmbeddingWriter::write_property_record_(const PropertyTarget& target,
-                                             ObjectId              node_oid,
-                                             const char*           bytes,
-                                             size_t                num_bytes)
-{
-    // 3c. Store in TensorManager (deduplicates identical tensors)
-    uint64_t tensor_id = tensor_manager.get_or_create_id(bytes, num_bytes);
-
-    // 3d. Build tensor ObjectId (float extern)
-    ObjectId tensor_oid(ObjectId::MASK_TENSOR_FLOAT_EXTERN | tensor_id);
-
-    // 3e. Delete any existing records for this (node, key) BEFORE
-    //     inserting.  get_node_property() returns the first record in
-    //     the (node, key) range, so a leftover record from a previous
-    //     write (smaller tensor id sorts first) would shadow the new
-    //     value.  Property indexes are v1-mutable, so delete_record is
-    //     supported.  Stale values are collected first so the range
-    //     iterator is destroyed before the tree is mutated.
-    std::vector<uint64_t> stale_value_ids;
-    {
-        Record<3> min_record = { node_oid.id, target.key_oid.id, 0 };
-        Record<3> max_record = { node_oid.id, target.key_oid.id, UINT64_MAX };
-
-        bool interruption_requested = false;
-        auto iter = target.nkv->get_range(&interruption_requested,
-                                         min_record, max_record);
-        const Record<3>* rec;
-        while ((rec = iter.next()) != nullptr) {
-            stale_value_ids.push_back((*rec)[2]);
-        }
-    }
-    //     A record carrying exactly the value we are about to write is
-    //     not stale, it is already the target state.  Remember that so
-    //     the inserts below can tell "already present" (legitimate on
-    //     a re-run) apart from "refused", which is a defect.
-    bool already_present = false;
-    for (uint64_t stale_value_id : stale_value_ids) {
-        if (stale_value_id == tensor_oid.id) {
-            already_present = true;
-            continue;  // identical record; the insert below is a no-op
-        }
-        Record<3> stale_nkv = { node_oid.id, target.key_oid.id, stale_value_id };
-        target.nkv->delete_record(stale_nkv);
-
-        Record<3> stale_kvn = { target.key_oid.id, stale_value_id, node_oid.id };
-        target.kvn->delete_record(stale_kvn);
-    }
-
-    // 3f. Insert into both B+Tree property indexes, back-to-back so a
-    //     failure leaves at most the FINAL (node, key) pair ragged
-    //     (nkv inserted, kvn not).  The delete-before-insert pass in
-    //     3e repairs such a pair on re-run.
-    //     Primary: (node_id, key_id, value_id) -- for node property lookups
-    Record<3> nkv_record;
-    nkv_record[0] = node_oid.id;
-    nkv_record[1] = target.key_oid.id;
-    nkv_record[2] = tensor_oid.id;
-    const bool nkv_inserted = target.nkv->insert(nkv_record);
-
-    //     Auxiliary: (key_id, value_id, node_id) -- for property -> node lookups
-    Record<3> kvn_record;
-    kvn_record[0] = target.key_oid.id;
-    kvn_record[1] = tensor_oid.id;
-    kvn_record[2] = node_oid.id;
-    const bool kvn_inserted = target.kvn->insert(kvn_record);
-
-    //     BPlusTree::insert returns false only when the identical
-    //     record was already in the tree.  After the pass above that
-    //     can be true only for the record we deliberately kept, so any
-    //     other refusal is a write that did NOT happen -- surface it
-    //     instead of counting it.  `written` is the value reported as
-    //     nodesWritten, and it must never exceed what is on disk.
-    if ((!nkv_inserted || !kvn_inserted) && !already_present) {
-        throw std::runtime_error(
-            "property record refused by the index for node "
-            + std::to_string(node_oid.id)
-            + " (node_key_value inserted="
-            + (nkv_inserted ? "true" : "false")
-            + ", key_value_node inserted="
-            + (kvn_inserted ? "true" : "false") + ")");
-    }
-}
-
-void EmbeddingWriter::finish_property_write_(const PropertyTarget& target,
-                                             uint64_t              written)
-{
-    // -------------------------------------------------------------------------
-    // Step 4: Persist catalog with new key mapping
-    //
-    // save_catalog() requires projection_name to be non-empty.  When the
-    // storage was opened via the read-only constructor, projection_name may
-    // be empty.  In that case we skip catalog persistence — the key mapping
-    // is already live in memory for the current session, and the B+Tree
-    // records are persisted via the buffer pool.
-    // -------------------------------------------------------------------------
-    // Trigger catalog save by calling flush() which internally calls
-    // save_catalog().  flush() is safe to call multiple times — it only
-    // rebuilds indexes when streaming buffers have pending records (which
-    // they won't, since we used direct insert).
-    projection_storage_.flush();
-
-    // -------------------------------------------------------------------------
-    // Step 5: Structural verification of both property indexes
-    //
-    // Every record above went in through BPlusTree::insert one at a time, so
-    // both trees took the directory-split path -- and key_value_node takes it
-    // with keys in ASCENDING order (its leading columns are the property key
-    // and the tensor id, and tensor ids are monotonically growing blob
-    // offsets), which makes "the child that splits is the rightmost child" the
-    // normal case rather than a rare one.
-    //
-    // check() verifies, for every directory entry in both trees,
-    //
-    //     greatest_left_record < separator <= smallest_right_record
-    //
-    // A separator that violates it leaves records physically present but
-    // unreachable by descent: the procedure would report every node written
-    // while `n.embedding IS NULL` holds for some of them, and a lookup landing
-    // past the end of the left leaf would follow next_leaf and answer with
-    // ANOTHER node's tensor.  Because that invariant is exactly what makes a
-    // record findable, check() passing is what licenses `written` below to be
-    // reported as nodesWritten.  Refuse to report a number we cannot stand
-    // behind.
-    // -------------------------------------------------------------------------
-    {
-        std::ostringstream nkv_report;
-        std::ostringstream kvn_report;
-        const bool nkv_sane = target.nkv->check(nkv_report);
-        const bool kvn_sane = target.kvn->check(kvn_report);
-
-        if (!nkv_sane || !kvn_sane) {
-            throw std::runtime_error(
-                "EmbeddingWriter::write_to_projection: property index corrupted "
-                "after writing " + std::to_string(written) + " embeddings for '"
-                + config_.property_name + "'. Records are on disk but not all of "
-                "them are reachable by lookup, so the write must not be reported "
-                "as complete; the projection's property indexes need to be "
-                "rebuilt. node_key_value: "
-                + (nkv_sane ? std::string("ok") : nkv_report.str())
-                + " key_value_node: "
-                + (kvn_sane ? std::string("ok") : kvn_report.str()));
-        }
-    }
-}
 
 uint64_t EmbeddingWriter::write_to_projection(
     const std::unordered_map<uint64_t, torch::Tensor>& emb_map)
@@ -954,7 +685,8 @@ uint64_t EmbeddingWriter::write_to_projection(
     }
 
     // Steps 1 and 2: the key and the property indexes.
-    const PropertyTarget target = prepare_property_write_();
+    PropertyTensorWriter writer(projection_storage_, config_.property_name);
+    writer.begin();
 
     // -------------------------------------------------------------------------
     // Step 3: For each embedding, serialize -> TensorManager -> B+Tree insert
@@ -977,7 +709,7 @@ uint64_t EmbeddingWriter::write_to_projection(
             size_t num_bytes = static_cast<size_t>(emb_cpu.numel()) * sizeof(float);
 
             // 3c to 3f.
-            write_property_record_(target, node_oid, bytes, num_bytes);
+            writer.write(node_oid, bytes, num_bytes);
 
             ++written;
         }
@@ -987,7 +719,7 @@ uint64_t EmbeddingWriter::write_to_projection(
         // progress so the user knows a re-run is needed (re-runs are
         // self-healing via the 3e upsert).
         try {
-            projection_storage_.flush();
+            writer.flush();
         } catch (...) {
             // keep the original error — it names the actionable failure
         }
@@ -998,9 +730,7 @@ uint64_t EmbeddingWriter::write_to_projection(
     }
 
     // Steps 4 and 5: persist the catalog and check both indexes.
-    finish_property_write_(target, written);
-
-    return written;
+    return writer.finish();
 }
 
 // =============================================================================
@@ -1492,7 +1222,8 @@ void EmbeddingWriter::write_extra_nodes_(
     model_.eval();
     torch::NoGradGuard no_grad;
 
-    const PropertyTarget target = prepare_property_write_();
+    PropertyTensorWriter writer(projection_storage_, config_.property_name);
+    writer.begin();
     double   write_ms  = 0.0;
     double   export_ms = seed_export_ms;
     uint64_t written   = 0;
@@ -1527,8 +1258,7 @@ void EmbeddingWriter::write_extra_nodes_(
             const ObjectId node_oid = row_mapping_.get(row);
             const float* v = data + i * dim;
             const auto tw = clock::now();
-            write_property_record_(target, node_oid, reinterpret_cast<const char*>(v),
-                                   dim * sizeof(float));
+            writer.write(node_oid, v, dim);
             const auto te = clock::now();
             write_ms += ms(te - tw).count();
             if (exporter) {
@@ -1678,7 +1408,7 @@ void EmbeddingWriter::write_extra_nodes_(
         }
     } catch (const std::exception& e) {
         try {
-            projection_storage_.flush();
+            writer.flush();
         } catch (...) {
             // keep the original error
         }
@@ -1688,7 +1418,7 @@ void EmbeddingWriter::write_extra_nodes_(
     }
 
     const auto tf = clock::now();
-    finish_property_write_(target, written);
+    writer.finish();
     const auto tx = clock::now();
     write_ms += ms(tx - tf).count();
     if (exporter) {

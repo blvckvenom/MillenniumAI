@@ -197,6 +197,7 @@ add_library(mdb_gnn_core STATIC
 
     # Phase 6: Output / Embedding Writer
     output/embedding_writer.cc
+    output/property_tensor_writer.cc
     output/written_export.cc
     output/layerwise_inference.cc
     output/model_checkpoint.cc

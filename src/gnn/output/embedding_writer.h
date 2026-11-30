@@ -12,6 +12,7 @@
 #include <torch/torch.h>
 
 #include "gnn/models/graphsage_model.h"
+#include "gnn/output/property_tensor_writer.h"
 #include "gnn/projection/topology_accessor.h"
 #include "gnn/sampling/graph_sample.h"
 #include "gnn/sampling/sample_catalog.h"
@@ -184,43 +185,24 @@ public:
     // Property key allocation (Phase C)
     // =========================================================================
 
-    /// First synthetic key id usable for embedding properties.  Matches the
-    /// base NativeProjectionBuilder uses for synthetic keys
-    /// (RENAME_KEY_SYNTHETIC_START = 2000), so dynamically allocated ids
-    /// never dip below the build-time synthetic range.
-    static constexpr uint64_t EMBEDDING_KEY_SYNTHETIC_BASE = 2000;
+    /// The key allocation lives in PropertyTensorWriter, which every property
+    /// write goes through; these forward to it for the callers that reach it
+    /// through this class.
+    static constexpr uint64_t EMBEDDING_KEY_SYNTHETIC_BASE =
+        PropertyTensorWriter::KEY_SYNTHETIC_BASE;
 
-    /**
-     * @brief Compute the next free synthetic key id for a new node property.
-     *
-     * Returns max(EMBEDDING_KEY_SYNTHETIC_BASE, highest id in use + 1).
-     * Both key namespaces are scanned because NativeProjectionBuilder
-     * allocates node and edge synthetic ids from a single shared counter.
-     *
-     * @param node_keys Projection's node key name -> id map
-     * @param edge_keys Projection's edge key name -> id map
-     */
     static uint64_t next_available_key_id(
         const std::unordered_map<std::string, uint64_t>& node_keys,
-        const std::unordered_map<std::string, uint64_t>& edge_keys);
+        const std::unordered_map<std::string, uint64_t>& edge_keys)
+    {
+        return PropertyTensorWriter::next_available_key_id(node_keys, edge_keys);
+    }
 
-    /**
-     * @brief Resolve (or allocate and register) the key id for a node property.
-     *
-     * Re-syncs key mappings from the on-disk projection catalog first —
-     * ProjectionStorage::open() restores statistics but not the key maps, so
-     * without the re-sync a property persisted by an earlier session would be
-     * re-allocated under a colliding id and the next save_catalog() would
-     * drop every previously registered key.  An already-registered name
-     * returns its existing id; otherwise a fresh id strictly above every id
-     * in use is registered and returned.
-     *
-     * @throws std::runtime_error if the chosen id is already bound to a
-     *         different property name, or the registration does not stick.
-     */
-    static uint64_t resolve_property_key_id(
-        GQL::ProjectionStorage& storage,
-        const std::string&      property_name);
+    static uint64_t resolve_property_key_id(GQL::ProjectionStorage& storage,
+                                            const std::string&      property_name)
+    {
+        return PropertyTensorWriter::resolve_property_key_id(storage, property_name);
+    }
 
     // =========================================================================
     // Memory estimation (Coverage::ALL affordability gate)
@@ -386,23 +368,6 @@ private:
     void write_extra_nodes_(const std::unordered_map<uint64_t, torch::Tensor>& seed_map,
                             Result& result);
 
-    /// What every property write needs before its first record: the key, and
-    /// the two property indexes, created empty when the projection has none.
-    struct PropertyTarget {
-        ObjectId      key_oid;
-        BPlusTree<3>* nkv;
-        BPlusTree<3>* kvn;
-    };
-    PropertyTarget prepare_property_write_();
-
-    /// Writes one (node, key, tensor) record into both property indexes,
-    /// replacing any earlier value of that node under that key.
-    void write_property_record_(const PropertyTarget& target, ObjectId node_oid,
-                                const char* bytes, size_t num_bytes);
-
-    /// Flushes the catalog and checks both property indexes after @p written
-    /// records; throws when a record is no longer reachable.
-    void finish_property_write_(const PropertyTarget& target, uint64_t written);
 
     // =========================================================================
     // Coverage::ALL affordability gate
