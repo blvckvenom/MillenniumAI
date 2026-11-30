@@ -104,14 +104,14 @@ TestGraph build_graph(const std::string& name, uint64_t n, uint64_t seed) {
 
 GraphSAGEModel make_model(int64_t layers) {
     torch::manual_seed(11);
-    GraphSAGEModel model(GraphSAGEConfig{
-        .input_dim   = static_cast<int64_t>(kFeatureDim),
-        .hidden_dim  = static_cast<int64_t>(kHiddenDim),
-        .num_classes = 3,
-        .num_layers  = layers,
-        .dropout     = 0.5,
-        .normalize   = false,
-    });
+    GraphSAGEConfig config;
+    config.input_dim   = static_cast<int64_t>(kFeatureDim);
+    config.hidden_dim  = static_cast<int64_t>(kHiddenDim);
+    config.num_classes = 3;
+    config.num_layers  = layers;
+    config.dropout     = 0.5;
+    config.normalize   = false;
+    GraphSAGEModel model(config);
     model.eval();
     return model;
 }
@@ -201,7 +201,9 @@ protected:
         ASSERT_EQ(sink.ids.size(), rm.size());
         for (uint64_t p = 0; p < sink.ids.size(); ++p) {
             ASSERT_EQ(sink.seen[p], 1) << "position " << p;
-            if (p > 0) ASSERT_LT(sink.ids[p - 1], sink.ids[p]) << "position " << p;
+            if (p > 0) {
+                ASSERT_LT(sink.ids[p - 1], sink.ids[p]) << "position " << p;
+            }
             const auto row = rm.find(ObjectId(sink.ids[p]));
             ASSERT_TRUE(row.has_value());
             auto got = torch::from_blob(const_cast<float*>(&sink.emb[p * kHiddenDim]),
