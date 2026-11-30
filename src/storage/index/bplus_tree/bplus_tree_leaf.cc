@@ -632,12 +632,13 @@ void BPTLeafV1<N>::print(std::ostream& os) const {
 template <std::size_t N>
 bool BPTLeafV1<N>::check(std::ostream& os) const {
     if ((*value_count) == 0) {
-        if (page->get_page_number() == 0) {
-            os << "  WARNING: empty leaf. Ok only if the b+tree is empty.\n";
-        } else {
-            os << "  ERROR: BPlusTreeLeaf empty (page: " << page->get_page_number() << ")\n";
-            return false;
-        }
+        // Not a defect: delete_record shifts the records of a leaf and never
+        // merges or unlinks it, so a leaf whose records were all deleted
+        // stays in the chain with no records, and every lookup and range
+        // scan steps over it to the next leaf. Page 0 is also empty while
+        // the tree holds nothing at all.
+        os << "  WARNING: empty leaf (page: " << page->get_page_number()
+           << "). Expected after deletes, or when the b+tree is empty.\n";
     } else {
         // check keys are ordered
         Record<N> x = get_record(0);

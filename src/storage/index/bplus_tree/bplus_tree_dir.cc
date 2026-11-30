@@ -511,44 +511,61 @@ bool BPlusTreeDir<N>::check(std::ostream& os) const {
             key[j] = keys[current_pos++];
         }
 
+        // A child with no keys or no records has nothing to compare against
+        // the separator: the right-most branch after a bulk import, or a
+        // leaf that delete_record emptied (deletes shift records within the
+        // leaf and never merge or unlink it). Reading "the last record" of
+        // an empty leaf would index position UINT32_MAX and read far outside
+        // the page, so emptiness is decided before any record is read.
         // Set greatest_left_key
         auto left_pointer = children[i];
+        bool left_empty = false;
         if (left_pointer < 0) { // negative number: pointer to dir
             auto& left_page = buffer_manager.get_page_readonly(dir_file_id, left_pointer*-1);
             BPlusTreeDir<N> left_child(leaf_file_id, &left_page);
-            for (uint_fast32_t j = 0; j < N; j++) {
-                greatest_left_key[j] = left_child.keys[((*left_child.key_count-1) * N) + j];
+            if (*left_child.key_count == 0) {
+                left_empty = true;
+            } else {
+                for (uint_fast32_t j = 0; j < N; j++) {
+                    greatest_left_key[j] = left_child.keys[((*left_child.key_count-1) * N) + j];
+                }
             }
         }
         else { // positive number: pointer to leaf
             auto& left_page = buffer_manager.get_page_readonly(leaf_file_id, left_pointer);
             BPlusTreeLeaf<N> left_child(&left_page);
-            left_child.set_record(*left_child.value_count - 1, greatest_left_key);
+            if (*left_child.value_count == 0) {
+                left_empty = true;
+            } else {
+                left_child.set_record(*left_child.value_count - 1, greatest_left_key);
+            }
         }
 
         // Set smallest_right_key
         auto right_pointer = children[i+1];
-        bool right_empty = false; // for skipping empty dirs
+        bool right_empty = false;
         if (right_pointer < 0) { // negative number: pointer to dir
             auto& right_page = buffer_manager.get_page_readonly(dir_file_id, right_pointer*-1);
             BPlusTreeDir<N> right_child(leaf_file_id, &right_page);
-            for (uint_fast32_t j = 0; j < N; j++) {
-                smallest_right_key[j] = right_child.keys[j];
-            }
             if (*right_child.key_count == 0) {
                 right_empty = true;
+            } else {
+                for (uint_fast32_t j = 0; j < N; j++) {
+                    smallest_right_key[j] = right_child.keys[j];
+                }
             }
         }
         else { // positive number: pointer to leaf
             auto& right_page = buffer_manager.get_page_readonly(leaf_file_id, right_pointer);
             BPlusTreeLeaf<N> right_child(&right_page);
-            right_child.set_record(0, smallest_right_key);
             if (*right_child.value_count == 0) {
                 right_empty = true;
+            } else {
+                right_child.set_record(0, smallest_right_key);
             }
         }
 
-        if (!(greatest_left_key < key)) {
+        if (!left_empty && !(greatest_left_key < key)) {
             os << "  ERROR: inconsistency between key and left-child key at BPlusTreeDir.\n";
             os << "    " << greatest_left_key << "\n";
             os << "    " << key << "\n";
