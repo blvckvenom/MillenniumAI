@@ -14,11 +14,13 @@
 #include <memory>
 #include <random>
 #include <string>
+#include <vector>
 
 #include "graph_models/gql/projection/projection_manager.h"
 #include "graph_models/gql/projection/projection_storage.h"
 #include "graph_models/object_id.h"
 #include "query/query_context.h"
+#include "storage/index/hash/tensors_hash/tensors_hash_bulk_ondisk_import.h"
 #include "system/system.h"
 
 namespace gnn_test_fixture {
@@ -41,6 +43,18 @@ private:
         std::mt19937_64 rng(rd());
         db_folder_ = "test_db_gnn_symmetric_" + std::to_string(rng());
         fs::remove_all(db_folder_);
+        fs::create_directories(db_folder_);
+
+        // The tensor store's hash directory as `mdb import` leaves it (global
+        // depth 8, 256 empty buckets). The System alone opens the files empty,
+        // and an empty directory sends every tensor to bucket 0 until the
+        // first split corrupts it, so a test that stores a few hundred
+        // tensors through the TensorManager needs this.
+        {
+            std::vector<char> buffer(2ull * 1024 * 1024);
+            TensorsHashBulkOnDiskImport init(db_folder_ + "/tensor_hash",
+                                             buffer.data(), buffer.size());
+        }
 
         system_.reset(new System(
             db_folder_,

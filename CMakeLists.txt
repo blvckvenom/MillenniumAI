@@ -2416,6 +2416,48 @@ if(GTest_FOUND AND ENABLE_GNN AND
 endif()
 
 # ============================================================================
+# PropertyTensorWriter tests
+# ============================================================================
+# The property write-back shared by gnn_predict and gnn_embed, on a real
+# projection under the same in-process System as layerwise_inference_test.
+if(GTest_FOUND AND ENABLE_GNN AND
+   EXISTS "${CMAKE_SOURCE_DIR}/src/tests/property_tensor_writer_test.cc")
+    add_executable(property_tensor_writer_test
+        ${CMAKE_SOURCE_DIR}/src/tests/property_tensor_writer_test.cc
+    )
+    set_target_properties(property_tensor_writer_test PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
+        BUILD_RPATH "${CMAKE_SOURCE_DIR}/third_party/libtorch/lib"
+        INSTALL_RPATH "${CMAKE_SOURCE_DIR}/third_party/libtorch/lib"
+    )
+    target_link_libraries(property_tensor_writer_test
+        GTest::gtest_main
+        GTest::gtest
+        mdb_gnn_core
+        millenniumdb
+        antlr4_cpp_runtime
+        ${FS}
+        ssl
+        crypto
+        ${ICU_LIBRARIES}
+        ${ASYNC_IO_LIBS}
+        ${TBB_LIBS}
+        ${LZ4_LIBS}
+        ${TORCH_LIBRARIES}
+    )
+    add_test(
+        NAME PropertyTensorWriterTests
+        COMMAND $<TARGET_FILE:property_tensor_writer_test>
+        WORKING_DIRECTORY tests
+    )
+    set(ASAN_SUPP_FILE "${CMAKE_SOURCE_DIR}/tests/asan_suppressions.txt")
+    if(EXISTS "${ASAN_SUPP_FILE}")
+        set_property(TEST PropertyTensorWriterTests PROPERTY
+            ENVIRONMENT "LSAN_OPTIONS=suppressions=${ASAN_SUPP_FILE}")
+    endif()
+endif()
+
+# ============================================================================
 # L1HashCache tests
 # ============================================================================
 # Pure data-structure tests for the hot-tier RAM hash cache (lifted from
