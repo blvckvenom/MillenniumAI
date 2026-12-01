@@ -7,13 +7,13 @@
 # small_graphs_runs.tsv). The cosine-schedule runs whose accuracies are in Table 1 carry their
 # own wall times in that file; their medians are longer on ogbn-products (about 12.5 min for PyG
 # and 23 min for DGL), so they do not reproduce these cells.
-# MillenniumDB on Cora: the run took 4.647 s; the paper prints 4.7s.
+# MillenniumDB on Cora: the run took 4.647 s, printed as 4.6s (the submitted version printed 4.7s).
 # DiskGNN on the small graphs: stage times of one run per dataset (seed 42) with the feature
 # cache raised to 95% of the feature matrix, so that its cache matches MillenniumDB's, which
 # held the whole matrix. Only these totals and their stage times were kept; per-run accuracy
 # of these runs is not part of the paper.
 system	column	seconds	cell	n_runs	how
-MillenniumDB	Cora	4.647	4.7s	1	time_s of the single full-pipeline run (import to training) in small_graphs_runs.tsv
+MillenniumDB	Cora	4.647	4.6s	1	time_s of the single full-pipeline run (import to training) in small_graphs_runs.tsv
 PyG	Cora	3.736	3.7s	10	median time_s of the constant-learning-rate runs in small_graphs_runs.tsv
 DGL	Cora	28.562	28.6s	10	median time_s of the constant-learning-rate runs in small_graphs_runs.tsv
 Neo4j GDS	Cora	126.990	2.1m	10	median time_s of the Neo4j GDS runs in small_graphs_runs.tsv
@@ -28,9 +28,9 @@ Neo4j GDS	ogbn-products	5823.020	97.1m	3	median time_s of the Neo4j GDS runs in 
 DiskGNN	Cora	12.1	12.1s	1	preparation 4.5 s + sampling 1.77 s + packing 1.53 s + training 4.29 s, seed 42, feature cache 95% of the feature matrix (40/60 GPU/host); preparation is a single measurement per dataset
 DiskGNN	ogbn-arxiv	18.4	18.4s	1	preparation 2.9 s + sampling 2.18 s + packing 1.66 s + training 11.67 s, seed 42, feature cache 95% of the feature matrix (40/60 GPU/host); preparation is a single measurement per dataset
 DiskGNN	ogbn-products	169.0	2.8m	1	preparation 105.6 s + sampling 3.44 s + packing 2.60 s + training 57.34 s, seed 42, feature cache 95% of the feature matrix (40/60 GPU/host); preparation is a single measurement per dataset
-MillenniumDB	ogbn-papers100M Preparation	5742	95.7m		projection 44.5 + sampling 13.3 + feature store 37.9 min (figure2_stage_times.tsv)
-MillenniumDB	ogbn-papers100M Training	2472	41.2m	19	mean wall time of the 50-epoch gnn_train call (papers100m_training_runs.tsv)
-MillenniumDB	ogbn-papers100M First run	8214	136.9m		Preparation + Training
+MillenniumDB	ogbn-papers100M Preparation	5742.6	95.7m		projection 2673.1 s + mean sampling 797.6 s + mean feature store 2271.9 s (figure2_stage_times.tsv)
+MillenniumDB	ogbn-papers100M Training	2473.8	41.2m	19	mean wall time of the 50-epoch gnn_train call (papers100m_training_runs.tsv)
+MillenniumDB	ogbn-papers100M First run	8216.4	136.9m		Preparation + Training
 PyG	ogbn-papers100M Training		OOM	2	papers100m_baselines.tsv
 DGL	ogbn-papers100M Preparation		OOM	1	papers100m_baselines.tsv
 DiskGNN	ogbn-papers100M Training	3083.0	51.4m	1	sum of the 50 per-epoch times DiskGNN logs (papers100m_diskgnn_epoch_times.tsv); the submitted version of the table printed 51.5m

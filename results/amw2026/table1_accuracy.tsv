@@ -7,9 +7,9 @@
 # 0.0122; ogbn-products 0.7690 - 0.7633 = 0.0057.
 # DiskGNN on ogbn-papers100M is a single run on this machine, scored by an external script every
 # fifth epoch (papers100m_diskgnn_accuracy.tsv); the reported row is DiskGNN's own published value.
-# PyG and DGL per-run accuracies with the cosine schedule are logged with four decimals, so two
-# recomputed values differ from the paper in the last digit: DGL ogbn-arxiv mean 0.69424 (paper
-# 0.6943) and DGL ogbn-products SD 0.00082 (paper 0.0009).
+# PyG and DGL per-run accuracies with the cosine schedule are logged with four decimals. The
+# camera-ready version prints the recomputed DGL ogbn-arxiv mean 0.6942 (0.69424) and DGL
+# ogbn-products SD 0.0008 (0.00082); the submitted version printed 0.6943 and 0.0009.
 system	dataset	n_runs	test_acc_at_best_val_mean	test_acc_at_best_val_sd	best_val_acc_mean	best_val_acc_sd	cell	per_run_file
 MillenniumDB	Cora	10	0.7901	0.0121	0.7868	0.0056	0.7901 +- 0.0121	small_graphs_runs.tsv
 MillenniumDB	ogbn-arxiv	10	0.6855	0.0052	0.6946	0.0043	0.6855 +- 0.0052	small_graphs_runs.tsv
