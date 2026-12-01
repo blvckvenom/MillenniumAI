@@ -2,8 +2,14 @@
 # of Table 2 (Preparation 95.7 min, Training 41.2 min, First run 136.9 min).
 # Per-run values: papers100m_preparation_runs.tsv and papers100m_training_runs.tsv. The projection
 # was built once; it is the only stage with a single measurement.
+# The projection time is the projectMillis (2,673,076 ms = 44.55 min) of a graph_project run of
+# 2026-06-15 with the same projection settings (GNN_MINIMAL, features, labels and splits), made with
+# an earlier development build than the other stages, using the radix sort backend. The projection
+# the sampling runs read was built again on 2026-06-18 with the same index set, features, labels and
+# splits; the duration of that build was not recorded. The paper prints 44.5; the total 95.7 is the
+# sum of the unrounded stage means (44.55 + 13.29 + 37.87 = 95.71).
 segment	stage	minutes	n_runs	min_minutes	max_minutes	how
-preparation	projection (graph_project)	44.5	1			projectMillis of one graph_project run with the configuration of Listing 1 (about 2,673,000 ms)
+preparation	projection (graph_project)	44.5	1			projectMillis of one graph_project run with the configuration of Listing 1 (2,673,076 ms = 44.55 min; the paper prints 44.5)
 preparation	sampling (gnn_offline_sample)	13.3	10	11.4	13.9	mean wall time of the ten sampling runs
 preparation	feature store (gnn_build_feature_store)	37.9	10	32.1	40.4	mean wall time of the ten store builds, offline blocks included
 preparation	total	95.7				sum of the three rows above
