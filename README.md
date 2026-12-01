@@ -18,11 +18,11 @@ To learn more about MillenniumDB and how to use it, see our [Wiki](https://githu
 ## Graph neural networks
 
 MillenniumDB can train a graph neural network over a projection of a stored graph,
-without exporting it. The pipeline is four GQL procedures — project, sample, build a
-feature store, train — and the trained embeddings can be written back as queryable
+without exporting it. The pipeline is four GQL procedures (project, sample, build a
+feature store and train), and the trained embeddings can be written back as queryable
 tensor properties.
 
-It is compiled out by default. Build it with `-D ENABLE_GNN=ON`, or let
+The GNN pipeline is compiled out by default. Build it with `-D ENABLE_GNN=ON`, or let
 `scripts/onboard.sh` set up the whole environment, and then run a benchmark
 end to end with a single command:
 
