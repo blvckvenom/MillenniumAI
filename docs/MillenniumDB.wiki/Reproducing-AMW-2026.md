@@ -57,7 +57,7 @@ the sampling times of Figure 2 include it.
 ## 3. Hardware used
 
 - NVIDIA RTX 5070 Ti GPU with 16 GB of memory.
-- 30 GiB of RAM and 20 CPU cores.
+- 32 GB of RAM (MemTotal 30.96 GiB) and 20 CPU cores.
 - NVMe disk.
 
 The running times depend on the machine.
