@@ -2,9 +2,8 @@
 # campaign (the 'mdb' rows of small_graphs_runs.tsv), as the runner of that campaign timed them. One row per
 # run. The run with scope 'import to training' of each graph is the one behind the MillenniumDB cell of
 # Table 2; the other seeds reused its import and its projection.
-# Protocol of these runs, which differs from the one of vldb2027/small_graphs_runs.tsv: a binary built in July
-# 2026 from the tree at source_commit, not the final binary of the submission; one server, started after the
-# import, for all the calls of a run; no memory limit. The runner script of the campaign sends
+# Protocol of these runs: a binary built in July 2026 from the tree at source_commit; one server, started after
+# the import, for all the calls of a run; no memory limit. The runner script of the campaign sends
 # gnn_offline_sample with useFourLevelTopologyStore:false and no numWorkers option (the runs report 8 workers)
 # and gnn_train with saveOnBestVal:false and saveFinal:false, so no checkpoint is written.
 # Columns:
@@ -19,7 +18,8 @@
 #   epochs, epochs_run: epochs requested and epochs trained (fewer when the early stop ended the run)
 #   patience: the patience the row records; empty when the row does not record it (the defaults of the
 #             runner were 10 for ogbn-arxiv and 15 for ogbn-products)
-#   source_commit: commit of the tree the run was launched from; timestamp_utc: end of the run
+#   source_commit: commit of the development tree the run was launched from (not in this repository);
+#             timestamp_utc: end of the run
 dataset	seed	scope	import_s	project_s	sample_s	build_s	train_s	stage_sum_s	time_total_s	epochs	epochs_run	patience	source_commit	timestamp_utc
 Cora	42	import to training	0.667	0.251	0.034	0.620	1.096	2.668	4.647	100	100	999	dfa82193	2026-07-15T21:19:53.422084+00:00
 Cora	7	sampling to training			0.163	0.623	0.931	1.717	2.963	100	100	999	dfa82193	2026-07-15T21:19:56.421134+00:00
