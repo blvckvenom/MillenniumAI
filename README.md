@@ -31,8 +31,9 @@ scripts/onboard.sh                # driver, CUDA, LibTorch, Boost, build, tests
 scripts/gnn_benchmark.sh cora     # download, import, project, sample, train
 ```
 
-Four benchmark graphs are supported out of the box: `cora`, `ogbn-arxiv`,
-`ogbn-products` and `ogbn-papers100M`. See
+Four benchmark graphs are supported out of the box (the script's argument in
+brackets): Cora (`cora`), ogbn-arxiv (`arxiv`), ogbn-products (`products`) and
+ogbn-papers100M (`papers100M`). See
 [docs/MillenniumDB.wiki/Setup-GNN.md](docs/MillenniumDB.wiki/Setup-GNN.md) for the
 build and [docs/MillenniumDB.wiki/Creating-and-running-a-GNN-database.md](docs/MillenniumDB.wiki/Creating-and-running-a-GNN-database.md)
 for the pipeline.
@@ -40,3 +41,4 @@ for the pipeline.
 To run again the ogbn-papers100M experiment of the AMW 2026 paper, see
 [docs/MillenniumDB.wiki/Reproducing-AMW-2026.md](docs/MillenniumDB.wiki/Reproducing-AMW-2026.md): it explains how to build the `amw2026` release,
 which holds the code of this branch, or this branch itself, and lists every query of the run, in order.
+The per-run results behind every table and figure of that paper are in [results/](results/README.md).
