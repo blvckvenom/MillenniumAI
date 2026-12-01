@@ -6,18 +6,18 @@ This document describes the external libraries required by MillenniumDB that are
 
 ### 1. Boost 1.82+
 
-**Location:** `third_party/boost_1_82/`
+**Location:** `third_party/boost_1_82/include/boost/` (the build adds `third_party/boost_1_82/include` to the include path)
 
 **Purpose:** Core C++ utilities (filesystem, program_options, asio, etc.)
 
 **Installation:**
 ```bash
-# Option 1: Download pre-built headers
-cd third_party
-wget https://boostorg.jfrog.io/artifactory/main/release/1.82.0/source/boost_1_82_0.tar.gz
+# Option 1: Download the headers (from the repository root)
+wget https://archives.boost.io/release/1.82.0/source/boost_1_82_0.tar.gz
 tar -xzf boost_1_82_0.tar.gz
-mv boost_1_82_0 boost_1_82
-rm boost_1_82_0.tar.gz
+mkdir -p third_party/boost_1_82/include
+mv boost_1_82_0/boost third_party/boost_1_82/include
+rm -r boost_1_82_0.tar.gz boost_1_82_0
 
 # Option 2: System package (Ubuntu/Debian)
 sudo apt-get install libboost-all-dev
@@ -34,7 +34,8 @@ sudo apt-get install libboost-all-dev
 
 **Purpose:** Tensor operations and neural network inference for GNN features.
 
-**Installation:**
+**Installation:** the example below fetches 2.5.1 for CUDA 12.4. The AMW 2026 runs used 2.7.0 for CUDA 12.8
+(`2.7.0+cu128`); a GPU of the RTX 50 series needs a build for CUDA 12.8 or later.
 ```bash
 # Download LibTorch (CUDA 12.4 version)
 cd /path/to/your/libs  # e.g., ~/libs
@@ -147,7 +148,7 @@ echo "Remember to install Boost and LibTorch separately (see above)."
 | Dependency | Minimum Version | Tested Version | Notes |
 |------------|-----------------|----------------|-------|
 | Boost | 1.74 | 1.82 | Header-only usage |
-| LibTorch | 2.0 | 2.5.1+cu124 | CUDA 12.4 |
+| LibTorch | 2.0 | 2.7.0+cu128 | CUDA 12.8; the AMW 2026 runs used this build |
 | libnpy | - | latest | Header-only |
 | ska_sort | - | latest | Header-only |
 | ANTLR4 | 4.13.1 | 4.13.1 | Exact version required |
