@@ -245,7 +245,10 @@ Training writes `best_model` and `final_model` under the output directory. See
 
 ## Reproducing the published papers100M numbers
 
-The exact procedure, with pinned parameters and expected outputs for all four
-stages, is in `docs/research/2026-07-01-papers100m-repro/REPRODUCE.md`. It is the
-canonical source; the commands on this page are the general shape, not the
-published configuration.
+The procedure behind the AMW 2026 paper, with its exact queries, is in
+[[Reproducing AMW 2026]] (`docs/MillenniumDB.wiki/Reproducing-AMW-2026.md`), and
+the per-run results are in `results/amw2026/`. The commands on this page are the
+general shape, not the published configuration.
+`docs/research/2026-07-01-papers100m-repro/REPRODUCE.md` records an earlier
+measurement (2026-07-01, test accuracy 0.6527) with a different fanout
+configuration; it is not the paper's procedure.

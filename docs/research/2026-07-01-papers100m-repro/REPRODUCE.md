@@ -1,3 +1,10 @@
+> **Note.** This is a working record, written in Spanish, of a measurement made on 2026-07-01 with an
+> earlier development commit that is not in this repository. Its figures (test accuracy 0.6527, 36.7 min of
+> training) are not those of the AMW 2026 paper, and its main sampling call, `[20,15,10]` in the order the code
+> reads today, is a different fanout configuration from the paper's `[10,15,20]`. Only the projection time of
+> the paper (44.5 min) comes from the `graph_project` output quoted in its step 1. To reproduce the paper,
+> follow `docs/MillenniumDB.wiki/Reproducing-AMW-2026.md`; its per-run results are in `results/amw2026/`.
+
 # papers100M — procedimiento exacto y reproducible (test 0.6527 / val 0.6836)
 
 Registro consolidado de **los 4 procedimientos exactos** del pipeline GNN sobre papers100M que
