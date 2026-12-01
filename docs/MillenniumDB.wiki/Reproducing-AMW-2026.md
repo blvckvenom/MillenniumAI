@@ -128,8 +128,9 @@ MDB_GNN_FREEZE_NODE_COUNTS=1 build/Release/bin/mdb server data/dbs/gql/papers100
 ```
 
 These are the settings of the paper's runs. `-p` is the port and `-t` the longest time a query may run, in seconds;
-four hours cover the longest stage. `--versioned-buffer 3GB` raises the page buffer from its default of 1 GB, and
-`--browser false` leaves out the web interface. `MDB_GNN_FREEZE_NODE_COUNTS=1` keeps the sampler from rewriting the
+four hours cover the longest stage. `--versioned-buffer 3GB` sets the versioned page buffer to 3 GB. Without it the
+server takes the size that the import wrote to the database's `db.config` (16 GB on the paper's machine); the
+built-in default of 1 GB applies only when `db.config` sets none. `--browser false` leaves out the web interface. `MDB_GNN_FREEZE_NODE_COUNTS=1` keeps the sampler from rewriting the
 per-node visit counts of the projection (`node_counts.bin`) once that file exists, so that one sample does not change
 the next. Each query is sent over HTTP as plain text:
 
