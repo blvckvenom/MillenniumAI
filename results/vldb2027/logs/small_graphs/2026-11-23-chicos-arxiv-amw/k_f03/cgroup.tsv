@@ -1,0 +1,5 @@
+epoch	memory_current	memory_swap_current	memory_events
+1795466808.082	1196843008	0	low 0 high 0 max 0 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 
+1795466809.089	1927569408	0	low 0 high 0 max 0 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 
+1795466810.097	1439948800	0	low 0 high 0 max 0 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 
+1795466811.104	1665400832	0	low 0 high 0 max 0 oom 0 oom_kill 0 oom_group_kill 0 sock_throttled 0 

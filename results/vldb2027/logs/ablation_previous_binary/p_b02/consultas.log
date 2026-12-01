@@ -1,0 +1,3 @@
+2026-10-19T15:49:53-03:00 CONSULTA CALL graph_project('brazo_proyeccion','Node','CITES',{orientation:'NATURAL',indexSet:'GNN_MINIMAL',buildTopologySnapshot:false,includeFeatures:'node_features',labelProperty:'label',splitProperty:'split'}) YIELD graphName,nodeCount,relationshipCount,projectMillis,featureDim,numClasses,topologySnapshotBytes RETURN *
+2026-10-19T16:00:54-03:00 RESPUESTA rc=0 graphName,nodeCount,relationshipCount,projectMillis,featureDim,numClasses,topologySnapshotBytes
+"brazo_proyeccion",111059956,1615685872,660909,128,172,0

@@ -1,0 +1,45 @@
+Initializing GQL Model...
+
+Failed to load HnswIndex "p100m_emb": Could not read index file
+-------------------------------------
+GQL Catalog:
+  Nodes:                111059956
+  Edges:                1615685872
+     Directed:          1615685872
+     Undirected:        0
+  Node Labels:          111059956
+  Edge Labels:          1615685872
+  Node Properties:      334726650
+  Edge Properties:      0
+  Distinct Node Labels: 1
+  Distinct Edge Labels: 1
+  Distinct Node Keys:   4
+  Distinct Edge Keys:   0
+  GNN Features:         1 registered
+    - node_features
+-------------------------------------
+
+Server started
+
+MillenniumDB HTTP/WebSocket server listening on http://localhost:7951
+
+To terminate the server, press Ctrl+C
+[ABLATION] MDB_GQL_LITERAL_SIMPLIFICATION=true source=default
+
+Worker 2 results: 1
+Parser    : 6.28903 ms
+Optimizer : 0.247821 ms
+Execution : 0.414721 ms
+[ABLATION] MDB_PROJECTION_SYMMETRIC_SLICE=true source=default
+[graph_project] notice: GNN intent detected — building the undirected topology slice (topology_sym.csr); pass buildSymmetricSnapshot:false to skip it.
+[ABLATION] MDB_PROJECTION_GATE_STREAMS=true source=default
+[ABLATION] MDB_PROJECTION_SPILL_DIR= source=default
+[ABLATION] MDB_SPILL_COMPRESSION= source=default
+[ABLATION] MDB_PROJECTION_SORTED_SPILL=true source=default
+[ABLATION] MDB_BENCHMARK=1 source=env
+[ABLATION] MDB_PROJECTION_SERIAL_SCAN=0 source=default
+[ABLATION] MDB_PROJECTION_PARALLEL_SCAN=0 source=default
+[ABLATION] MDB_PROJECTION_PARALLEL_NODE_SCAN=1 source=default volatile=yes
+[ABLATION] MDB_PROJECTION_NODE_SCAN_PARTITIONS= source=default volatile=yes
+[ABLATION] MDB_PROJECTION_NODE_MEMBERSHIP=bitmap source=default
+[NODE_BITMAP] status=adopted nodes=111059956 min=15276209936040722432 max=15276209936151782387 span=111059955 bytes=13882495 budget_bytes=67108864

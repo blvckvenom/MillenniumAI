@@ -1,0 +1,2 @@
+sampleName,featureName,l1Nodes,l2Nodes,l3Nodes,l4Nodes,gpuAvailable,buildTimeMs,slimMb,reorderedMb,gpuCacheMb,cpuCacheMb,totalDiskMb,overBudget,addrTablesMb,addrTablesBuiltOk,blocksMb,blocksBuiltOk,packedFullMb
+"dedup_20_15_10","node_features",15624192,8388608,12779021,74268135,true,709149,23803,54228,7748,4160,89940,false,14301,true,23603,true,0

@@ -1,0 +1,85 @@
+Initializing GQL Model...
+
+Failed to load HnswIndex "p100m_emb": Could not read index file
+-------------------------------------
+GQL Catalog:
+  Nodes:                111059956
+  Edges:                1615685872
+     Directed:          1615685872
+     Undirected:        0
+  Node Labels:          111059956
+  Edge Labels:          1615685872
+  Node Properties:      334726650
+  Edge Properties:      0
+  Distinct Node Labels: 1
+  Distinct Edge Labels: 1
+  Distinct Node Keys:   4
+  Distinct Edge Keys:   0
+  GNN Features:         1 registered
+    - node_features
+-------------------------------------
+
+Server started
+
+MillenniumDB HTTP/WebSocket server listening on http://localhost:7951
+
+To terminate the server, press Ctrl+C
+[ABLATION] MDB_GQL_LITERAL_SIMPLIFICATION=true source=default
+
+Worker 3 results: 1
+Parser    : 6.69307 ms
+Optimizer : 0.237638 ms
+Execution : 0.408599 ms
+[ABLATION] MDB_GNN_AUTO_RESOURCES=0 source=default
+[ABLATION] MDB_GNN_MMAP_BATCHES_DAT=0 source=default
+[FourLevelStore] T+0.0s build() start
+[ABLATION] MDB_GNN_STORE_FREQUENCY_TIERS=true source=default
+[ABLATION] MDB_GNN_STORE_PHASE_RELEASE=true source=default
+[FourLevelStore] T+47.9s L1 GpuCache::build start (8437760 nodes)
+[ABLATION] MDB_GNN_CACHE_FILL_ROW_ORDER=true source=default
+[ABLATION] MDB_GNN_CACHE_STREAMED_WRITE=true source=default
+[ABLATION] MDB_GNN_CACHE_WORKERS=1 source=default
+[ABLATION] MDB_GNN_SOURCE_SCAN_RELEASE=true source=default
+[FourLevelStore] T+102.8s L1 GpuCache::build done
+[FourLevelStore] T+102.8s L2 CpuCache::build start (8388608 nodes)
+[FourLevelStore] T+159.2s L2 CpuCache::build done
+[FourLevelStore] T+159.2s L3 reorder fresh (fingerprint match) — reusing reordered.fmat
+[FourLevelStore] T+160.1s L4 packed_slim start
+[ABLATION] MDB_GNN_L4_WORKERS=4 source=default
+[ABLATION] MDB_GNN_ROWMAP_PREWARM=true source=default
+[ABLATION] MDB_GNN_PIPELINE_OVERLAP=0 source=default
+[ABLATION] MDB_GNN_SLIM_PARTITIONED=1 source=default
+[FourLevelStore] T+160.1s L4 packed_slim: partitioned sequential-scan path
+[ABLATION] MDB_GNN_SLIM_PARTITION_MB=256 source=default
+[ABLATION] MDB_GNN_DEDUP_COLD_ENTRIES=0 source=default
+[Materialize] partitioned packer (B1): 212 partitions × 524288 rows (256 MB each), 1512 batches, format=v2
+[ABLATION] MDB_GNN_NO_FADVISE=0 source=default
+[Materialize] phase 0+1 done in 536s — inverted index: 100567248 refs across 212 partitions (1534 MB)
+[Materialize] phase 2 partition 10/212 (4.7%)  elapsed=3s  ETA=61s
+[Materialize] phase 2 partition 20/212 (9.4%)  elapsed=7s  ETA=65s
+[Materialize] phase 2 partition 30/212 (14.2%)  elapsed=11s  ETA=68s
+[Materialize] phase 2 partition 40/212 (18.9%)  elapsed=16s  ETA=70s
+[Materialize] phase 2 partition 50/212 (23.6%)  elapsed=23s  ETA=74s
+[Materialize] phase 2 partition 60/212 (28.3%)  elapsed=49s  ETA=125s
+[Materialize] phase 2 partition 70/212 (33.0%)  elapsed=73s  ETA=148s
+[Materialize] phase 2 partition 80/212 (37.7%)  elapsed=90s  ETA=148s
+[Materialize] phase 2 partition 90/212 (42.5%)  elapsed=101s  ETA=136s
+[Materialize] partitioned packer DONE — total 643s (phase01=536s, phase2=101s, phase3=6s)
+[FourLevelStore] T+806.7s L4 packed_slim done, fsync_directory next
+[FourLevelStore] T+806.8s L4 fsync_directory done
+[FourLevelStore] T+806.8s addr_tables start
+[ABLATION] MDB_GNN_ADDR_TABLE_WORKERS=20 source=default
+[ABLATION] MDB_GNN_ALLOC_FREE_BLOCK_BUILDER=true source=default
+[FourLevelStore] T+954.3s addr_tables done
+[ABLATION] MDB_PROCEDURE_MEMORY_REPORT=true source=default
+[ABLATION] MDB_PROCEDURE_MALLOC_TRIM=true source=default
+[ABLATION] MDB_PROCEDURE_RELEASE_CUDA_CACHES=true source=default
+[MEMORY] after=gnn_build_feature_store rss_anon_mb=3316.5 vm_swap_mb=0.0 heap_arena_mb=4000.7 heap_free_mb=3929.2 heap_mmap_mb=7353.0 cuda_device_reserved_mb=0.0 cuda_device_allocated_mb=0.0 cuda_host_reserved_mb=0.0 cuda_host_allocated_mb=0.0 pools_resident_mb=1024.0 pool_versioned_mb=0.0 pool_private_mb=0.0 pool_string_static_mb=0.0 pool_string_dynamic_mb=0.0 pool_tensor_static_mb=1024.0 pool_tensor_dynamic_mb=0.0 trim=yes cuda_release=yes rss_anon_after_mb=1853.2 vm_swap_after_mb=0.0 release_ms=34.0
+
+Worker 1 results: 1
+Parser    : 8.57201 ms
+Optimizer : 0.007757 ms
+Execution : 959687 ms
+Shutting down server...
+
+Server shutdown

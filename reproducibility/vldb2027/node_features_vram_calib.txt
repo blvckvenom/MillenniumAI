@@ -1,0 +1,4 @@
+recommended_l1_cache_mb=4120
+measured_peak_mb=14818
+measured_reserve_mb=10416
+total_vram_mb=15817

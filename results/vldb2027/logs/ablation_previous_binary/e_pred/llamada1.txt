@@ -1,0 +1,2 @@
+checkpointPath,checkpointEpoch,checkpointValAccuracy,numBatches,numSeedNodes,embeddingDim,nodesWritten,nodesInferred,inferenceMillis,writeMillis,l1HitRatio,l2HitRatio,l3Reads,l4Reads,l3BytesDisk,l4BytesDisk,totalBytesDisk,l3ReadAmplification,writeCoverage
+"/mnt/data_disk/graphdata/mdb/papers100M/projections/papers100M_e2e_opt/gnn_output/var_t01_s42/checkpoints/best_model",38,6.909432E-1,1512,1546782,256,1546782,0,0.0E0,9.162804E3,8.555018E-1,9.084749E-2,0,201134496,0,104590034688,104590034688,0.0E0,"seeds"

@@ -1,0 +1,17 @@
+[sort] buffer=20888 MB (source=adaptive)
+[sort] in_memory: records=169343 sort_ms=0 stream_callback_ms=1
+[sort] buffer=10443 MB (source=explicit)
+[sort] buffer=10443 MB (source=explicit)
+[sort] in_memory: records=1166243 sort_ms=12 stream_callback_ms=26
+[sort] in_memory: records=1166243 sort_ms=14 stream_callback_ms=35
+[sort] buffer=20876 MB (source=adaptive)
+[sort] in_memory: records=169343 sort_ms=1 stream_callback_ms=1
+[sort] buffer=20875 MB (source=adaptive)
+[sort] in_memory: records=169343 sort_ms=0 stream_callback_ms=2
+[BENCHMARK] graph_project 'brazo_proyeccion' — 1166243 edges
+[BENCHMARK]   node_scan:        100.3 ms  (24.9%)
+[BENCHMARK]   edge_scan:        218.5 ms  (54.1%)
+[BENCHMARK]   sort+btree:        76.4 ms  (18.9%)
+[BENCHMARK]   metadata:           0.0 ms  ( 0.0%)
+[BENCHMARK]   residual:           8.3 ms  ( 2.1%)
+[BENCHMARK]   total:            403.4 ms  (100.0%)

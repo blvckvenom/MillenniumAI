@@ -1,0 +1,49 @@
+Initializing GQL Model...
+
+Failed to load HnswIndex "p100m_emb": Could not read index file
+-------------------------------------
+GQL Catalog:
+  Nodes:                111059956
+  Edges:                1615685872
+     Directed:          1615685872
+     Undirected:        0
+  Node Labels:          111059956
+  Edge Labels:          1615685872
+  Node Properties:      334726650
+  Edge Properties:      0
+  Distinct Node Labels: 1
+  Distinct Edge Labels: 1
+  Distinct Node Keys:   4
+  Distinct Edge Keys:   0
+  GNN Features:         1 registered
+    - node_features
+-------------------------------------
+
+Server started
+
+MillenniumDB HTTP/WebSocket server listening on http://localhost:7951
+
+To terminate the server, press Ctrl+C
+[ABLATION] MDB_GQL_LITERAL_SIMPLIFICATION=true source=default
+
+Worker 0 results: 1
+Parser    : 6.28407 ms
+Optimizer : 0.248635 ms
+Execution : 0.415342 ms
+[ABLATION] MDB_GNN_AUTO_RESOURCES=0 source=default
+[ABLATION] MDB_GNN_MMAP_BATCHES_DAT=0 source=default
+[FourLevelStore] T+0.0s build() start
+[ABLATION] MDB_GNN_STORE_FREQUENCY_TIERS=true source=default
+[ABLATION] MDB_GNN_STORE_PHASE_RELEASE=true source=default
+[FourLevelStore] T+49.4s L1 GpuCache::build start (8437760 nodes)
+[ABLATION] MDB_GNN_CACHE_FILL_ROW_ORDER=true source=default
+[ABLATION] MDB_GNN_CACHE_STREAMED_WRITE=true source=default
+[ABLATION] MDB_GNN_CACHE_WORKERS=1 source=default
+[ABLATION] MDB_GNN_SOURCE_SCAN_RELEASE=true source=default
+[FourLevelStore] T+110.1s L1 GpuCache::build done
+[FourLevelStore] T+110.1s L2 CpuCache::build start (8388608 nodes)
+[FourLevelStore] T+171.8s L2 CpuCache::build done
+[FourLevelStore] T+171.8s L3 MinHash build_access_graph start
+[ABLATION] MDB_GNN_MINHASH_SKIP_EDGES=true source=default
+[ABLATION] MDB_GNN_MINHASH_WORKERS=4 source=default
+[ABLATION] MDB_GNN_NO_FADVISE=0 source=default

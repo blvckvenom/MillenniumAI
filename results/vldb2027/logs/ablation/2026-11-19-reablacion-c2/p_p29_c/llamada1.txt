@@ -1,0 +1,2 @@
+projectionName,durationMillis,fwdBytes,fwdStatus,revBytes,revStatus,symBytes,symStatus,parallelEdgeRefused
+"brazo_proyeccion",164279,13813966696,"built",13813966696,"built",0,"skipped",false

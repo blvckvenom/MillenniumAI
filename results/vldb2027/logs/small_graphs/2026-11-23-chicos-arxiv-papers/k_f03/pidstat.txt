@@ -1,0 +1,19 @@
+Linux 7.0.0-30-generic (celebi) 	11/23/2026 	_x86_64_	(20 CPU)
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  minflt/s  majflt/s     VSZ     RSS   %MEM   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command
+05:43:25 PM  1001   2777529  141.00   26.00    0.00    0.00  167.00     4  29172.00     97.00 25663844 1182172   3.64 417144.00  86000.00      0.00       0  mdb
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  minflt/s  majflt/s     VSZ     RSS   %MEM   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command
+05:43:26 PM  1001   2777529   34.00   53.00    0.00    0.00   87.00     4 270080.00      6.00 26148412 1183144   3.64 313944.00 174024.00      0.00       0  mdb
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  minflt/s  majflt/s     VSZ     RSS   %MEM   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command
+05:43:27 PM  1001   2777529    9.00   13.00    0.00    0.00   22.00     4    179.00      0.00 26148412 1183944   3.65 945352.00    224.00      0.00       0  mdb
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  minflt/s  majflt/s     VSZ     RSS   %MEM   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command
+05:43:28 PM  1001   2777529    7.00   14.00    0.00    0.00   21.00     4   2486.00      0.00 26148412 1184092   3.65 966088.00    220.00      0.00       0  mdb
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  minflt/s  majflt/s     VSZ     RSS   %MEM   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command
+05:43:29 PM  1001   2777529    9.00   11.00    0.00    0.00   20.00     4    310.00      0.00 26233084 1185372   3.65 853708.00    184.00      0.00       0  mdb
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  minflt/s  majflt/s     VSZ     RSS   %MEM   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command
+05:43:30 PM  1001   2777529  273.00   80.00    0.00    0.00  353.00     4 185904.00    140.00 30736180 1800676   5.55 952816.00 453964.00      0.00       0  mdb

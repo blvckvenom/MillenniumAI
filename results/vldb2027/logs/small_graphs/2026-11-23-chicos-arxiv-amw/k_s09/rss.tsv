@@ -1,0 +1,3 @@
+epoch	rss_anon_kb	rss_file_kb	rss_shmem_kb	vm_swap_kb	vm_rss_kb	vm_hwm_kb	hilos	utime_ticks	stime_ticks
+1795467049.089	988660	148192	0	0	1136852	1136852	9	20	38
+1795467050.094	1189628	233968	8192	0	1431788	1450668	27	205	76

@@ -1,0 +1,73 @@
+# Table 'tab:ablation' (leave-one-out ablation on ogbn-papers100M): one row per arm, that is, the full system with
+# one optimization (or one group) turned off, compared with the baseline runs of its own block.
+# The comparison is made on y = ln t: d is the mean of y over the arm's runs minus the level of the block's bases
+# (their mean, or their least-squares line against the position of the run when the block has four bases or
+# more), and the verdict is decided on the interval exp(d -+ c se), with c the Student t quantile at the per-look
+# level of Pocock's boundary for three looks: equivalent when that interval lies within +-ln(1 + delta) of its
+# stage (delta: projection 3 %, sampling 4 %, feature store 9 %, training 3 %), effect when it excludes 0, else
+# inconclusive. The columns ratio, ratio_lo and ratio_hi are not that interval: ratio is the quotient of the means
+# and [ratio_lo, ratio_hi] is its Fieller interval at the same c and spread.
+# The spread: se uses the spread of the bases pooled per stage over every block of the same campaign, each base
+# against the level of its own block, with the degrees of freedom of that pool. In 2026-10-26-head-mejoras it is
+# 0.93 % with 4 degrees of freedom for the projection (blocks P and K, three bases each; SLICE_BAKE, P07 and the
+# projection row of PROCEDURE_RELEASE use it), 1.72 % with 4 for sampling (blocks K and M), 1.24 % with 5 for the
+# feature store (blocks F, K and V1) and 0.33 % with 1 for training (block V1); c is 3.63 with 4 degrees of freedom
+# and 3.27 with 5. P29 adds two calls to the projection, so its arm side uses the spread of its own runs; in
+# 2026-11-19-reablacion-c2 it has one arm run and no interval. The spread and degrees of freedom of the three later
+# campaigns come from their own pools. F12 and the rows with one base and one arm have no interval.
+# Columns:
+#   stage: projection, sidecars, sampling, feature_store, training or write_back
+#   arm: the arm's key (P03, S01, T01, ..., AMW for the workshop version)
+#   campaign: the campaign that measured the row. An arm is compared only with the bases of its own block and
+#     campaign, so a block letter repeats across campaigns and the base_mean_s of each campaign is its own level.
+#     2026-10-26-head-mejoras measured the optimizations added since the workshop version. 2026-11-19-reablacion-c2,
+#     2026-11-19-reablacion-d and 2026-11-20-reablacion-e measured, on the same binary (sha256 73af42cd...), the arms
+#     of the campaign of 2026-10-19 (ablation_previous_binary.tsv): P03, P04, P05, P08, P13, P29, S06, F11, T01, T02,
+#     T03a and T03b. P08 and P29 are in both c2 and d: block P of d measured them again with nine bases. P29_P is the
+#     projection call of the P29 arm alone, below 1 because that call skips the bake of the slice. P13 has verdict
+#     not_run in d: its arm did not start because its disk budget, with an explicit reserve of 150 GiB, asked for
+#     309.3 GiB and 285.8 were free. 2026-11-20-reablacion-e measured it with the 40 GiB reserve of P08 and four
+#     bases of its own.
+#   block: block (or family) of the queue the arm was compared in; an arm can appear in more than one
+#   what: the optimization the arm turns off
+#   metric: the time compared
+#   n_base: valid baseline runs of the block
+#   n_arm: valid runs of the arm
+#   base_mean_s: mean metric of the bases, seconds
+#   arm_mean_s: mean metric of the arm, seconds
+#   ratio: mean of the arm / mean of its bases (the quotient of the means, not exp(d))
+#   ratio_lo: lower end of the Fieller interval of that quotient
+#   ratio_hi: upper end of the same interval
+#   verdict: effect, equivalent, inconclusive, not_viable (killed by the memory guard, the kernel or the time cap), failed or not_run (the arm did not start)
+#   same_output: same: the arm wrote byte-identical output (the sample fingerprint, or every output file but catalog.dat, which records the time it was written); different; or '-' when not checked
+#   peak_rss_arm_mib: largest anonymous resident memory of the arm's runs, MiB
+stage	arm	campaign	block	what	metric	n_base	n_arm	base_mean_s	arm_mean_s	ratio	ratio_lo	ratio_hi	verdict	same_output	peak_rss_arm_mib
+projection	P07	2026-10-26-head-mejoras	P	node membership bitmap	projectMillis	3	3	678.232	1362.611	2.009064	1.954208	2.06546	effect	same	23834
+projection	SLICE_BAKE	2026-10-26-head-mejoras	P	symmetric-slice bake inside the projection (fingerprint overlapped with the merge, one pass over the edge leaves)	projectMillis	3	3	678.232	718.518	1.059399	1.030473	1.089137	effect	same	23839
+projection	PROCEDURE_RELEASE	2026-10-26-head-mejoras	K	memory each procedure returns when it ends (malloc_trim and LibTorch cache release), in one server	projectMillis	3	3	670.818	666.826	0.9940496	0.9669076	1.021953	inconclusive	-	24350
+sampling	PROCEDURE_RELEASE	2026-10-26-head-mejoras	K	memory each procedure returns when it ends (malloc_trim and LibTorch cache release), in one server	computeMillis	3	3	601.233	589.642	0.9807218	0.9318721	1.032132	inconclusive	same	14467
+sampling	SLICE_COPY	2026-10-26-head-mejoras	M	sequential copy of the symmetric slice to GPU memory, and no cold-start profile on the lean sampling path	computeMillis	3	3	578.686	652.906	1.128256	1.072058	1.1874	effect	same	10987
+feature_store	F01	2026-10-26-head-mejoras	V1	memory tiers	buildTimeMs								not_viable	-	
+feature_store	F01	2026-10-26-head-mejoras	V1	memory tiers	mean train time of epochs 2 to E (E=7)								failed	-	
+feature_store	F02	2026-10-26-head-mejoras	V1	co-access reordering	buildTimeMs	1	1	1531.99	953.815	0.6225987	0.5877131	0.6595551	effect	-	8062
+feature_store	F12	2026-10-26-head-mejoras	V1	a repeated feature store build without force in the same server	wall time of the build call as the client measured it (for the arm, the two calls without force, sin_force1_pared_s and sin_force2_pared_s of resumen.txt)	1	2	860.05	35.8975	0.0417389			inconclusive	-	
+feature_store	STORE_RELEASE	2026-10-26-head-mejoras	F	memory the feature store releases while it builds (streamed cache writes, released source scan, per-phase release)	buildTimeMs	3	3	1339.647	1393.581	1.04026	1.006213	1.075459	equivalent	-	11787
+feature_store	PROCEDURE_RELEASE	2026-10-26-head-mejoras	K	memory each procedure returns when it ends (malloc_trim and LibTorch cache release), in one server	buildTimeMs	3	3	1599.659	1595.087	0.9971415	0.964506	1.030881	equivalent	-	14700
+projection	P08	2026-11-19-reablacion-c2	P	leaf compression	projectMillis	4	1	680.2307	776.979	1.142229	1.009225	1.28173	inconclusive	different	24781
+projection	P29	2026-11-19-reablacion-c2	P	symmetric slice written inside the projection (the arm projects without it and then makes the two calls that write the directional files and the slice)	projectMillis plus the server time of the two slice calls	4	1	680.2307	917.449	1.348732			inconclusive	-	24676
+projection	P29_P	2026-11-19-reablacion-c2	P	symmetric slice written inside the projection, projection call alone (the arm skips the bake)	projectMillis	4	1	680.2307	617.213	0.9073583	0.8017036	1.018174	inconclusive	-	24676
+sampling	S06	2026-11-19-reablacion-c2	M	parallel GPU sampling	computeMillis	3	1	584.4657	2232.871	3.820363	3.394328	4.271556	effect	same	8111
+feature_store	F11	2026-11-19-reablacion-c2	F	automatic cache sizing	buildTimeMs	4	3	856.451	966.8647	1.12892	1.009769	1.259922	effect	-	8567
+feature_store	F11	2026-11-19-reablacion-c2	F	automatic cache sizing	mean train time of epochs 2 to E (E=7)	4	3	39.3125	46.33889	1.178732	1.162777	1.194874	effect	-	8020
+training	T01	2026-11-19-reablacion-c2	T	asynchronous prefetcher	mean train time of epochs 2 to E (E=7)	3	2	39.37222	111.225	2.824961	2.508816	3.143092	effect	-	7952
+training	T03b	2026-11-19-reablacion-c2	T	offline blocks	mean train time of epochs 2 to E (E=7)	3	2	39.37222	91.05833	2.312756	2.053932	2.573205	effect	-	10612
+projection	P03	2026-11-19-reablacion-d	P	sort with gated streams	projectMillis	9	3	736.2037	748.864	1.017197	0.9867781	1.048077	inconclusive	same	24885
+projection	P04	2026-11-19-reablacion-d	P	sorted spill	projectMillis	9	1	736.2037	1129.095	1.533672	1.294853	1.773187	effect	same	24684
+projection	P05	2026-11-19-reablacion-d	P	parallel index build	projectMillis	9	1	736.2037	845.253	1.148124	1.093687	1.203082	effect	same	24590
+projection	P08	2026-11-19-reablacion-d	P	leaf compression	projectMillis	9	1	736.2037	904.802	1.22901	1.170738	1.287841	effect	different	25109
+projection	P13	2026-11-19-reablacion-d	V1	minimal index set	projectMillis								not_run	-	
+projection	P29	2026-11-19-reablacion-d	P	symmetric slice written inside the projection (the arm projects without it and then makes the two calls that write the directional files and the slice)	projectMillis plus the server time of the two slice calls	9	3	736.2037	985.436	1.338537	1.223591	1.45659	effect	-	24691
+projection	P29_P	2026-11-19-reablacion-d	P	symmetric slice written inside the projection, projection call alone (the arm skips the bake)	projectMillis	9	3	736.2037	647.681	0.8797579	0.8534492	0.9064659	effect	-	24691
+training	T02	2026-11-19-reablacion-d	T	parallel prefetch workers	mean train time of epochs 2 to E (E=7)	3	1	39.35	92.48333	2.350275	2.310888	2.389996	effect	-	7179
+training	T03a	2026-11-19-reablacion-d	T	self-contained blocks	mean train time of epochs 2 to E (E=7)	3	1	39.35	56.18333	1.427785	1.403857	1.451915	effect	-	10519
+projection	P13	2026-11-20-reablacion-e	V1	minimal index set	projectMillis	4	1	726.5293	1099.07	1.512768	1.398435	1.630665	effect	different	24521

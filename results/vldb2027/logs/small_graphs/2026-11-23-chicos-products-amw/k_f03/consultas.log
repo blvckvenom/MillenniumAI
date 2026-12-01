@@ -1,0 +1,3 @@
+2026-11-23T18:02:30-03:00 CONSULTA CALL gnn_build_feature_store('brazo_muestra','node_features',{autoCache:true,force:true,bakeBlocks:true}) YIELD sampleName,featureName,l1Nodes,l2Nodes,l3Nodes,l4Nodes,gpuAvailable,buildTimeMs,slimMb,reorderedMb,gpuCacheMb,cpuCacheMb,totalDiskMb,overBudget,addrTablesMb,addrTablesBuiltOk,blocksMb,blocksBuiltOk,packedFullMb RETURN *
+2026-11-23T18:03:29-03:00 RESPUESTA rc=0 sampleName,featureName,l1Nodes,l2Nodes,l3Nodes,l4Nodes,gpuAvailable,buildTimeMs,slimMb,reorderedMb,gpuCacheMb,cpuCacheMb,totalDiskMb,overBudget,addrTablesMb,addrTablesBuiltOk,blocksMb,blocksBuiltOk,packedFullMb
+"brazo_muestra","node_features",2449029,0,0,0,true,57864,0,934,952,0,1887,false,824,true,946,true,0

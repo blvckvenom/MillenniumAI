@@ -1,0 +1,162 @@
+# Backs: the per-epoch view of the runs of products_runs.tsv: one row per epoch, read from the
+# [TrainingLoop] lines of the server log. Binary: the one of products_runs.tsv (its binary_sha256 column), the
+# final binary of the submission.
+# Columns:
+#   run: as in products_runs.tsv
+#   epoch: ONE-BASED epoch number, as the server log prints it
+#   val_acc: validation accuracy after the epoch
+#   epoch_s: wall time of the epoch, validation included (epoch_t)
+#   train_s: training part of the epoch (train=)
+#   test_acc_at_best_val_so_far: test accuracy at the best validation epoch seen so far, printed when
+#             the validation accuracy improves; empty on the other epochs
+run	epoch	val_acc	epoch_s	train_s	test_acc_at_best_val_so_far
+chain1	1	0.8731	39.1	5.5	0.7151
+chain1	2	0.8931	38.9	5.3	0.7346
+chain1	3	0.8995	38.9	5.3	0.7468
+chain1	4	0.9046	39.2	5.3	0.7612
+chain1	5	0.9090	39.1	5.3	0.7755
+chain1	6	0.9121	39.1	5.3	0.7773
+chain1	7	0.9141	39.2	5.3	0.7853
+chain1	8	0.9137	6.2	5.3	
+chain1	9	0.9154	39.3	5.2	0.7837
+chain1	10	0.9154	6.1	5.3	
+chain1	11	0.9178	39.4	5.2	0.7882
+chain1	12	0.9172	6.1	5.3	
+chain1	13	0.9175	6.0	5.2	
+chain1	14	0.9178	39.3	5.2	0.7879
+chain1	15	0.9175	6.1	5.3	
+chain1	16	0.9180	39.2	5.2	0.7855
+chain1	17	0.9197	39.3	5.2	0.7879
+chain1	18	0.9187	6.1	5.3	
+chain1	19	0.9186	6.1	5.3	
+chain1	20	0.9182	6.0	5.2	
+chain1	21	0.9188	6.0	5.2	
+chain1	22	0.9185	6.0	5.2	
+chain1	23	0.9186	6.0	5.2	
+chain1	24	0.9196	6.0	5.2	
+chain1	25	0.9195	6.0	5.2	
+chain1	26	0.9194	6.1	5.2	
+chain1	27	0.9197	39.4	5.3	0.7783
+chain1	28	0.9195	6.0	5.2	
+chain1	29	0.9192	6.0	5.2	
+chain1	30	0.9196	6.0	5.2	
+chain1	31	0.9193	6.1	5.3	
+chain1	32	0.9186	6.1	5.3	
+chain1	33	0.9187	6.0	5.2	
+chain1	34	0.9192	6.0	5.2	
+chain1	35	0.9190	6.0	5.3	
+chain1	36	0.9199	39.3	5.2	0.7772
+chain1	37	0.9199	6.0	5.2	
+chain1	38	0.9206	39.3	5.2	0.7780
+chain1	39	0.9201	6.0	5.2	
+chain1	40	0.9206	6.0	5.2	
+chain1	41	0.9204	6.1	5.2	
+chain1	42	0.9210	39.3	5.2	0.7804
+chain1	43	0.9210	6.0	5.2	
+chain1	44	0.9210	6.0	5.2	
+chain1	45	0.9215	39.2	5.2	0.7814
+chain1	46	0.9214	6.0	5.2	
+chain1	47	0.9213	6.0	5.2	
+chain1	48	0.9216	39.3	5.2	0.7818
+chain1	49	0.9215	6.0	5.2	
+chain1	50	0.9215	6.0	5.2	
+chain2	1	0.8750	39.3	5.4	0.7040
+chain2	2	0.8939	39.0	5.2	0.7296
+chain2	3	0.9015	39.1	5.2	0.7489
+chain2	4	0.9053	39.2	5.2	0.7593
+chain2	5	0.9077	39.1	5.2	0.7696
+chain2	6	0.9107	39.2	5.2	0.7714
+chain2	7	0.9129	39.0	5.2	0.7777
+chain2	8	0.9156	39.1	5.2	0.7797
+chain2	9	0.9162	39.1	5.2	0.7810
+chain2	10	0.9158	6.1	5.2	
+chain2	11	0.9172	39.1	5.2	0.7813
+chain2	12	0.9164	6.0	5.2	
+chain2	13	0.9181	39.1	5.2	0.7875
+chain2	14	0.9178	6.0	5.2	
+chain2	15	0.9184	39.1	5.2	0.7818
+chain2	16	0.9188	39.1	5.2	0.7835
+chain2	17	0.9195	39.1	5.2	0.7845
+chain2	18	0.9194	6.0	5.2	
+chain2	19	0.9185	6.0	5.2	
+chain2	20	0.9178	6.0	5.2	
+chain2	21	0.9188	6.0	5.2	
+chain2	22	0.9195	6.0	5.2	
+chain2	23	0.9195	6.0	5.2	
+chain2	24	0.9194	6.0	5.2	
+chain2	25	0.9190	6.0	5.2	
+chain2	26	0.9206	39.1	5.3	0.7819
+chain2	27	0.9199	6.0	5.2	
+chain2	28	0.9195	6.0	5.2	
+chain2	29	0.9187	6.0	5.2	
+chain2	30	0.9199	6.0	5.2	
+chain2	31	0.9192	6.0	5.2	
+chain2	32	0.9193	6.0	5.2	
+chain2	33	0.9192	6.0	5.2	
+chain2	34	0.9187	6.0	5.2	
+chain2	35	0.9185	6.0	5.2	
+chain2	36	0.9192	6.0	5.2	
+chain2	37	0.9194	6.0	5.2	
+chain2	38	0.9190	6.0	5.2	
+chain2	39	0.9191	6.0	5.2	
+chain2	40	0.9190	6.0	5.2	
+chain2	41	0.9192	6.0	5.2	
+chain2	42	0.9194	6.0	5.2	
+chain2	43	0.9199	6.0	5.2	
+chain2	44	0.9200	6.0	5.2	
+chain2	45	0.9199	6.0	5.2	
+chain2	46	0.9199	6.0	5.2	
+chain2	47	0.9197	6.0	5.2	
+chain2	48	0.9197	6.0	5.2	
+chain2	49	0.9199	6.0	5.2	
+chain2	50	0.9199	6.0	5.2	
+chain3	1	0.8782	38.9	5.5	0.7165
+chain3	2	0.8939	38.6	5.3	0.7390
+chain3	3	0.9018	38.7	5.2	0.7471
+chain3	4	0.9070	38.7	5.2	0.7592
+chain3	5	0.9089	38.8	5.2	0.7660
+chain3	6	0.9125	38.7	5.2	0.7747
+chain3	7	0.9149	38.9	5.3	0.7761
+chain3	8	0.9153	38.8	5.2	0.7802
+chain3	9	0.9160	38.7	5.2	0.7787
+chain3	10	0.9181	38.8	5.2	0.7800
+chain3	11	0.9185	38.7	5.2	0.7794
+chain3	12	0.9191	38.8	5.2	0.7788
+chain3	13	0.9186	6.1	5.3	
+chain3	14	0.9196	39.2	5.2	0.7816
+chain3	15	0.9196	39.3	5.2	0.7794
+chain3	16	0.9205	39.4	5.3	0.7811
+chain3	17	0.9202	6.1	5.2	
+chain3	18	0.9199	6.0	5.2	
+chain3	19	0.9194	6.0	5.2	
+chain3	20	0.9208	39.3	5.2	0.7804
+chain3	21	0.9203	6.1	5.3	
+chain3	22	0.9194	6.0	5.2	
+chain3	23	0.9198	6.0	5.2	
+chain3	24	0.9203	6.0	5.2	
+chain3	25	0.9202	6.0	5.2	
+chain3	26	0.9196	6.0	5.2	
+chain3	27	0.9205	6.0	5.2	
+chain3	28	0.9200	6.0	5.2	
+chain3	29	0.9203	6.0	5.2	
+chain3	30	0.9208	6.0	5.2	
+chain3	31	0.9205	6.0	5.2	
+chain3	32	0.9202	6.0	5.2	
+chain3	33	0.9207	6.0	5.2	
+chain3	34	0.9213	39.3	5.2	0.7835
+chain3	35	0.9206	6.0	5.2	
+chain3	36	0.9210	6.0	5.2	
+chain3	37	0.9211	6.0	5.2	
+chain3	38	0.9214	39.2	5.2	0.7840
+chain3	39	0.9218	39.2	5.2	0.7811
+chain3	40	0.9219	39.3	5.2	0.7814
+chain3	41	0.9214	6.0	5.2	
+chain3	42	0.9212	6.1	5.3	
+chain3	43	0.9217	6.1	5.3	
+chain3	44	0.9218	6.0	5.2	
+chain3	45	0.9219	39.3	5.2	0.7834
+chain3	46	0.9218	6.0	5.2	
+chain3	47	0.9220	39.3	5.3	0.7837
+chain3	48	0.9221	39.3	5.2	0.7836
+chain3	49	0.9221	6.0	5.2	
+chain3	50	0.9219	6.0	5.2	

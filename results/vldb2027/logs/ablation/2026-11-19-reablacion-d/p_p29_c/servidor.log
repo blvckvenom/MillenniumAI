@@ -1,0 +1,63 @@
+Initializing GQL Model...
+
+Failed to load HnswIndex "p100m_emb": Could not read index file
+-------------------------------------
+GQL Catalog:
+  Nodes:                111059956
+  Edges:                1615685872
+     Directed:          1615685872
+     Undirected:        0
+  Node Labels:          111059956
+  Edge Labels:          1615685872
+  Node Properties:      334726650
+  Edge Properties:      0
+  Distinct Node Labels: 1
+  Distinct Edge Labels: 1
+  Distinct Node Keys:   4
+  Distinct Edge Keys:   0
+  GNN Features:         1 registered
+    - node_features
+-------------------------------------
+
+Server started
+
+MillenniumDB HTTP/WebSocket server listening on http://localhost:7951
+
+To terminate the server, press Ctrl+C
+[ABLATION] MDB_GQL_LITERAL_SIMPLIFICATION=true source=default
+
+Worker 4 results: 1
+Parser    : 7.58331 ms
+Optimizer : 0.260684 ms
+Execution : 0.412658 ms
+[ABLATION] MDB_PROJECTION_GATE_STREAMS=true source=default
+[ABLATION] MDB_PROJECTION_SPILL_DIR= source=default
+[ABLATION] MDB_SPILL_COMPRESSION= source=default
+[ABLATION] MDB_PROJECTION_SORTED_SPILL=true source=default
+[ABLATION] MDB_GNN_TOPOLOGY_UINT32=1 source=env volatile=yes
+[ABLATION] MDB_PROCEDURE_MEMORY_REPORT=true source=default
+[ABLATION] MDB_PROCEDURE_MALLOC_TRIM=true source=default
+[ABLATION] MDB_PROCEDURE_RELEASE_CUDA_CACHES=true source=default
+[MEMORY] after=gnn_build_topology_snapshot rss_anon_mb=4913.5 vm_swap_mb=0.0 heap_arena_mb=70.1 heap_free_mb=2.8 heap_mmap_mb=7353.0 cuda_device_reserved_mb=0.0 cuda_device_allocated_mb=0.0 cuda_host_reserved_mb=0.0 cuda_host_allocated_mb=0.0 pools_resident_mb=4096.0 pool_versioned_mb=3072.0 pool_private_mb=0.0 pool_string_static_mb=0.0 pool_string_dynamic_mb=0.0 pool_tensor_static_mb=1024.0 pool_tensor_dynamic_mb=0.0 trim=yes cuda_release=yes rss_anon_after_mb=4911.4 vm_swap_after_mb=0.0 release_ms=0.1
+
+Worker 5 results: 1
+Parser    : 11.9761 ms
+Optimizer : 0.005887 ms
+Execution : 196998 ms
+[ABLATION] MDB_GNN_SYMMETRIC_SORTED_MERGE=true source=default
+TopologySnapshotReader: /mnt/data_disk/graphdata/campaigns/2026-11-19-reablacion-d/p_p29/db/projections/brazo_proyeccion/topology_fwd.csr: monotonicity check skipped for N=111059956 (> 10000000), trusting writer invariant
+[ABLATION] MDB_GNN_TRUST_SIDECAR= source=default volatile=yes
+[ABLATION] MDB_GNN_SIDECAR_HASH_MEMO=true source=default
+TopologySnapshotReader: /mnt/data_disk/graphdata/campaigns/2026-11-19-reablacion-d/p_p29/db/projections/brazo_proyeccion/topology_rev.csr: monotonicity check skipped for N=111059956 (> 10000000), trusting writer invariant
+[ABLATION] MDB_PROJECTION_CATALOG_PARALLEL_EDGES=true source=default
+[PARALLEL_EDGES] projection=brazo_proyeccion value=none source=catalog elapsed_ms=0
+[ABLATION] MDB_PROJECTION_SYMMETRIC_HASH_OVERLAP=true source=default
+[MEMORY] after=gnn_build_topology_snapshot rss_anon_mb=5139.5 vm_swap_mb=0.0 heap_arena_mb=299.8 heap_free_mb=232.3 heap_mmap_mb=7353.0 cuda_device_reserved_mb=0.0 cuda_device_allocated_mb=0.0 cuda_host_reserved_mb=0.0 cuda_host_allocated_mb=0.0 pools_resident_mb=4096.0 pool_versioned_mb=3072.0 pool_private_mb=0.0 pool_string_static_mb=0.0 pool_string_dynamic_mb=0.0 pool_tensor_static_mb=1024.0 pool_tensor_dynamic_mb=0.0 trim=yes cuda_release=yes rss_anon_after_mb=5128.0 vm_swap_after_mb=0.0 release_ms=0.6
+
+Worker 3 results: 1
+Parser    : 13.1839 ms
+Optimizer : 0.013066 ms
+Execution : 124346 ms
+Shutting down server...
+
+Server shutdown

@@ -2,13 +2,11 @@
 # sentence 'Our peak usage reaches 96% of the GPU memory and 26.7 GB (89%) of the available host
 # memory'.
 # peak_gib: the largest value over all runs of the stage of the per-run peaks in
-# papers100m_preparation_runs.tsv and papers100m_training_runs.tsv. Units are GiB (2^30 bytes);
-# the figure and the text label them GB. Host RAM is the resident set summed over the processes
-# named mdb, that is, the server the campaign started for each step; GPU is device memory in use
-# as nvidia-smi reports it. Both were sampled every 5 s, so a peak shorter than that can be missed.
-# Percentages of the text: 26.7 / 30 = 89%, where 30 GiB is the paper's "about 30 GB available"
-# (MemTotal was 30.96 GiB, so 86% of it; MemAvailable at idle was 27.05 GiB); 15.4 / 16 = 96% of
-# the GPU.
+# papers100m_preparation_runs.tsv and papers100m_training_runs.tsv. Units are GiB (2^30 bytes).
+# Host RAM is the resident set summed over the processes named mdb, that is, the server the
+# campaign started for each step; GPU is device memory in use as nvidia-smi reports it. Both were
+# sampled every 5 s.
+# Percentages of the text: 26.7 / 30 = 89% of the about 30 GB available; 15.4 / 16 = 96% of the GPU.
 # The feature-store build does not use the GPU, so it has no GPU row.
 resource	stage	peak_gib	n_runs	ceiling
 host RAM	sampling	21.4	10	30 GiB available

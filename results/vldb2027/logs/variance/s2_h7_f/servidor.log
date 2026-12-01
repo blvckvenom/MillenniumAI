@@ -1,0 +1,175 @@
+Initializing GQL Model...
+
+Failed to load HnswIndex "p100m_emb": Could not read index file
+-------------------------------------
+GQL Catalog:
+  Nodes:                111059956
+  Edges:                1615685872
+     Directed:          1615685872
+     Undirected:        0
+  Node Labels:          111059956
+  Edge Labels:          1615685872
+  Node Properties:      334726650
+  Edge Properties:      0
+  Distinct Node Labels: 1
+  Distinct Edge Labels: 1
+  Distinct Node Keys:   4
+  Distinct Edge Keys:   0
+  GNN Features:         1 registered
+    - node_features
+-------------------------------------
+
+Server started
+
+MillenniumDB HTTP/WebSocket server listening on http://localhost:7951
+
+To terminate the server, press Ctrl+C
+[ABLATION] MDB_GQL_LITERAL_SIMPLIFICATION=true source=default
+
+Worker 2 results: 1
+Parser    : 6.73139 ms
+Optimizer : 0.300238 ms
+Execution : 0.431292 ms
+[ABLATION] MDB_GNN_AUTO_RESOURCES=0 source=default
+[feature_store_config] autoCache: applied recommended L1=4120MB (measured peak=14818MB reserve=10416MB total_vram=15817MB)
+[ABLATION] MDB_GNN_MMAP_BATCHES_DAT=0 source=default
+[FourLevelStore] T+0.0s build() start
+[ABLATION] MDB_GNN_STORE_FREQUENCY_TIERS=true source=default
+[ABLATION] MDB_GNN_STORE_PHASE_RELEASE=true source=default
+[FourLevelStore] T+48.7s L1 GpuCache::build start (8437760 nodes)
+[ABLATION] MDB_GNN_CACHE_FILL_ROW_ORDER=true source=default
+[ABLATION] MDB_GNN_CACHE_STREAMED_WRITE=true source=default
+[ABLATION] MDB_GNN_CACHE_WORKERS=1 source=default
+[ABLATION] MDB_GNN_SOURCE_SCAN_RELEASE=true source=default
+[FourLevelStore] T+185.0s L1 GpuCache::build done
+[FourLevelStore] T+185.0s L2 CpuCache::build start (8388608 nodes)
+[FourLevelStore] T+319.1s L2 CpuCache::build done
+[FourLevelStore] T+319.1s L3 MinHash build_access_graph start
+[ABLATION] MDB_GNN_MINHASH_SKIP_EDGES=true source=default
+[ABLATION] MDB_GNN_MINHASH_WORKERS=4 source=default
+[ABLATION] MDB_GNN_NO_FADVISE=0 source=default
+[FourLevelStore] T+550.3s L3 MinHash compute_permutation start
+[FourLevelStore] T+555.6s L3 MinHash compute_permutation done
+[FourLevelStore] T+555.6s L3 FeatureMatrix::create_reordered start
+[ABLATION] MDB_GNN_REORDER_STRATEGY=external_sort source=default
+[ABLATION] MDB_FMAT_PAGE_ALIGN= source=default volatile=yes
+[ABLATION] MDB_GNN_REORDER_BUCKET_MB= source=default volatile=yes
+[create_reordered/ext] N=111059956 D=128 bucket_rows=2097152 num_buckets=53 temp_dir=/mnt/data_disk/graphdata/campaigns/2026-10-27-head-posterior/s2_h7/db/gnn_features/node_features_reordered.fmat.reorder_tmp.2074264
+[ABLATION] MDB_GNN_REORDER_SEQUENTIAL_SOURCE=true source=default
+[create_reordered/ext] pass1 5552997/111059956 (5.1s, seq)
+[create_reordered/ext] pass1 11105994/111059956 (11.3s, seq)
+[create_reordered/ext] pass1 16658991/111059956 (21.6s, seq)
+[create_reordered/ext] pass1 22211988/111059956 (29.8s, seq)
+[create_reordered/ext] pass1 27764985/111059956 (35.1s, seq)
+[create_reordered/ext] pass1 33317982/111059956 (43.1s, seq)
+[create_reordered/ext] pass1 38870979/111059956 (49.6s, seq)
+[create_reordered/ext] pass1 44423976/111059956 (59.6s, seq)
+[create_reordered/ext] pass1 49976973/111059956 (67.6s, seq)
+[create_reordered/ext] pass1 55529970/111059956 (74.7s, seq)
+[create_reordered/ext] pass1 61082967/111059956 (89.2s, seq)
+[create_reordered/ext] pass1 66635964/111059956 (96.8s, seq)
+[create_reordered/ext] pass1 72188961/111059956 (104.3s, seq)
+[create_reordered/ext] pass1 77741958/111059956 (111.6s, seq)
+[create_reordered/ext] pass1 83294955/111059956 (122.3s, seq)
+[create_reordered/ext] pass1 88847952/111059956 (129.4s, seq)
+[create_reordered/ext] pass1 94400949/111059956 (137.0s, seq)
+[create_reordered/ext] pass1 99953946/111059956 (147.4s, seq)
+[create_reordered/ext] pass1 105506943/111059956 (159.6s, seq)
+[create_reordered/ext] pass1 111059940/111059956 (171.3s, seq)
+[create_reordered/ext] pass1 111059956/111059956 (171.3s, seq)
+[create_reordered/ext] pass1 done (175.8s)
+[ABLATION] MDB_GNN_PIPELINE_OVERLAP=0 source=default
+[create_reordered/ext] pass2 bucket 1/53 (179.0s)
+[create_reordered/ext] pass2 bucket 2/53 (181.5s)
+[create_reordered/ext] pass2 bucket 3/53 (188.3s)
+[create_reordered/ext] pass2 bucket 4/53 (190.9s)
+[create_reordered/ext] pass2 bucket 5/53 (193.4s)
+[create_reordered/ext] pass2 bucket 6/53 (199.9s)
+[create_reordered/ext] pass2 bucket 7/53 (202.3s)
+[create_reordered/ext] pass2 bucket 8/53 (204.8s)
+[create_reordered/ext] pass2 bucket 9/53 (211.4s)
+[create_reordered/ext] pass2 bucket 10/53 (213.9s)
+[create_reordered/ext] pass2 bucket 11/53 (219.8s)
+[create_reordered/ext] pass2 bucket 12/53 (224.9s)
+[create_reordered/ext] pass2 bucket 13/53 (227.4s)
+[create_reordered/ext] pass2 bucket 14/53 (231.0s)
+[create_reordered/ext] pass2 bucket 15/53 (236.0s)
+[create_reordered/ext] pass2 bucket 16/53 (238.6s)
+[create_reordered/ext] pass2 bucket 17/53 (244.9s)
+[create_reordered/ext] pass2 bucket 18/53 (251.0s)
+[create_reordered/ext] pass2 bucket 19/53 (252.9s)
+[create_reordered/ext] pass2 bucket 20/53 (254.8s)
+[create_reordered/ext] pass2 bucket 21/53 (262.1s)
+[create_reordered/ext] pass2 bucket 22/53 (264.1s)
+[create_reordered/ext] pass2 bucket 23/53 (271.3s)
+[create_reordered/ext] pass2 bucket 24/53 (273.2s)
+[create_reordered/ext] pass2 bucket 25/53 (279.4s)
+[create_reordered/ext] pass2 bucket 26/53 (282.5s)
+[create_reordered/ext] pass2 bucket 27/53 (284.8s)
+[create_reordered/ext] pass2 bucket 28/53 (287.1s)
+[create_reordered/ext] pass2 bucket 29/53 (289.3s)
+[create_reordered/ext] pass2 bucket 30/53 (291.6s)
+[create_reordered/ext] pass2 bucket 31/53 (301.8s)
+[create_reordered/ext] pass2 bucket 32/53 (303.9s)
+[create_reordered/ext] pass2 bucket 33/53 (305.8s)
+[create_reordered/ext] pass2 bucket 34/53 (313.6s)
+[create_reordered/ext] pass2 bucket 35/53 (315.9s)
+[create_reordered/ext] pass2 bucket 36/53 (319.7s)
+[create_reordered/ext] pass2 bucket 37/53 (321.8s)
+[create_reordered/ext] pass2 bucket 38/53 (323.9s)
+[create_reordered/ext] pass2 bucket 39/53 (329.9s)
+[create_reordered/ext] pass2 bucket 40/53 (333.2s)
+[create_reordered/ext] pass2 bucket 41/53 (337.7s)
+[create_reordered/ext] pass2 bucket 42/53 (346.8s)
+[create_reordered/ext] pass2 bucket 43/53 (350.1s)
+[create_reordered/ext] pass2 bucket 44/53 (352.9s)
+[create_reordered/ext] pass2 bucket 45/53 (355.3s)
+[create_reordered/ext] pass2 bucket 46/53 (357.6s)
+[create_reordered/ext] pass2 bucket 47/53 (361.5s)
+[create_reordered/ext] pass2 bucket 48/53 (369.5s)
+[create_reordered/ext] pass2 bucket 49/53 (373.5s)
+[create_reordered/ext] pass2 bucket 50/53 (377.9s)
+[create_reordered/ext] pass2 bucket 51/53 (381.2s)
+[create_reordered/ext] pass2 bucket 52/53 (384.4s)
+[create_reordered/ext] pass2 bucket 53/53 (387.3s)
+[create_reordered/ext] pass2 done (211.5s)
+[FourLevelStore] T+943.0s L3 FeatureMatrix::create_reordered done
+[FourLevelStore] T+943.0s L3 RowMapping::create start
+[FourLevelStore] T+946.8s L3 RowMapping::create done
+[FourLevelStore] T+946.8s L4 packed_slim start
+[ABLATION] MDB_GNN_L4_WORKERS=4 source=default
+[ABLATION] MDB_GNN_ROWMAP_PREWARM=true source=default
+[ABLATION] MDB_GNN_SLIM_PARTITIONED=1 source=default
+[FourLevelStore] T+952.0s L4 packed_slim: partitioned sequential-scan path
+[ABLATION] MDB_GNN_SLIM_PARTITION_MB=256 source=default
+[ABLATION] MDB_GNN_DEDUP_COLD_ENTRIES=0 source=default
+[Materialize] partitioned packer (B1): 212 partitions × 524288 rows (256 MB each), 1512 batches, format=v2
+[Materialize] phase 0+1 done in 508s — inverted index: 100539541 refs across 212 partitions (1534 MB)
+[Materialize] phase 2 partition 10/212 (4.7%)  elapsed=6s  ETA=120s
+[Materialize] phase 2 partition 20/212 (9.4%)  elapsed=14s  ETA=139s
+[Materialize] phase 2 partition 30/212 (14.2%)  elapsed=27s  ETA=163s
+[Materialize] phase 2 partition 40/212 (18.9%)  elapsed=47s  ETA=203s
+[Materialize] phase 2 partition 50/212 (23.6%)  elapsed=71s  ETA=230s
+[Materialize] phase 2 partition 60/212 (28.3%)  elapsed=92s  ETA=233s
+[Materialize] phase 2 partition 70/212 (33.0%)  elapsed=113s  ETA=229s
+[Materialize] phase 2 partition 80/212 (37.7%)  elapsed=126s  ETA=207s
+[Materialize] phase 2 partition 90/212 (42.5%)  elapsed=142s  ETA=193s
+[Materialize] partitioned packer DONE — total 659s (phase01=508s, phase2=145s, phase3=5s)
+[FourLevelStore] T+1614.1s L4 packed_slim done, fsync_directory next
+[FourLevelStore] T+1614.1s L4 fsync_directory done
+[FourLevelStore] T+1614.1s addr_tables start
+[ABLATION] MDB_GNN_ADDR_TABLE_WORKERS=20 source=default
+[ABLATION] MDB_GNN_ALLOC_FREE_BLOCK_BUILDER=true source=default
+[FourLevelStore] T+1745.0s addr_tables done
+[ABLATION] MDB_PROCEDURE_MEMORY_REPORT=true source=default
+[ABLATION] MDB_PROCEDURE_MALLOC_TRIM=true source=default
+[ABLATION] MDB_PROCEDURE_RELEASE_CUDA_CACHES=true source=default
+[MEMORY] after=gnn_build_feature_store rss_anon_mb=3954.4 vm_swap_mb=0.0 heap_arena_mb=4397.9 heap_free_mb=4326.5 heap_mmap_mb=7353.0 cuda_device_reserved_mb=0.0 cuda_device_allocated_mb=0.0 cuda_host_reserved_mb=0.0 cuda_host_allocated_mb=0.0 pools_resident_mb=1024.0 pool_versioned_mb=0.0 pool_private_mb=0.0 pool_string_static_mb=0.0 pool_string_dynamic_mb=0.0 pool_tensor_static_mb=1024.0 pool_tensor_dynamic_mb=0.0 trim=yes cuda_release=yes rss_anon_after_mb=2491.5 vm_swap_after_mb=0.0 release_ms=41.9
+
+Worker 5 results: 1
+Parser    : 6.8769 ms
+Optimizer : 0.007844 ms
+Execution : 1.75069e+06 ms
+Shutting down server...
+
+Server shutdown

@@ -1,0 +1,44 @@
+# These rows come from the main campaign of 2026-10-19 (campaign 2026-10-19-7jdo-p100m), which ran four binaries.
+# The version column of ablation_previous_binary_runs.tsv says which one each run used:
+#   submission                the binary before the final one,
+#                             SHA-256 04e116697657a6e1fc60f320a8a4c5730e0e4409f7441d59b38095bf5e7b845b
+#   submission (second build) the same code built again,
+#                             SHA-256 e6a8d70b77cbc4a42b36259b30e5c183c2ea4eaa6f9dbce02a35a6fdff91abab
+#   workshop                  the code of the workshop paper,
+#                             SHA-256 9aaab7a364c62f4e16fa7506337b31e1f14f5964ad53db22a3d1c8a01d47f1ea
+#   workshop (second build)   that code built again,
+#                             SHA-256 206b59c7e62829e54a3a8caa5257371f732f94859b7b2bf3aab6281ab12395f1
+# The final binary of the other files is the 'submission' code plus the improvements measured in ablation.tsv, which
+# also measures on the final binary the arms P03, P04, P05, P07, P08, P13, S06, F11, T01, T02, T03a and T03b. In
+# ablation_previous_binary.tsv, 'HEAD' means the earlier 'submission' binary. The scope each run ran in is in the
+# alcance keys of the resumen.txt of its log folder, where the run recorded it.
+# Run identifiers: 59 identifiers of ablation_previous_binary_runs.tsv are also used in ablation_runs.tsv for other
+# runs, made a week or more later with the final binary; 22 of them name runs that started in both files (among them
+# f_b1, f_full, m_s06, p_b01 to p_b06, p_p03_r1, p_p08, t_b1 to t_b3 and t_t03a). A run is identified by its campaign
+# and its identifier together, never by the identifier alone. The logs of the runs of these files are in
+# results/vldb2027/logs/ablation_previous_binary/<run>/ and each one states its binary, except the DiskGNN rows
+# (stage diskgnn), whose logs are in results/vldb2027/logs/diskgnn/<run>/ (d_debug has none), the Cora rehearsal
+# (block I), whose logs are not published, and r3_amw, which left none.
+# When an arm has one run, its interval takes the spread from the bases. Arms that were not viable or failed are
+# kept with their verdict.
+# Section 'Ablation Study', paragraph 'Other optimizations', the comparison with the workshop version (662 against
+# 1,978 s for the projection): time per phase of each code version, over its valid runs (projection: the baseline
+# projection runs; the other phases: the sampling-seed runs).
+# Columns:
+#   version: workshop or submission
+#   phase: projection, sampling, feature_store, epoch (mean train time of epochs 2 to E) or training
+#   n_runs: runs averaged
+#   mean_s: mean, seconds
+#   sd_s: sample standard deviation
+#   mean_min: mean_s in minutes
+version	phase	n_runs	mean_s	sd_s	mean_min
+submission	epoch	4	39.37041	0.1058393	0.6561735
+submission	feature_store	4	2018.998	155.569	33.6499625
+submission	projection	19	661.99	14.4433248	11.0331588
+submission	sampling	4	645.64	9.0416164	10.760675
+submission	training	4	2367.184	14.6782662	39.4530729
+workshop	epoch	4	39.3397925	0.0724139	0.6556632
+workshop	feature_store	4	1970.225	231.663	32.8370833
+workshop	projection	2	1978.42	19.4298801	32.9736667
+workshop	sampling	4	648.901	6.8642736	10.8150167
+workshop	training	4	2372.135	15.4383535	39.5355796

@@ -1,0 +1,56 @@
+Initializing GQL Model...
+
+Failed to load HnswIndex "p100m_emb": Could not read index file
+-------------------------------------
+GQL Catalog:
+  Nodes:                111059956
+  Edges:                1615685872
+     Directed:          1615685872
+     Undirected:        0
+  Node Labels:          111059956
+  Edge Labels:          1615685872
+  Node Properties:      334726650
+  Edge Properties:      0
+  Distinct Node Labels: 1
+  Distinct Edge Labels: 1
+  Distinct Node Keys:   4
+  Distinct Edge Keys:   0
+  GNN Features:         1 registered
+    - node_features
+-------------------------------------
+
+Server started
+
+MillenniumDB HTTP/WebSocket server listening on http://localhost:7951
+
+To terminate the server, press Ctrl+C
+[ABLATION] MDB_GQL_LITERAL_SIMPLIFICATION=true source=default
+
+Worker 1 results: 1
+Parser    : 6.18458 ms
+Optimizer : 0.23689 ms
+Execution : 0.394712 ms
+[ABLATION] MDB_GNN_AUTO_RESOURCES=0 source=default
+[ABLATION] MDB_GNN_MMAP_BATCHES_DAT=0 source=default
+[FourLevelStore] T+0.0s build() start
+[ABLATION] MDB_GNN_STORE_FREQUENCY_TIERS=true source=default
+[ABLATION] MDB_GNN_STORE_PHASE_RELEASE=true source=default
+[FourLevelStore] T+43.6s L1 GpuCache::build start (2048 nodes)
+[ABLATION] MDB_GNN_CACHE_FILL_ROW_ORDER=true source=default
+[ABLATION] MDB_GNN_CACHE_STREAMED_WRITE=true source=default
+[ABLATION] MDB_GNN_CACHE_WORKERS=1 source=default
+[ABLATION] MDB_GNN_SOURCE_SCAN_RELEASE=true source=default
+[FourLevelStore] T+44.3s L1 GpuCache::build done
+[FourLevelStore] T+44.3s L2 CpuCache::build start (2048 nodes)
+[FourLevelStore] T+44.8s L2 CpuCache::build done
+[FourLevelStore] T+44.8s L3 reorder fresh (fingerprint match) — reusing reordered.fmat
+[FourLevelStore] T+45.7s L4 packed_slim start
+[ABLATION] MDB_GNN_L4_WORKERS=4 source=default
+[ABLATION] MDB_GNN_ROWMAP_PREWARM=true source=default
+[ABLATION] MDB_GNN_PIPELINE_OVERLAP=0 source=default
+[ABLATION] MDB_GNN_SLIM_PARTITIONED=1 source=default
+[FourLevelStore] T+45.7s L4 packed_slim: partitioned sequential-scan path
+[ABLATION] MDB_GNN_SLIM_PARTITION_MB=256 source=default
+[ABLATION] MDB_GNN_DEDUP_COLD_ENTRIES=0 source=default
+[Materialize] partitioned packer (B1): 212 partitions × 524288 rows (256 MB each), 1512 batches, format=v2
+[ABLATION] MDB_GNN_NO_FADVISE=0 source=default

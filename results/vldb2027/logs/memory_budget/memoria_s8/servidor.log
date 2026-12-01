@@ -1,0 +1,64 @@
+Initializing GQL Model...
+
+Failed to load HnswIndex "p100m_emb": Could not read index file
+-------------------------------------
+GQL Catalog:
+  Nodes:                111059956
+  Edges:                1615685872
+     Directed:          1615685872
+     Undirected:        0
+  Node Labels:          111059956
+  Edge Labels:          1615685872
+  Node Properties:      334726650
+  Edge Properties:      0
+  Distinct Node Labels: 1
+  Distinct Edge Labels: 1
+  Distinct Node Keys:   4
+  Distinct Edge Keys:   0
+  GNN Features:         1 registered
+    - node_features
+-------------------------------------
+
+Server started
+
+MillenniumDB HTTP/WebSocket server listening on http://localhost:7951
+
+To terminate the server, press Ctrl+C
+[ABLATION] MDB_GQL_LITERAL_SIMPLIFICATION=true source=default
+
+Worker 3 results: 1
+Parser    : 6.56176 ms
+Optimizer : 0.250218 ms
+Execution : 0.414487 ms
+[ABLATION] MDB_PROJECTION_GATE_STREAMS=true source=default
+[ABLATION] MDB_PROJECTION_SPILL_DIR= source=default
+[ABLATION] MDB_SPILL_COMPRESSION= source=default
+[ABLATION] MDB_PROJECTION_SORTED_SPILL=true source=default
+[ABLATION] MDB_GNN_SAMPLING_BACKEND=config source=default
+[ABLATION] MDB_GNN_SAMPLING_LEAN=true source=default
+TopologySnapshotReader: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras-memoria/s8/db/projections/papers100M_e2e_opt/topology_sym.csr: monotonicity check skipped for N=111059956 (> 10000000), trusting writer invariant
+[ABLATION] MDB_GNN_TRUST_SIDECAR= source=default volatile=yes
+[OfflineSamplingEngine] lean tiled-symmetric GPU path eligible: skipping the four-level L1/L2 build (pinning the symmetric slice tiled)
+TopologySnapshotReader: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras-memoria/s8/db/projections/papers100M_e2e_opt/topology_fwd.csr: monotonicity check skipped for N=111059956 (> 10000000), trusting writer invariant
+[ABLATION] MDB_GNN_SIDECAR_HASH_MEMO=true source=default
+TopologySnapshotReader: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras-memoria/s8/db/projections/papers100M_e2e_opt/topology_rev.csr: monotonicity check skipped for N=111059956 (> 10000000), trusting writer invariant
+TopologyAccessor: fwd=csr rev=csr
+[ABLATION] MDB_GNN_LEAN_SKIP_COLD_PROFILE=true source=default
+TopologySnapshotReader: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras-memoria/s8/db/projections/papers100M_e2e_opt/topology_fwd.csr: monotonicity check skipped for N=111059956 (> 10000000), trusting writer invariant
+TopologySnapshotReader: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras-memoria/s8/db/projections/papers100M_e2e_opt/topology_rev.csr: monotonicity check skipped for N=111059956 (> 10000000), trusting writer invariant
+TopologySnapshotReader: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras-memoria/s8/db/projections/papers100M_e2e_opt/topology_sym.csr: monotonicity check skipped for N=111059956 (> 10000000), trusting writer invariant
+[FourLevelTopologyStore] lean symmetric GPU build — skipped L1/L2 tiers (n=111059956 nodes, all tier-3 mmap); GPU pins the tiled symmetric slice, CPU fallback reads the mmap sidecars
+[ABLATION] MDB_GNN_SHARD_WRITE=0 source=default
+[ABLATION] MDB_GNN_TILED_RAM_GATE=true source=default
+TopologySnapshotReader: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras-memoria/s8/db/projections/papers100M_e2e_opt/topology_sym.csr: monotonicity check skipped for N=111059956 (> 10000000), trusting writer invariant
+[ABLATION] MDB_GNN_SAMPLING_GPU_VIEW=auto source=default
+[ABLATION] MDB_GNN_RELEASE_DIRECTIONAL_TIERS=before source=default
+TopologySnapshotReader: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras-memoria/s8/db/projections/papers100M_e2e_opt/topology_sym.csr: monotonicity check skipped for N=111059956 (> 10000000), trusting writer invariant
+[FourLevelTopologyStore] directional tiers kept: the symmetric sidecar was baked after build(), so no symmetric tier can serve CPU lookups without them
+[ABLATION] MDB_GNN_SYMMETRIC_SEQUENTIAL_READ=true source=default
+[ABLATION] MDB_GNN_TILE_WINDOW_EDGES=67108864 source=default
+[PinnedTopologyView] resident COL_IDX upload: 12912498848 bytes read sequentially from /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras-memoria/s8/db/projections/papers100M_e2e_opt/topology_sym.csr (O_DIRECT, 193 reads) in 2201.34 ms
+[OfflineSamplingEngine] sampling backend = GPU_VRAM_COPY (GPU: CSR fits VRAM device-resident (13800978504 + headroom 805306368 <= raw_free_vram 16357982208), directions=FORWARD_ONLY) [GPU kernel active]
+[ABLATION] MDB_GNN_GPU_SERIAL=0 source=default
+[ABLATION] MDB_GNN_SHARED_ACCESS_COUNTS=true source=default
+[ABLATION] MDB_GNN_PARALLEL_WRITE_PREP=0 source=default

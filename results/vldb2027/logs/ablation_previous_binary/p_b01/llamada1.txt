@@ -1,0 +1,2 @@
+graphName,nodeCount,relationshipCount,projectMillis,featureDim,numClasses,topologySnapshotBytes
+"brazo_proyeccion",111059956,1615685872,641975,128,172,0

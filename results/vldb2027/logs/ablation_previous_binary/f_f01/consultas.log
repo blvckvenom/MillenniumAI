@@ -1,0 +1,2 @@
+2026-10-20T22:30:08-03:00 CONSULTA CALL gnn_build_feature_store('dedup_20_15_10','node_features',{autoCache:false,force:true,bakeBlocks:true,force_reorder:false,gpuBudgetMb:1,cpuBudgetMb:1}) YIELD sampleName,featureName,l1Nodes,l2Nodes,l3Nodes,l4Nodes,gpuAvailable,buildTimeMs,slimMb,reorderedMb,gpuCacheMb,cpuCacheMb,totalDiskMb,overBudget,addrTablesMb,addrTablesBuiltOk,blocksMb,blocksBuiltOk,packedFullMb RETURN *
+2026-10-20T23:10:15-03:00 RESPUESTA rc=52 

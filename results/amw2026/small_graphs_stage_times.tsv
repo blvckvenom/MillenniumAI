@@ -3,9 +3,9 @@
 # run. The run with scope 'import to training' of each graph is the one behind the MillenniumDB cell of
 # Table 2; the other seeds reused its import and its projection.
 # Protocol of these runs: a binary built in July 2026 from the tree at source_commit; one server, started after
-# the import, for all the calls of a run; no memory limit. The runner script of the campaign sends
-# gnn_offline_sample with useFourLevelTopologyStore:false and no numWorkers option (the runs report 8 workers)
-# and gnn_train with saveOnBestVal:false and saveFinal:false, so no checkpoint is written.
+# the import, for all the calls of a run. The runner script of the campaign sends gnn_offline_sample with
+# useFourLevelTopologyStore:false and no numWorkers option (the runs report 8 workers) and gnn_train with
+# saveOnBestVal:false and saveFinal:false, so no checkpoint is written.
 # Columns:
 #   dataset, seed: the graph and the seed of the run (sampling and training)
 #   scope: the stages the run paid

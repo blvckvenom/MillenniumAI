@@ -1,0 +1,28 @@
+# Backs: the block K rows of ablation.tsv and the paragraph on the memory each procedure returns when it ends
+# (Section 'Ablation Study'): one row per run of block K. Each run sends the projection, sampling and feature-store
+# calls of reproducibility/vldb2027/ (1_graph_project.gql, 2_gnn_offline_sample.gql and 3_gnn_build_feature_store.gql)
+# to one server (run k_c01 also 4_gnn_train.gql), on the same binary as first_run.tsv, under MemoryMax=28G and
+# MemorySwapMax=0. Bases and arms alternate in the order of the rows. The raw logs of each run are in
+# logs/ablation/2026-10-26-head-mejoras/<run>/.
+# The paper's figures: the feature store starts with the mean of rss_anon_mib_after_sampling (5.9 GiB for the bases,
+# 10.1 GiB for the arm) and peaks at the mean of peak_rss_anon_mib_feature_store (13.1 and 14.3 GiB).
+# Columns:
+#   run: run identifier (k_c01 is the run of first_run.tsv)
+#   block: K
+#   switches: environment switches of the arm ('-' for a base); both set to 0 turn the optimization off
+#   stages: calls the run sent, in order (P projection, S sampling, F feature store, T training)
+#   project_millis, sample_compute_millis, build_time_ms, train_seconds: the time each procedure reports itself
+#   peak_rss_anon_mib_<stage>: largest anonymous resident memory of the server during that call, MiB, sampled about
+#             once per second: the largest rss_anon_kb of rss.tsv between inicio_epoch and fin_epoch of that call in
+#             llamadas.tsv (both in the run's log folder), divided by 1,024 and rounded down
+#   rss_anon_mib_after_sampling: anonymous resident memory the server reports once gnn_offline_sample has ended and
+#             released what it could (rss_anon_after_mb of its [MEMORY] line), that is, what the feature store
+#             starts with
+#   status: ok
+run	block	switches	stages	project_millis	sample_compute_millis	build_time_ms	train_seconds	peak_rss_anon_mib_projection	peak_rss_anon_mib_sampling	peak_rss_anon_mib_feature_store	rss_anon_mib_after_sampling	status
+k_b01	K	-	P,S,F	670814	596031	1583747		24656	14310	13364	6111.8	ok
+k_r01	K	MDB_PROCEDURE_MALLOC_TRIM=0,MDB_PROCEDURE_RELEASE_CUDA_CACHES=0	P,S,F	660878	587312	1568191		24350	14298	14516	10263.5	ok
+k_r02	K	MDB_PROCEDURE_MALLOC_TRIM=0,MDB_PROCEDURE_RELEASE_CUDA_CACHES=0	P,S,F	673940	590998	1597128		24158	14385	14670	10430.8	ok
+k_b02	K	-	P,S,F	666394	591211	1580696		24206	14267	13397	5993.0	ok
+k_c01	K	-	P,S,F,T	675246	616456	1634535	2398.423	24193	14297	13506	6108.8	ok
+k_r03	K	MDB_PROCEDURE_MALLOC_TRIM=0,MDB_PROCEDURE_RELEASE_CUDA_CACHES=0	P,S,F	665661	590616	1619941		24139	14467	14700	10447.0	ok

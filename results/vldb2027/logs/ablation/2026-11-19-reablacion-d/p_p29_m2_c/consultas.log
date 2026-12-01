@@ -1,0 +1,6 @@
+2026-11-20T02:35:34-03:00 CONSULTA CALL gnn_build_topology_snapshot('brazo_proyeccion','directional') YIELD projectionName,durationMillis,fwdBytes,fwdStatus,revBytes,revStatus,symBytes,symStatus,parallelEdgeRefused RETURN *
+2026-11-20T02:39:08-03:00 RESPUESTA rc=0 projectionName,durationMillis,fwdBytes,fwdStatus,revBytes,revStatus,symBytes,symStatus,parallelEdgeRefused
+"brazo_proyeccion",214399,13813966696,"built",13813966696,"built",0,"skipped",false
+2026-11-20T02:39:08-03:00 CONSULTA CALL gnn_build_topology_snapshot('brazo_proyeccion','symmetric') YIELD projectionName,durationMillis,fwdBytes,fwdStatus,revBytes,revStatus,symBytes,symStatus,parallelEdgeRefused RETURN *
+2026-11-20T02:41:31-03:00 RESPUESTA rc=0 projectionName,durationMillis,fwdBytes,fwdStatus,revBytes,revStatus,symBytes,symStatus,parallelEdgeRefused
+"brazo_proyeccion",141991,0,"skipped",0,"skipped",13800978568,"built",false

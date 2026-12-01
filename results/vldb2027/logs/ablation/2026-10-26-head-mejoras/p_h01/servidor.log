@@ -1,0 +1,95 @@
+Initializing GQL Model...
+
+Failed to load HnswIndex "p100m_emb": Could not read index file
+-------------------------------------
+GQL Catalog:
+  Nodes:                111059956
+  Edges:                1615685872
+     Directed:          1615685872
+     Undirected:        0
+  Node Labels:          111059956
+  Edge Labels:          1615685872
+  Node Properties:      334726650
+  Edge Properties:      0
+  Distinct Node Labels: 1
+  Distinct Edge Labels: 1
+  Distinct Node Keys:   4
+  Distinct Edge Keys:   0
+  GNN Features:         1 registered
+    - node_features
+-------------------------------------
+
+Server started
+
+MillenniumDB HTTP/WebSocket server listening on http://localhost:7951
+
+To terminate the server, press Ctrl+C
+[ABLATION] MDB_GQL_LITERAL_SIMPLIFICATION=true source=default
+
+Worker 3 results: 1
+Parser    : 7.36718 ms
+Optimizer : 0.274109 ms
+Execution : 0.416774 ms
+[ABLATION] MDB_PROJECTION_SYMMETRIC_SLICE=true source=default
+[graph_project] notice: GNN intent detected — building the undirected topology slice (topology_sym.csr); pass buildSymmetricSnapshot:false to skip it.
+[ABLATION] MDB_PROJECTION_GATE_STREAMS=true source=default
+[ABLATION] MDB_PROJECTION_SPILL_DIR= source=default
+[ABLATION] MDB_SPILL_COMPRESSION= source=default
+[ABLATION] MDB_PROJECTION_SORTED_SPILL=true source=default
+[ABLATION] MDB_BENCHMARK=1 source=env
+[ABLATION] MDB_PROJECTION_SERIAL_SCAN=0 source=default
+[ABLATION] MDB_PROJECTION_PARALLEL_SCAN=0 source=default
+[ABLATION] MDB_PROJECTION_PARALLEL_NODE_SCAN=1 source=default volatile=yes
+[ABLATION] MDB_PROJECTION_NODE_SCAN_PARTITIONS= source=default volatile=yes
+[ABLATION] MDB_PROJECTION_NODE_MEMBERSHIP=bitmap source=default
+[NODE_BITMAP] status=adopted nodes=111059956 min=15276209936040722432 max=15276209936151782387 span=111059955 bytes=13882495 budget_bytes=67108864
+[ABLATION] MDB_PROJECTION_EDGE_SCAN_PROFILE=0 source=default
+[ABLATION] MDB_PROJECTION_SKIP_WINDOWED_DEDUP=0 source=default
+[ABLATION] MDB_PROJECTION_PARALLEL_EDGE_SCAN=1 source=default volatile=yes
+[ABLATION] MDB_PROJECTION_EDGE_SCAN_PARTITIONS= source=default volatile=yes
+[ABLATION] MDB_PROJECTION_SORTER=classic source=default
+[ABLATION] MDB_SORT_BUFFER_MB=(unset) source=default volatile=yes
+[sort] buffer=14410 MB (source=adaptive)
+[ABLATION] MDB_PROJECTION_MERGE_TREE=loser source=default
+[ABLATION] MDB_PROJECTION_RUN_FORMATION_CAP=true source=default
+[ABLATION] MDB_PROJECTION_NO_LEAF_COMPRESSION=0 source=default
+[ABLATION] MDB_FORCE_CPU_SORT=1 source=env volatile=yes
+[sort] in_memory: records=111059956 sort_ms=32 stream_callback_ms=688
+[ABLATION] MDB_PROJECTION_MALLOC_TRIM=true source=default
+[ABLATION] MDB_PROJECTION_INDEX_BUILD_THREADS=2 source=default
+[sort] buffer=7211 MB (source=explicit)
+[sort] buffer=7211 MB (source=explicit)
+[sort] external: records=1615685872 spill_runs=578 mem_records=0 sorted_runs=578 phase1_sort_ms=0 phase2_merge_ms=113637 (merge includes the caller's per-record callback)
+[sort] external: records=1615685872 spill_runs=578 mem_records=0 sorted_runs=578 phase1_sort_ms=0 phase2_merge_ms=194757 (merge includes the caller's per-record callback)
+[sort] buffer=14601 MB (source=adaptive)
+[sort] in_memory: records=111059956 sort_ms=60 stream_callback_ms=1279
+[sort] buffer=14529 MB (source=adaptive)
+[sort] in_memory: records=111059956 sort_ms=59 stream_callback_ms=1269
+[ABLATION] MDB_PROJECTION_PARALLEL_READERS= source=default volatile=yes
+[BENCHMARK] graph_project 'brazo_proyeccion' — 1615685872 edges
+[BENCHMARK]   node_scan:      59777.5 ms  ( 9.6%)
+[BENCHMARK]   edge_scan:     361066.7 ms  (57.7%)
+[BENCHMARK]   sort+btree:    202989.1 ms  (32.5%)
+[BENCHMARK]   metadata:           3.3 ms  ( 0.0%)
+[BENCHMARK]   residual:        1447.1 ms  ( 0.2%)
+[BENCHMARK]   total:         625283.8 ms  (100.0%)
+[ABLATION] MDB_GNN_SYMMETRIC_SORTED_MERGE=true source=default
+[ABLATION] MDB_PROJECTION_SYMMETRIC_SINGLE_PASS=false source=env raw="0"
+[ABLATION] MDB_PROJECTION_CATALOG_PARALLEL_EDGES=true source=default
+[PARALLEL_EDGES] projection=brazo_proyeccion value=none source=catalog elapsed_ms=0
+[ABLATION] MDB_GNN_TOPOLOGY_UINT32= source=default volatile=yes
+[ABLATION] MDB_PROJECTION_SYMMETRIC_HASH_OVERLAP=false source=env raw="0"
+build_symmetric_snapshot: baked from the edge-index leaves (20 threads, simple graph, sorted merge)
+[graph_project] baked topology_sym.csr in 103176 ms
+[ABLATION] MDB_PROCEDURE_MEMORY_REPORT=true source=default
+[ABLATION] MDB_PROCEDURE_MALLOC_TRIM=true source=default
+[ABLATION] MDB_PROCEDURE_RELEASE_CUDA_CACHES=true source=default
+[MEMORY] after=graph_project rss_anon_mb=6023.9 vm_swap_mb=0.0 heap_arena_mb=7929.9 heap_free_mb=7862.0 heap_mmap_mb=7353.0 cuda_device_reserved_mb=0.0 cuda_device_allocated_mb=0.0 cuda_host_reserved_mb=0.0 cuda_host_allocated_mb=0.0 pools_resident_mb=4096.0 pool_versioned_mb=3072.0 pool_private_mb=0.0 pool_string_static_mb=0.0 pool_string_dynamic_mb=0.0 pool_tensor_static_mb=1024.0 pool_tensor_dynamic_mb=0.0 trim=yes cuda_release=yes rss_anon_after_mb=6010.3 vm_swap_after_mb=0.0 release_ms=1.3
+
+Worker 7 results: 1
+Parser    : 7.48039 ms
+Optimizer : 0.005752 ms
+Execution : 728621 ms
+Shutting down server...
+
+Server shutdown

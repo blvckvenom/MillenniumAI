@@ -1,0 +1,2 @@
+sampleName,featureName,l1Nodes,l2Nodes,l3Nodes,l4Nodes,gpuAvailable,buildTimeMs,slimMb,reorderedMb,gpuCacheMb,cpuCacheMb,totalDiskMb,overBudget,addrTablesMb,addrTablesBuiltOk,blocksMb,blocksBuiltOk,packedFullMb
+"brazo_muestra","node_features",2576,0,0,132,true,813,0,14,14,0,28,false,0,true,0,true,0

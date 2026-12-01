@@ -46,6 +46,11 @@ build and [docs/MillenniumDB.wiki/Creating-and-running-a-GNN-database.md](docs/M
 for the pipeline.
 
 To run again the ogbn-papers100M experiment of the AMW 2026 paper, see
-[docs/MillenniumDB.wiki/Reproducing-AMW-2026.md](docs/MillenniumDB.wiki/Reproducing-AMW-2026.md): it explains how to build the `amw2026` release,
-which holds the code of this branch, or this branch itself, and lists every query of the run, in order.
+[docs/MillenniumDB.wiki/Reproducing-AMW-2026.md](docs/MillenniumDB.wiki/Reproducing-AMW-2026.md): it explains how to build the `amw2026` release
+and lists every query of the run, in order.
 The per-run results behind every table and figure of that paper are in [results/](results/README.md).
+
+The experiments of the VLDB 2027 submission *MillenniumAI* can be checked at four levels,
+from reading the measured numbers to running them again: see
+[reproducibility/README.md](reproducibility/README.md) for the procedure and the code those
+experiments measured, and [results/README.md](results/README.md) for their per-run results.

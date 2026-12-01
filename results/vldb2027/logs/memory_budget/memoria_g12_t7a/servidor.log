@@ -1,0 +1,455 @@
+Initializing GQL Model...
+
+Failed to load HnswIndex "p100m_emb": Could not read index file
+-------------------------------------
+GQL Catalog:
+  Nodes:                111059956
+  Edges:                1615685872
+     Directed:          1615685872
+     Undirected:        0
+  Node Labels:          111059956
+  Edge Labels:          1615685872
+  Node Properties:      334726650
+  Edge Properties:      0
+  Distinct Node Labels: 1
+  Distinct Edge Labels: 1
+  Distinct Node Keys:   4
+  Distinct Edge Keys:   0
+  GNN Features:         1 registered
+    - node_features
+-------------------------------------
+
+Server started
+
+MillenniumDB HTTP/WebSocket server listening on http://localhost:7951
+
+To terminate the server, press Ctrl+C
+[ABLATION] MDB_GQL_LITERAL_SIMPLIFICATION=true source=default
+
+Worker 4 results: 1
+Parser    : 6.51497 ms
+Optimizer : 0.246975 ms
+Execution : 0.420464 ms
+[ABLATION] MDB_GNN_MMAP_BATCHES_DAT=0 source=default
+[gnn_train] sample cache budget = 2048 MB (explicit, workers=8)
+[ABLATION] MDB_GNN_SKIP_EDGE_IDS=true source=default
+[ABLATION] MDB_GNN_SKIP_INTEGRITY=0 source=default
+[ABLATION] MDB_GNN_XAVIER_INIT=0 source=default
+[ABLATION] MDB_GNN_SHRINKING_ACTIVE_SETS=true source=default
+[ABLATION] MDB_GNN_ADDR_TABLE_GATHER=true source=default
+[ABLATION] MDB_GNN_NO_IO_URING= source=default volatile=yes
+[ABLATION] MDB_GNN_CONSOLIDATED_SLIM=0 source=default
+[ABLATION] MDB_GNN_NESTED_AGG=0 source=default volatile=yes
+[ABLATION] MDB_GNN_NO_BLOCKS=0 source=default volatile=yes
+[ABLATION] MDB_GNN_NO_SELF_CONTAINED=0 source=default volatile=yes
+[ABLATION] MDB_GNN_NO_PACKED_FULL=0 source=default volatile=yes
+[BatchAssembler] feature-load mode: self-contained
+[ABLATION] MDB_GNN_DEFER_LOSS_SYNC=true source=default
+[ABLATION] MDB_GNN_EMPTY_CACHE_EVERY=100 source=default
+[OPTION] gnn_train.model=graphsage source=call
+[OPTION] gnn_train.hiddenDim=256 source=call
+[OPTION] gnn_train.dropout=0.200000003 source=call
+[OPTION] gnn_train.epochs=7 source=call
+[OPTION] gnn_train.lr=0.001000000047 source=call
+[OPTION] gnn_train.weightDecay=0 source=default
+[OPTION] gnn_train.patience=999 source=call
+[OPTION] gnn_train.tolerance=0 source=call
+[OPTION] gnn_train.sampleCacheMb=2048 source=call
+[OPTION] gnn_train.useAsyncPrefetcher=true source=call
+[OPTION] gnn_train.useCudaStreams=false source=default
+[OPTION] gnn_train.prefetchNumWorkers=8 source=call
+[OPTION] gnn_train.prefetchQueueSize=8 source=call
+[OPTION] gnn_train.normalize=false source=call
+[OPTION] gnn_train.randomSeed=42 source=call
+[OPTION] gnn_train.outputDir=brazo_g12_t7a source=call
+[OPTION] gnn_train.exportEmbeddings=false source=call
+[OPTION] gnn_train.writeProperty= source=default
+[OPTION] gnn_train.writeCoverage=all source=default
+[OPTION] gnn_train.inferenceBatchSize=0 source=default
+[OPTION] gnn_train.resumeFrom= source=default
+[OPTION] gnn_train.saveOnBestVal=true source=call
+[OPTION] gnn_train.saveFinal=true source=call
+[OPTION] gnn_train.profileLog= source=default
+[OPTION] gnn_train.readOnlyBench=false source=default
+[OPTION] gnn_train.trackTestAtBestVal=true source=call
+[OPTION] gnn_train.lrSchedule=cosine source=default
+[OPTION] gnn_train.noBlocks=unset source=default
+[OPTION] gnn_train.noSelfContained=unset source=default
+[OPTION] gnn_train.noPackedFull=unset source=default
+[ABLATION] MDB_GNN_L4_O_DIRECT=0 source=default
+[ABLATION] MDB_GNN_NO_FADVISE=0 source=default
+[ABLATION] MDB_GNN_FUSED_ASSEMBLER=0 source=default
+[ABLATION] MDB_GNN_DIRECT_PINNED_ASSEMBLY=true source=default
+[ABLATION] MDB_GNN_DEVICE_SCATTER= source=default volatile=yes
+
+========================================================
+[TrainingLoop] STARTING TRAINING
+========================================================
+  device:           CUDA
+  start_epoch:      0
+  total_epochs:     7
+  patience:         999
+  train_batches:    1179
+  val_batches:      123
+  seed_best_val:    0
+  seed_patience:    0
+========================================================
+[TrainingLoop] prefetchNumWorkers=8 on the FourLevelStore path (per-worker DirectIoReader + pinned buffer enabled).
+[TrainingLoop] lr_schedule=cosine epoch=1/7  lr=1.0000e-03
+[FourLevelStore] addr_table read failed for batch 1 ([FourLevelStore] addr_table read failed for batch 2 ([FourLevelStore] addr_table read failed for batch 8 ([FourLevelStore] addr_table read failed for batch 3 ([FourLevelStore] addr_table read failed for batch 6 ([FourLevelStore] addr_table read failed for batch 4 (CUDA out of memory. Tried to allocate 590.00 MiB. GPU 0 has a total capacity of 15.46 GiB of which 490.19 MiB is free. Including non-PyTorch memory, this process has 14.96 GiB memory in use. Of the allocated memory 14.66 GiB is allocated by PyTorch, and 39.82 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)
+Exception raised from malloc at /pytorch/c10/cuda/CUDACachingAllocator.cpp:1339 (most recent call first):
+frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0xb0 (0x71e417b3ade0 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10.so)
+frame #1: <unknown function> + 0x45007 (0x71e4172e9007 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #2: <unknown function> + 0x4537c (0x71e4172e937c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #3: <unknown function> + 0x4595f (0x71e4172e995f in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #4: <unknown function> + 0x1b34b3c (0x71e3dc534b3c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #5: at::detail::empty_generic(c10::ArrayRef<long>, c10::Allocator*, c10::DispatchKeySet, c10::ScalarType, std::optional<c10::MemoryFormat>) + 0x28 (0x71e3dc52f388 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #6: at::detail::empty_cuda(c10::ArrayRef<long>, c10::ScalarType, std::optional<c10::Device>, std::optional<c10::MemoryFormat>) + 0x9c (0x71e354454c1c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #7: at::detail::empty_cuda(c10::ArrayRef<long>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0x69 (0x71e354454dc9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #8: at::native::empty_cuda(c10::ArrayRef<long>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0x34 (0x71e3546ca5a4 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #9: <unknown function> + 0x39a181e (0x71e356da181e in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #10: <unknown function> + 0x39a192f (0x71e356da192f in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #11: at::_ops::empty_memory_format::redispatch(c10::DispatchKeySet, c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0xfb (0x71e3dd6eea4b in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #12: <unknown function> + 0x313c963 (0x71e3ddb3c963 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #13: at::_ops::empty_memory_format::call(c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0x16b (0x71e3dd74b6ab in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #14: at::native::zeros_symint(c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>) + 0x17d (0x71e3dcdb3fcd in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #15: <unknown function> + 0x34588c9 (0x71e3dde588c9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #16: at::_ops::zeros::redispatch(c10::DispatchKeySet, c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>) + 0xf6 (0x71e3dd326636 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #17: <unknown function> + 0x313a3a9 (0x71e3ddb3a3a9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #18: at::_ops::zeros::call(c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>) + 0x20e (0x71e3dd39e6ee in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #19: <unknown function> + 0xcdf354 (0x5f3b8b735354 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #20: <unknown function> + 0xaef074 (0x5f3b8b545074 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #21: <unknown function> + 0xabf4f0 (0x5f3b8b5154f0 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #22: <unknown function> + 0xb2401e (0x5f3b8b57a01e in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #23: <unknown function> + 0xa843c5 (0x5f3b8b4da3c5 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #24: <unknown function> + 0xa8a252 (0x5f3b8b4e0252 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #25: <unknown function> + 0xa98753 (0x5f3b8b4ee753 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #26: <unknown function> + 0xa98d04 (0x5f3b8b4eed04 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #27: <unknown function> + 0xecdb4 (0x71e352cecdb4 in /lib/x86_64-linux-gnu/libstdc++.so.6)
+frame #28: <unknown function> + 0x9cb84 (0x71e35289cb84 in /lib/x86_64-linux-gnu/libc.so.6)
+frame #29: <unknown function> + 0x129ecc (0x71e352929ecc in /lib/x86_64-linux-gnu/libc.so.6)
+) — falling back to legacy
+CUDA out of memory. Tried to allocate 598.00 MiB. GPU 0 has a total capacity of 15.46 GiB of which 490.19 MiB is free. Including non-PyTorch memory, this process has 14.96 GiB memory in use. Of the allocated memory 14.66 GiB is allocated by PyTorch, and 39.57 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)
+Exception raised from malloc at /pytorch/c10/cuda/CUDACachingAllocator.cpp:1339 (most recent call first):
+frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0xb0 (0x71e417b3ade0 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10.so)
+frame #1: <unknown function> + 0x45007 (0x71e4172e9007 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #2: <unknown function> + 0x4537c (0x71e4172e937c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #3: <unknown function> + 0x4595f (0x71e4172e995f in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #4: <unknown function> + 0x1b34b3c (0x71e3dc534b3c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #5: at::detail::empty_generic(c10::ArrayRef<long>, c10::Allocator*, c10::DispatchKeySet, c10::ScalarType, std::optional<c10::MemoryFormat>) + 0x28 (0x71e3dc52f388 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #6: at::detail::empty_cuda(c10::ArrayRef<long>, c10::ScalarType, std::optional<c10::Device>, std::optional<c10::MemoryFormat>) + 0x9c (0x71e354454c1c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #7: at::detail::empty_cuda(c10::ArrayRef<long>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0x69 (0x71e354454dc9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #8: at::native::empty_cuda(c10::ArrayRef<long>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0x34 (0x71e3546ca5a4 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #9: <unknown function> + 0x39a181e (0x71e356da181e in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #10: <unknown function> + 0x39a192f (0x71e356da192f in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #11: at::_ops::empty_memory_format::redispatch(c10::DispatchKeySet, c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0xfb (0x71e3dd6eea4b in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #12: <unknown function> + 0x313c963 (0x71e3ddb3c963 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #13: at::_ops::empty_memory_format::call(c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0x16b (0x71e3dd74b6ab in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #14: at::native::zeros_symint(c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>) + 0x17d (0x71e3dcdb3fcd in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #15: <unknown function> + 0x34588c9 (0x71e3dde588c9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #16: at::_ops::zeros::redispatch(c10::DispatchKeySet, c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>) + 0xf6 (0x71e3dd326636 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #17: <unknown function> + 0x313a3a9 (0x71e3ddb3a3a9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #18: at::_ops::zeros::call(c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>) + 0x20e (0x71e3dd39e6ee in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #19: <unknown function> + 0xcdf354 (0x5f3b8b735354 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #20: <unknown function> + 0xaef074 (0x5f3b8b545074 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #21: <unknown function> + 0xabf4f0 (0x5f3b8b5154f0 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #22: <unknown function> + 0xb2401e (0x5f3b8b57a01e in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #23: <unknown function> + 0xa843c5 (0x5f3b8b4da3c5 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #24: <unknown function> + 0xa8a252 (0x5f3b8b4e0252 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #25: <unknown function> + 0xa98753 (0x5f3b8b4ee753 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #26: <unknown function> + 0xa98d04 (0x5f3b8b4eed04 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #27: <unknown function> + 0xecdb4 (0x71e352cecdb4 in /lib/x86_64-linux-gnu/libstdc++.so.6)
+frame #28: <unknown function> + 0x9cb84 (0x71e35289cb84 in /lib/x86_64-linux-gnu/libc.so.6)
+frame #29: <unknown function> + 0x129ecc (0x71e352929ecc in /lib/x86_64-linux-gnu/libc.so.6)
+) — falling back to legacy
+CUDA out of memory. Tried to allocate 580.00 MiB. GPU 0 has a total capacity of 15.46 GiB of which 490.19 MiB is free. Including non-PyTorch memory, this process has 14.96 GiB memory in use. Of the allocated memory 14.66 GiB is allocated by PyTorch, and 35.17 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)
+Exception raised from malloc at /pytorch/c10/cuda/CUDACachingAllocator.cpp:1339 (most recent call first):
+frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0xb0 (0x71e417b3ade0 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10.so)
+frame #1: <unknown function> + 0x45007 (0x71e4172e9007 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #2: <unknown function> + 0x4537c (0x71e4172e937c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #3: <unknown function> + 0x4595f (0x71e4172e995f in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #4: at::native::resize_bytes_cuda(c10::StorageImpl*, unsigned long) + 0x7ed (0x71e35445b76d in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #5: at::native::resize_cuda_(at::Tensor const&, c10::ArrayRef<long>, std::optional<c10::MemoryFormat>) + 0x20a (0x71e35445bafa in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #6: at::_ops::resize_::call(at::Tensor const&, c10::ArrayRef<c10::SymInt>, std::optional<c10::MemoryFormat>) + 0x1af (0x71e3dda838af in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #7: at::native::resize_output(at::Tensor const&, c10::ArrayRef<long>) + 0x8f (0x71e3dccb4c7f in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #8: <unknown function> + 0x248d342 (0x71e35588d342 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #9: at::native::index_select_out_cuda(at::Tensor const&, long, at::Tensor const&, at::Tensor&) + 0x4fd (0x71e35563b2cd in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #10: at::native::index_select_cuda(at::Tensor const&, long, at::Tensor const&) + 0x15d (0x71e35563b6dd in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #11: <unknown function> + 0x39c32d7 (0x71e356dc32d7 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #12: <unknown function> + 0x39c33eb (0x71e356dc33eb in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #13: at::_ops::index_select::redispatch(c10::DispatchKeySet, at::Tensor const&, long, at::Tensor const&) + 0x91 (0x71e3dd305321 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #14: <unknown function> + 0x554ced9 (0x71e3dff4ced9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #15: <unknown function> + 0x554d56e (0x71e3dff4d56e in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #16: at::_ops::index_select::call(at::Tensor const&, long, at::Tensor const&) + 0x1d1 (0x71e3dd3c06d1 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #17: <unknown function> + 0xaf051b (0x5f3b8b54651b in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #18: <unknown function> + 0xb24746 (0x5f3b8b57a746 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #19: <unknown function> + 0xa843c5 (0x5f3b8b4da3c5 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #20: <unknown function> + 0xa8a252 (0x5f3b8b4e0252 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #21: <unknown function> + 0xa98753 (0x5f3b8b4ee753 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #22: <unknown function> + 0xa98d04 (0x5f3b8b4eed04 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #23: <unknown function> + 0xecdb4 (0x71e352cecdb4 in /lib/x86_64-linux-gnu/libstdc++.so.6)
+frame #24: <unknown function> + 0x9cb84 (0x71e35289cb84 in /lib/x86_64-linux-gnu/libc.so.6)
+frame #25: <unknown function> + 0x129ecc (0x71e352929ecc in /lib/x86_64-linux-gnu/libc.so.6)
+) — falling back to legacy
+CUDA out of memory. Tried to allocate 596.00 MiB. GPU 0 has a total capacity of 15.46 GiB of which 490.19 MiB is free. Including non-PyTorch memory, this process has 14.96 GiB memory in use. Of the allocated memory 14.66 GiB is allocated by PyTorch, and 39.82 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)
+Exception raised from malloc at /pytorch/c10/cuda/CUDACachingAllocator.cpp:1339 (most recent call first):
+frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0xb0 (0x71e417b3ade0 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10.so)
+frame #1: <unknown function> + 0x45007 (0x71e4172e9007 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #2: <unknown function> + 0x4537c (0x71e4172e937c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #3: <unknown function> + 0x4595f (0x71e4172e995f in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #4: at::native::resize_bytes_cuda(c10::StorageImpl*, unsigned long) + 0x7ed (0x71e35445b76d in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #5: at::native::resize_cuda_(at::Tensor const&, c10::ArrayRef<long>, std::optional<c10::MemoryFormat>) + 0x20a (0x71e35445bafa in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #6: at::_ops::resize_::call(at::Tensor const&, c10::ArrayRef<c10::SymInt>, std::optional<c10::MemoryFormat>) + 0x1af (0x71e3dda838af in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #7: at::native::resize_output(at::Tensor const&, c10::ArrayRef<long>) + 0x8f (0x71e3dccb4c7f in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #8: <unknown function> + 0x248d342 (0x71e35588d342 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #9: at::native::index_select_out_cuda(at::Tensor const&, long, at::Tensor const&, at::Tensor&) + 0x4fd (0x71e35563b2cd in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #10: at::native::index_select_cuda(at::Tensor const&, long, at::Tensor const&) + 0x15d (0x71e35563b6dd in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #11: <unknown function> + 0x39c32d7 (0x71e356dc32d7 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #12: <unknown function> + 0x39c33eb (0x71e356dc33eb in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #13: at::_ops::index_select::redispatch(c10::DispatchKeySet, at::Tensor const&, long, at::Tensor const&) + 0x91 (0x71e3dd305321 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #14: <unknown function> + 0x554ced9 (0x71e3dff4ced9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #15: <unknown function> + 0x554d56e (0x71e3dff4d56e in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #16: at::_ops::index_select::call(at::Tensor const&, long, at::Tensor const&) + 0x1d1 (0x71e3dd3c06d1 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #17: <unknown function> + 0xaf051b (0x5f3b8b54651b in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #18: <unknown function> + 0xb24746 (0x5f3b8b57a746 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #19: <unknown function> + 0xa843c5 (0x5f3b8b4da3c5 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #20: <unknown function> + 0xa8a252 (0x5f3b8b4e0252 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #21: <unknown function> + 0xa98753 (0x5f3b8b4ee753 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #22: <unknown function> + 0xa98d04 (0x5f3b8b4eed04 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #23: <unknown function> + 0xecdb4 (0x71e352cecdb4 in /lib/x86_64-linux-gnu/libstdc++.so.6)
+frame #24: <unknown function> + 0x9cb84 (0x71e35289cb84 in /lib/x86_64-linux-gnu/libc.so.6)
+frame #25: <unknown function> + 0x129ecc (0x71e352929ecc in /lib/x86_64-linux-gnu/libc.so.6)
+) — falling back to legacy
+CUDA out of memory. Tried to allocate 584.00 MiB. GPU 0 has a total capacity of 15.46 GiB of which 490.19 MiB is free. Including non-PyTorch memory, this process has 14.96 GiB memory in use. Of the allocated memory 14.66 GiB is allocated by PyTorch, and 35.17 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)
+Exception raised from malloc at /pytorch/c10/cuda/CUDACachingAllocator.cpp:1339 (most recent call first):
+frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0xb0 (0x71e417b3ade0 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10.so)
+frame #1: <unknown function> + 0x45007 (0x71e4172e9007 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #2: <unknown function> + 0x4537c (0x71e4172e937c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #3: <unknown function> + 0x4595f (0x71e4172e995f in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #4: at::native::resize_bytes_cuda(c10::StorageImpl*, unsigned long) + 0x7ed (0x71e35445b76d in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #5: at::native::resize_cuda_(at::Tensor const&, c10::ArrayRef<long>, std::optional<c10::MemoryFormat>) + 0x20a (0x71e35445bafa in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #6: at::_ops::resize_::call(at::Tensor const&, c10::ArrayRef<c10::SymInt>, std::optional<c10::MemoryFormat>) + 0x1af (0x71e3dda838af in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #7: at::native::resize_output(at::Tensor const&, c10::ArrayRef<long>) + 0x8f (0x71e3dccb4c7f in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #8: <unknown function> + 0x248d342 (0x71e35588d342 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #9: at::native::index_select_out_cuda(at::Tensor const&, long, at::Tensor const&, at::Tensor&) + 0x4fd (0x71e35563b2cd in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #10: at::native::index_select_cuda(at::Tensor const&, long, at::Tensor const&) + 0x15d (0x71e35563b6dd in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #11: <unknown function> + 0x39c32d7 (0x71e356dc32d7 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #12: <unknown function> + 0x39c33eb (0x71e356dc33eb in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #13: at::_ops::index_select::redispatch(c10::DispatchKeySet, at::Tensor const&, long, at::Tensor const&) + 0x91 (0x71e3dd305321 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #14: <unknown function> + 0x554ced9 (0x71e3dff4ced9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #15: <unknown function> + 0x554d56e (0x71e3dff4d56e in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #16: at::_ops::index_select::call(at::Tensor const&, long, at::Tensor const&) + 0x1d1 (0x71e3dd3c06d1 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #17: <unknown function> + 0xaf051b (0x5f3b8b54651b in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #18: <unknown function> + 0xb24746 (0x5f3b8b57a746 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #19: <unknown function> + 0xa843c5 (0x5f3b8b4da3c5 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #20: <unknown function> + 0xa8a252 (0x5f3b8b4e0252 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #21: <unknown function> + 0xa98753 (0x5f3b8b4ee753 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #22: <unknown function> + 0xa98d04 (0x5f3b8b4eed04 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #23: <unknown function> + 0xecdb4 (0x71e352cecdb4 in /lib/x86_64-linux-gnu/libstdc++.so.6)
+frame #24: <unknown function> + 0x9cb84 (0x71e35289cb84 in /lib/x86_64-linux-gnu/libc.so.6)
+frame #25: <unknown function> + 0x129ecc (0x71e352929ecc in /lib/x86_64-linux-gnu/libc.so.6)
+) — falling back to legacy
+CUDA out of memory. Tried to allocate 576.00 MiB. GPU 0 has a total capacity of 15.46 GiB of which 490.19 MiB is free. Including non-PyTorch memory, this process has 14.96 GiB memory in use. Of the allocated memory 14.66 GiB is allocated by PyTorch, and 39.82 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)
+Exception raised from malloc at /pytorch/c10/cuda/CUDACachingAllocator.cpp:1339 (most recent call first):
+frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0xb0 (0x71e417b3ade0 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10.so)
+frame #1: <unknown function> + 0x45007 (0x71e4172e9007 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #2: <unknown function> + 0x4537c (0x71e4172e937c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #3: <unknown function> + 0x4595f (0x71e4172e995f in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #4: at::native::resize_bytes_cuda(c10::StorageImpl*, unsigned long) + 0x7ed (0x71e35445b76d in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #5: at::native::resize_cuda_(at::Tensor const&, c10::ArrayRef<long>, std::optional<c10::MemoryFormat>) + 0x20a (0x71e35445bafa in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #6: at::_ops::resize_::call(at::Tensor const&, c10::ArrayRef<c10::SymInt>, std::optional<c10::MemoryFormat>) + 0x1af (0x71e3dda838af in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #7: at::native::resize_output(at::Tensor const&, c10::ArrayRef<long>) + 0x8f (0x71e3dccb4c7f in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #8: <unknown function> + 0x248d342 (0x71e35588d342 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #9: at::native::index_select_out_cuda(at::Tensor const&, long, at::Tensor const&, at::Tensor&) + 0x4fd (0x71e35563b2cd in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #10: at::native::index_select_cuda(at::Tensor const&, long, at::Tensor const&) + 0x15d (0x71e35563b6dd in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #11: <unknown function> + 0x39c32d7 (0x71e356dc32d7 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #12: <unknown function> + 0x39c33eb (0x71e356dc33eb in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #13: at::_ops::index_select::redispatch(c10::DispatchKeySet, at::Tensor const&, long, at::Tensor const&) + 0x91 (0x71e3dd305321 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #14: <unknown function> + 0x554ced9 (0x71e3dff4ced9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #15: <unknown function> + 0x554d56e (0x71e3dff4d56e in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #16: at::_ops::index_select::call(at::Tensor const&, long, at::Tensor const&) + 0x1d1 (0x71e3dd3c06d1 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #17: <unknown function> + 0xaf051b (0x5f3b8b54651b in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #18: <unknown function> + 0xb24746 (0x5f3b8b57a746 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #19: <unknown function> + 0xa843c5 (0x5f3b8b4da3c5 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #20: <unknown function> + 0xa8a252 (0x5f3b8b4e0252 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #21: <unknown function> + 0xa98753 (0x5f3b8b4ee753 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #22: <unknown function> + 0xa98d04 (0x5f3b8b4eed04 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #23: <unknown function> + 0xecdb4 (0x71e352cecdb4 in /lib/x86_64-linux-gnu/libstdc++.so.6)
+frame #24: <unknown function> + 0x9cb84 (0x71e35289cb84 in /lib/x86_64-linux-gnu/libc.so.6)
+frame #25: <unknown function> + 0x129ecc (0x71e352929ecc in /lib/x86_64-linux-gnu/libc.so.6)
+) — falling back to legacy
+[FourLevelStore] WARNING (legacy batch 8): 1206385/1206385 nodes unresolved in any tier — their features are ZERO-FILLED. The feature store is likely stale for this sample; re-run gnn_build_feature_store.
+[FourLevelStore] WARNING (legacy batch 2): 1221528/1221528 nodes unresolved in any tier — their features are ZERO-FILLED. The feature store is likely stale for this sample; re-run gnn_build_feature_store.
+[FourLevelStore] WARNING (legacy batch 1): 1212717/1212717 nodes unresolved in any tier — their features are ZERO-FILLED. The feature store is likely stale for this sample; re-run gnn_build_feature_store.
+[FourLevelStore] WARNING (legacy batch 6): 1229050/1229050 nodes unresolved in any tier — their features are ZERO-FILLED. The feature store is likely stale for this sample; re-run gnn_build_feature_store.
+[BatchAssembler] self-contained: v2 addr_table did not serve batch 8 — falling back to real sample read for this and any other such batches.
+[FourLevelStore] WARNING (legacy batch 4): 1201321/1201321 nodes unresolved in any tier — their features are ZERO-FILLED. The feature store is likely stale for this sample; re-run gnn_build_feature_store.
+[FourLevelStore] WARNING (legacy batch 3): 1251901/1251901 nodes unresolved in any tier — their features are ZERO-FILLED. The feature store is likely stale for this sample; re-run gnn_build_feature_store.
+[FourLevelStore] addr_table read failed for batch 8 ([FourLevelStore] addr_table read failed for batch 3 (CUDA out of memory. Tried to allocate 576.00 MiB. GPU 0 has a total capacity of 15.46 GiB of which 208.19 MiB is free. Including non-PyTorch memory, this process has 15.24 GiB memory in use. Of the allocated memory 14.89 GiB is allocated by PyTorch, and 80.81 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)
+Exception raised from malloc at /pytorch/c10/cuda/CUDACachingAllocator.cpp:1339 (most recent call first):
+frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0xb0 (0x71e417b3ade0 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10.so)
+frame #1: <unknown function> + 0x45007 (0x71e4172e9007 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #2: <unknown function> + 0x4537c (0x71e4172e937c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #3: <unknown function> + 0x4595f (0x71e4172e995f in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #4: at::native::resize_bytes_cuda(c10::StorageImpl*, unsigned long) + 0x7ed (0x71e35445b76d in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #5: at::native::resize_cuda_(at::Tensor const&, c10::ArrayRef<long>, std::optional<c10::MemoryFormat>) + 0x20a (0x71e35445bafa in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #6: at::_ops::resize_::call(at::Tensor const&, c10::ArrayRef<c10::SymInt>, std::optional<c10::MemoryFormat>) + 0x1af (0x71e3dda838af in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #7: at::native::resize_output(at::Tensor const&, c10::ArrayRef<long>) + 0x8f (0x71e3dccb4c7f in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #8: <unknown function> + 0x248d342 (0x71e35588d342 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #9: at::native::index_select_out_cuda(at::Tensor const&, long, at::Tensor const&, at::Tensor&) + 0x4fd (0x71e35563b2cd in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #10: at::native::index_select_cuda(at::Tensor const&, long, at::Tensor const&) + 0x15d (0x71e35563b6dd in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #11: <unknown function> + 0x39c32d7 (0x71e356dc32d7 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #12: <unknown function> + 0x39c33eb (0x71e356dc33eb in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #13: at::_ops::index_select::redispatch(c10::DispatchKeySet, at::Tensor const&, long, at::Tensor const&) + 0x91 (0x71e3dd305321 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #14: <unknown function> + 0x554ced9 (0x71e3dff4ced9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #15: <unknown function> + 0x554d56e (0x71e3dff4d56e in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #16: at::_ops::index_select::call(at::Tensor const&, long, at::Tensor const&) + 0x1d1 (0x71e3dd3c06d1 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #17: <unknown function> + 0xaf051b (0x5f3b8b54651b in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #18: <unknown function> + 0xb24746 (0x5f3b8b57a746 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #19: <unknown function> + 0xa87772 (0x5f3b8b4dd772 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #20: <unknown function> + 0xa88e19 (0x5f3b8b4dee19 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #21: <unknown function> + 0xa98753 (0x5f3b8b4ee753 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #22: <unknown function> + 0xa98d04 (0x5f3b8b4eed04 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #23: <unknown function> + 0xecdb4 (0x71e352cecdb4 in /lib/x86_64-linux-gnu/libstdc++.so.6)
+frame #24: <unknown function> + 0x9cb84 (0x71e35289cb84 in /lib/x86_64-linux-gnu/libc.so.6)
+frame #25: <unknown function> + 0x129ecc (0x71e352929ecc in /lib/x86_64-linux-gnu/libc.so.6)
+) — falling back to legacy
+CUDA out of memory. Tried to allocate 612.00 MiB. GPU 0 has a total capacity of 15.46 GiB of which 210.19 MiB is free. Including non-PyTorch memory, this process has 15.24 GiB memory in use. Of the allocated memory 14.89 GiB is allocated by PyTorch, and 79.81 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)
+Exception raised from malloc at /pytorch/c10/cuda/CUDACachingAllocator.cpp:1339 (most recent call first):
+frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0xb0 (0x71e417b3ade0 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10.so)
+frame #1: <unknown function> + 0x45007 (0x71e4172e9007 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #2: <unknown function> + 0x4537c (0x71e4172e937c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #3: <unknown function> + 0x4595f (0x71e4172e995f in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #4: <unknown function> + 0x1b34b3c (0x71e3dc534b3c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #5: at::detail::empty_generic(c10::ArrayRef<long>, c10::Allocator*, c10::DispatchKeySet, c10::ScalarType, std::optional<c10::MemoryFormat>) + 0x28 (0x71e3dc52f388 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #6: at::detail::empty_cuda(c10::ArrayRef<long>, c10::ScalarType, std::optional<c10::Device>, std::optional<c10::MemoryFormat>) + 0x9c (0x71e354454c1c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #7: at::detail::empty_cuda(c10::ArrayRef<long>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0x69 (0x71e354454dc9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #8: at::native::empty_cuda(c10::ArrayRef<long>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0x34 (0x71e3546ca5a4 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #9: <unknown function> + 0x39a181e (0x71e356da181e in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #10: <unknown function> + 0x39a192f (0x71e356da192f in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #11: at::_ops::empty_memory_format::redispatch(c10::DispatchKeySet, c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0xfb (0x71e3dd6eea4b in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #12: <unknown function> + 0x313c963 (0x71e3ddb3c963 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #13: at::_ops::empty_memory_format::call(c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0x16b (0x71e3dd74b6ab in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #14: at::native::zeros_symint(c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>) + 0x17d (0x71e3dcdb3fcd in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #15: <unknown function> + 0x34588c9 (0x71e3dde588c9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #16: at::_ops::zeros::redispatch(c10::DispatchKeySet, c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>) + 0xf6 (0x71e3dd326636 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #17: <unknown function> + 0x313a3a9 (0x71e3ddb3a3a9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #18: at::_ops::zeros::call(c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>) + 0x20e (0x71e3dd39e6ee in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #19: <unknown function> + 0xcdf354 (0x5f3b8b735354 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #20: <unknown function> + 0xaef074 (0x5f3b8b545074 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #21: <unknown function> + 0xabf4f0 (0x5f3b8b5154f0 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #22: <unknown function> + 0xb2401e (0x5f3b8b57a01e in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #23: <unknown function> + 0xa87772 (0x5f3b8b4dd772 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #24: <unknown function> + 0xa88e19 (0x5f3b8b4dee19 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #25: <unknown function> + 0xa98753 (0x5f3b8b4ee753 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #26: <unknown function> + 0xa98d04 (0x5f3b8b4eed04 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #27: <unknown function> + 0xecdb4 (0x71e352cecdb4 in /lib/x86_64-linux-gnu/libstdc++.so.6)
+frame #28: <unknown function> + 0x9cb84 (0x71e35289cb84 in /lib/x86_64-linux-gnu/libc.so.6)
+frame #29: <unknown function> + 0x129ecc (0x71e352929ecc in /lib/x86_64-linux-gnu/libc.so.6)
+) — falling back to legacy
+[FourLevelStore] addr_table read failed for batch 6 (CUDA out of memory. Tried to allocate 602.00 MiB. GPU 0 has a total capacity of 15.46 GiB of which 448.19 MiB is free. Including non-PyTorch memory, this process has 15.01 GiB memory in use. Of the allocated memory 14.65 GiB is allocated by PyTorch, and 84.43 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)
+Exception raised from malloc at /pytorch/c10/cuda/CUDACachingAllocator.cpp:1339 (most recent call first):
+frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0xb0 (0x71e417b3ade0 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10.so)
+frame #1: <unknown function> + 0x45007 (0x71e4172e9007 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #2: <unknown function> + 0x4537c (0x71e4172e937c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #3: <unknown function> + 0x4595f (0x71e4172e995f in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #4: <unknown function> + 0x1b34b3c (0x71e3dc534b3c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #5: at::detail::empty_generic(c10::ArrayRef<long>, c10::Allocator*, c10::DispatchKeySet, c10::ScalarType, std::optional<c10::MemoryFormat>) + 0x28 (0x71e3dc52f388 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #6: at::detail::empty_cuda(c10::ArrayRef<long>, c10::ScalarType, std::optional<c10::Device>, std::optional<c10::MemoryFormat>) + 0x9c (0x71e354454c1c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #7: at::detail::empty_cuda(c10::ArrayRef<long>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0x69 (0x71e354454dc9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #8: at::native::empty_cuda(c10::ArrayRef<long>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0x34 (0x71e3546ca5a4 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #9: <unknown function> + 0x39a181e (0x71e356da181e in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #10: <unknown function> + 0x39a192f (0x71e356da192f in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #11: at::_ops::empty_memory_format::redispatch(c10::DispatchKeySet, c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0xfb (0x71e3dd6eea4b in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #12: <unknown function> + 0x313c963 (0x71e3ddb3c963 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #13: at::_ops::empty_memory_format::call(c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0x16b (0x71e3dd74b6ab in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #14: at::native::zeros_symint(c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>) + 0x17d (0x71e3dcdb3fcd in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #15: <unknown function> + 0x34588c9 (0x71e3dde588c9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #16: at::_ops::zeros::redispatch(c10::DispatchKeySet, c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>) + 0xf6 (0x71e3dd326636 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #17: <unknown function> + 0x313a3a9 (0x71e3ddb3a3a9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #18: at::_ops::zeros::call(c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>) + 0x20e (0x71e3dd39e6ee in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #19: <unknown function> + 0xcdf354 (0x5f3b8b735354 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #20: <unknown function> + 0xaef074 (0x5f3b8b545074 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #21: <unknown function> + 0xabf4f0 (0x5f3b8b5154f0 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #22: <unknown function> + 0xb2401e (0x5f3b8b57a01e in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #23: <unknown function> + 0xa87772 (0x5f3b8b4dd772 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #24: <unknown function> + 0xa88e19 (0x5f3b8b4dee19 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #25: <unknown function> + 0xa98753 (0x5f3b8b4ee753 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #26: <unknown function> + 0xa98d04 (0x5f3b8b4eed04 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #27: <unknown function> + 0xecdb4 (0x71e352cecdb4 in /lib/x86_64-linux-gnu/libstdc++.so.6)
+frame #28: <unknown function> + 0x9cb84 (0x71e35289cb84 in /lib/x86_64-linux-gnu/libc.so.6)
+frame #29: <unknown function> + 0x129ecc (0x71e352929ecc in /lib/x86_64-linux-gnu/libc.so.6)
+) — falling back to legacy
+[ABLATION] MDB_PROCEDURE_MEMORY_REPORT=true source=default
+[ABLATION] MDB_PROCEDURE_MALLOC_TRIM=true source=default
+[ABLATION] MDB_PROCEDURE_RELEASE_CUDA_CACHES=true source=default
+[MEMORY] after=gnn_train rss_anon_mb=4060.8 vm_swap_mb=0.0 heap_arena_mb=2289.5 heap_free_mb=1501.4 heap_mmap_mb=7560.6 cuda_device_reserved_mb=15130.0 cuda_device_allocated_mb=16.2 cuda_host_reserved_mb=0.0 cuda_host_allocated_mb=0.0 pools_resident_mb=1024.1 pool_versioned_mb=0.1 pool_private_mb=0.0 pool_string_static_mb=0.0 pool_string_dynamic_mb=0.0 pool_tensor_static_mb=1024.0 pool_tensor_dynamic_mb=0.0 trim=yes cuda_release=yes rss_anon_after_mb=2732.3 vm_swap_after_mb=0.0 release_ms=85.9
+
+Worker 1 Unexpected Exception: CUDA out of memory. Tried to allocate 612.00 MiB. GPU 0 has a total capacity of 15.46 GiB of which 388.19 MiB is free. Including non-PyTorch memory, this process has 15.06 GiB memory in use. Of the allocated memory 14.69 GiB is allocated by PyTorch, and 102.97 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)
+Exception raised from malloc at /pytorch/c10/cuda/CUDACachingAllocator.cpp:1339 (most recent call first):
+frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0xb0 (0x71e417b3ade0 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10.so)
+frame #1: <unknown function> + 0x45007 (0x71e4172e9007 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #2: <unknown function> + 0x4537c (0x71e4172e937c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #3: <unknown function> + 0x4595f (0x71e4172e995f in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #4: <unknown function> + 0x1b34b3c (0x71e3dc534b3c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #5: at::detail::empty_generic(c10::ArrayRef<long>, c10::Allocator*, c10::DispatchKeySet, c10::ScalarType, std::optional<c10::MemoryFormat>) + 0x28 (0x71e3dc52f388 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #6: at::detail::empty_cuda(c10::ArrayRef<long>, c10::ScalarType, std::optional<c10::Device>, std::optional<c10::MemoryFormat>) + 0x9c (0x71e354454c1c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #7: at::detail::empty_cuda(c10::ArrayRef<long>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0x69 (0x71e354454dc9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #8: at::native::empty_cuda(c10::ArrayRef<long>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0x34 (0x71e3546ca5a4 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #9: <unknown function> + 0x39a181e (0x71e356da181e in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #10: <unknown function> + 0x39a192f (0x71e356da192f in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #11: at::_ops::empty_memory_format::redispatch(c10::DispatchKeySet, c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0xfb (0x71e3dd6eea4b in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #12: <unknown function> + 0x313c963 (0x71e3ddb3c963 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #13: at::_ops::empty_memory_format::call(c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0x16b (0x71e3dd74b6ab in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #14: at::native::zeros_symint(c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>) + 0x17d (0x71e3dcdb3fcd in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #15: <unknown function> + 0x34588c9 (0x71e3dde588c9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #16: at::_ops::zeros::redispatch(c10::DispatchKeySet, c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>) + 0xf6 (0x71e3dd326636 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #17: <unknown function> + 0x313a3a9 (0x71e3ddb3a3a9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #18: at::_ops::zeros::call(c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>) + 0x20e (0x71e3dd39e6ee in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #19: <unknown function> + 0xcdf354 (0x5f3b8b735354 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #20: <unknown function> + 0xaef074 (0x5f3b8b545074 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #21: <unknown function> + 0xac818c (0x5f3b8b51e18c in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #22: <unknown function> + 0xb23138 (0x5f3b8b579138 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #23: <unknown function> + 0xa87772 (0x5f3b8b4dd772 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #24: <unknown function> + 0xa88e19 (0x5f3b8b4dee19 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #25: <unknown function> + 0xa98753 (0x5f3b8b4ee753 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #26: <unknown function> + 0xa98d04 (0x5f3b8b4eed04 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #27: <unknown function> + 0xecdb4 (0x71e352cecdb4 in /lib/x86_64-linux-gnu/libstdc++.so.6)
+frame #28: <unknown function> + 0x9cb84 (0x71e35289cb84 in /lib/x86_64-linux-gnu/libc.so.6)
+frame #29: <unknown function> + 0x129ecc (0x71e352929ecc in /lib/x86_64-linux-gnu/libc.so.6)
+
+Worker 1 Procedure error: CUDA out of memory. Tried to allocate 612.00 MiB. GPU 0 has a total capacity of 15.46 GiB of which 388.19 MiB is free. Including non-PyTorch memory, this process has 15.06 GiB memory in use. Of the allocated memory 14.69 GiB is allocated by PyTorch, and 102.97 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)
+Exception raised from malloc at /pytorch/c10/cuda/CUDACachingAllocator.cpp:1339 (most recent call first):
+frame #0: c10::Error::Error(c10::SourceLocation, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >) + 0xb0 (0x71e417b3ade0 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10.so)
+frame #1: <unknown function> + 0x45007 (0x71e4172e9007 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #2: <unknown function> + 0x4537c (0x71e4172e937c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #3: <unknown function> + 0x4595f (0x71e4172e995f in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libc10_cuda.so)
+frame #4: <unknown function> + 0x1b34b3c (0x71e3dc534b3c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #5: at::detail::empty_generic(c10::ArrayRef<long>, c10::Allocator*, c10::DispatchKeySet, c10::ScalarType, std::optional<c10::MemoryFormat>) + 0x28 (0x71e3dc52f388 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #6: at::detail::empty_cuda(c10::ArrayRef<long>, c10::ScalarType, std::optional<c10::Device>, std::optional<c10::MemoryFormat>) + 0x9c (0x71e354454c1c in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #7: at::detail::empty_cuda(c10::ArrayRef<long>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0x69 (0x71e354454dc9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #8: at::native::empty_cuda(c10::ArrayRef<long>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0x34 (0x71e3546ca5a4 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #9: <unknown function> + 0x39a181e (0x71e356da181e in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #10: <unknown function> + 0x39a192f (0x71e356da192f in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cuda.so)
+frame #11: at::_ops::empty_memory_format::redispatch(c10::DispatchKeySet, c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0xfb (0x71e3dd6eea4b in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #12: <unknown function> + 0x313c963 (0x71e3ddb3c963 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #13: at::_ops::empty_memory_format::call(c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) + 0x16b (0x71e3dd74b6ab in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #14: at::native::zeros_symint(c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>) + 0x17d (0x71e3dcdb3fcd in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #15: <unknown function> + 0x34588c9 (0x71e3dde588c9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #16: at::_ops::zeros::redispatch(c10::DispatchKeySet, c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>) + 0xf6 (0x71e3dd326636 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #17: <unknown function> + 0x313a3a9 (0x71e3ddb3a3a9 in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #18: at::_ops::zeros::call(c10::ArrayRef<c10::SymInt>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>) + 0x20e (0x71e3dd39e6ee in /home/bfuentes/MillenniumDB_Testing/third_party/libtorch/lib/libtorch_cpu.so)
+frame #19: <unknown function> + 0xcdf354 (0x5f3b8b735354 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #20: <unknown function> + 0xaef074 (0x5f3b8b545074 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #21: <unknown function> + 0xac818c (0x5f3b8b51e18c in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #22: <unknown function> + 0xb23138 (0x5f3b8b579138 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #23: <unknown function> + 0xa87772 (0x5f3b8b4dd772 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #24: <unknown function> + 0xa88e19 (0x5f3b8b4dee19 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #25: <unknown function> + 0xa98753 (0x5f3b8b4ee753 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #26: <unknown function> + 0xa98d04 (0x5f3b8b4eed04 in /mnt/data_disk/bfuentes/mdb_mej_lanzar/build/Release/bin/mdb)
+frame #27: <unknown function> + 0xecdb4 (0x71e352cecdb4 in /lib/x86_64-linux-gnu/libstdc++.so.6)
+frame #28: <unknown function> + 0x9cb84 (0x71e35289cb84 in /lib/x86_64-linux-gnu/libc.so.6)
+frame #29: <unknown function> + 0x129ecc (0x71e352929ecc in /lib/x86_64-linux-gnu/libc.so.6)
+Shutting down server...
+
+Server shutdown

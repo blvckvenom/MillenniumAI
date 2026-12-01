@@ -1,0 +1,376 @@
+# Backs: how exact the two index-driven algorithms of hybrid_queries.tsv are. One row per query of IQ and S,
+# compared with the rows B returns for the same anchor, template and k. Binary: the one of embeddings_cost.tsv
+# (its binary_sha256 column), the final binary of the submission.
+#   IQ: the same papers in the same order as B (exact = yes) in 121 of 180 queries, the same papers (same_nodes =
+#     yes) in 123; 12 of those are queries where B and IQ return no rows; mean recall 0.8685 over the 168 queries
+#     where B returns rows
+#   S: exact in 133 of 180 queries, the same papers in 137, 12 of them with no rows from either; mean recall 0.8966
+#     over the 168 queries where B returns rows
+# Columns:
+#   anchor, anchor_degree, degree_band, template, algorithm, k: as in hybrid_queries.tsv
+#   rows_b, rows: rows B returned and rows this algorithm returned
+#   common: papers in both answers
+#   recall: common / rows_b; empty when B returns no rows
+#   same_nodes: yes when the two answers hold the same papers
+#   exact: yes when they hold the same papers in the same order
+anchor	anchor_degree	degree_band	template	algorithm	k	rows_b	rows	common	recall	same_nodes	exact
+9781541	6	low	h1	IQ	1	0	0	0		yes	yes
+9781541	6	low	h2	IQ	1	1	1	0	0.0000	no	no
+9781541	6	low	h1	IQ	10	0	0	0		yes	yes
+9781541	6	low	h2	IQ	10	10	10	2	0.2000	no	no
+9781541	6	low	h1	IQ	100	0	0	0		yes	yes
+9781541	6	low	h2	IQ	100	100	100	15	0.1500	no	no
+10430778	1	low	h1	IQ	1	1	1	0	0.0000	no	no
+10430778	1	low	h2	IQ	1	1	1	0	0.0000	no	no
+10430778	1	low	h1	IQ	10	10	10	7	0.7000	no	no
+10430778	1	low	h2	IQ	10	10	10	0	0.0000	no	no
+10430778	1	low	h1	IQ	100	54	41	41	0.7593	no	no
+10430778	1	low	h2	IQ	100	100	100	44	0.4400	no	no
+14122826	3	low	h1	IQ	1	1	1	1	1.0000	yes	yes
+14122826	3	low	h2	IQ	1	1	1	1	1.0000	yes	yes
+14122826	3	low	h1	IQ	10	1	1	1	1.0000	yes	yes
+14122826	3	low	h2	IQ	10	10	10	10	1.0000	yes	yes
+14122826	3	low	h1	IQ	100	1	1	1	1.0000	yes	yes
+14122826	3	low	h2	IQ	100	100	100	99	0.9900	no	no
+14289369	3	low	h1	IQ	1	1	1	0	0.0000	no	no
+14289369	3	low	h2	IQ	1	1	1	0	0.0000	no	no
+14289369	3	low	h1	IQ	10	10	10	9	0.9000	no	no
+14289369	3	low	h2	IQ	10	10	10	3	0.3000	no	no
+14289369	3	low	h1	IQ	100	26	16	16	0.6154	no	no
+14289369	3	low	h2	IQ	100	100	100	68	0.6800	no	no
+14614739	5	low	h1	IQ	1	1	1	1	1.0000	yes	yes
+14614739	5	low	h2	IQ	1	1	1	1	1.0000	yes	yes
+14614739	5	low	h1	IQ	10	1	1	1	1.0000	yes	yes
+14614739	5	low	h2	IQ	10	10	10	10	1.0000	yes	yes
+14614739	5	low	h1	IQ	100	1	1	1	1.0000	yes	yes
+14614739	5	low	h2	IQ	100	100	100	99	0.9900	no	no
+15752990	4	low	h1	IQ	1	1	1	1	1.0000	yes	no
+15752990	4	low	h2	IQ	1	1	1	1	1.0000	yes	no
+15752990	4	low	h1	IQ	10	10	10	8	0.8000	no	no
+15752990	4	low	h2	IQ	10	10	10	3	0.3000	no	no
+15752990	4	low	h1	IQ	100	40	22	22	0.5500	no	no
+15752990	4	low	h2	IQ	100	100	100	65	0.6500	no	no
+46664867	1	low	h1	IQ	1	0	0	0		yes	yes
+46664867	1	low	h2	IQ	1	1	1	1	1.0000	yes	yes
+46664867	1	low	h1	IQ	10	0	0	0		yes	yes
+46664867	1	low	h2	IQ	10	10	10	10	1.0000	yes	yes
+46664867	1	low	h1	IQ	100	0	0	0		yes	yes
+46664867	1	low	h2	IQ	100	100	100	99	0.9900	no	no
+57739763	9	low	h1	IQ	1	1	1	1	1.0000	yes	yes
+57739763	9	low	h2	IQ	1	1	1	1	1.0000	yes	yes
+57739763	9	low	h1	IQ	10	5	4	4	0.8000	no	no
+57739763	9	low	h2	IQ	10	10	10	10	1.0000	yes	yes
+57739763	9	low	h1	IQ	100	5	4	4	0.8000	no	no
+57739763	9	low	h2	IQ	100	100	100	98	0.9800	no	no
+65781802	1	low	h1	IQ	1	0	0	0		yes	yes
+65781802	1	low	h2	IQ	1	1	1	0	0.0000	no	no
+65781802	1	low	h1	IQ	10	0	0	0		yes	yes
+65781802	1	low	h2	IQ	10	10	10	3	0.3000	no	no
+65781802	1	low	h1	IQ	100	0	0	0		yes	yes
+65781802	1	low	h2	IQ	100	100	100	71	0.7100	no	no
+106299571	5	low	h1	IQ	1	1	1	1	1.0000	yes	yes
+106299571	5	low	h2	IQ	1	1	1	1	1.0000	yes	yes
+106299571	5	low	h1	IQ	10	2	2	2	1.0000	yes	yes
+106299571	5	low	h2	IQ	10	10	10	10	1.0000	yes	yes
+106299571	5	low	h1	IQ	100	2	2	2	1.0000	yes	yes
+106299571	5	low	h2	IQ	100	100	100	99	0.9900	no	no
+11156203	24	medium	h1	IQ	1	1	1	1	1.0000	yes	yes
+11156203	24	medium	h2	IQ	1	1	1	1	1.0000	yes	yes
+11156203	24	medium	h1	IQ	10	9	9	9	1.0000	yes	yes
+11156203	24	medium	h2	IQ	10	10	10	10	1.0000	yes	yes
+11156203	24	medium	h1	IQ	100	9	9	9	1.0000	yes	yes
+11156203	24	medium	h2	IQ	100	100	100	100	1.0000	yes	yes
+18092039	24	medium	h1	IQ	1	1	1	0	0.0000	no	no
+18092039	24	medium	h2	IQ	1	1	1	0	0.0000	no	no
+18092039	24	medium	h1	IQ	10	10	10	3	0.3000	no	no
+18092039	24	medium	h2	IQ	10	10	10	3	0.3000	no	no
+18092039	24	medium	h1	IQ	100	38	31	31	0.8158	no	no
+18092039	24	medium	h2	IQ	100	100	100	66	0.6600	no	no
+33151185	22	medium	h1	IQ	1	1	1	1	1.0000	yes	yes
+33151185	22	medium	h2	IQ	1	1	1	1	1.0000	yes	yes
+33151185	22	medium	h1	IQ	10	4	3	3	0.7500	no	no
+33151185	22	medium	h2	IQ	10	10	10	10	1.0000	yes	yes
+33151185	22	medium	h1	IQ	100	4	3	3	0.7500	no	no
+33151185	22	medium	h2	IQ	100	100	100	100	1.0000	yes	yes
+34493293	21	medium	h1	IQ	1	1	1	1	1.0000	yes	yes
+34493293	21	medium	h2	IQ	1	1	1	1	1.0000	yes	yes
+34493293	21	medium	h1	IQ	10	10	9	9	0.9000	no	no
+34493293	21	medium	h2	IQ	10	10	10	10	1.0000	yes	yes
+34493293	21	medium	h1	IQ	100	10	9	9	0.9000	no	no
+34493293	21	medium	h2	IQ	100	100	100	100	1.0000	yes	yes
+36151486	20	medium	h1	IQ	1	1	1	1	1.0000	yes	yes
+36151486	20	medium	h2	IQ	1	1	1	1	1.0000	yes	yes
+36151486	20	medium	h1	IQ	10	1	1	1	1.0000	yes	yes
+36151486	20	medium	h2	IQ	10	10	10	10	1.0000	yes	yes
+36151486	20	medium	h1	IQ	100	1	1	1	1.0000	yes	yes
+36151486	20	medium	h2	IQ	100	100	100	99	0.9900	no	no
+82354371	21	medium	h1	IQ	1	1	1	1	1.0000	yes	yes
+82354371	21	medium	h2	IQ	1	1	1	1	1.0000	yes	yes
+82354371	21	medium	h1	IQ	10	5	4	4	0.8000	no	no
+82354371	21	medium	h2	IQ	10	10	10	9	0.9000	no	no
+82354371	21	medium	h1	IQ	100	5	4	4	0.8000	no	no
+82354371	21	medium	h2	IQ	100	100	100	100	1.0000	yes	yes
+84531547	19	medium	h1	IQ	1	1	1	1	1.0000	yes	yes
+84531547	19	medium	h2	IQ	1	1	1	1	1.0000	yes	yes
+84531547	19	medium	h1	IQ	10	6	6	6	1.0000	yes	yes
+84531547	19	medium	h2	IQ	10	10	10	10	1.0000	yes	yes
+84531547	19	medium	h1	IQ	100	6	6	6	1.0000	yes	yes
+84531547	19	medium	h2	IQ	100	100	100	100	1.0000	yes	yes
+102304618	19	medium	h1	IQ	1	1	1	1	1.0000	yes	yes
+102304618	19	medium	h2	IQ	1	1	1	1	1.0000	yes	yes
+102304618	19	medium	h1	IQ	10	5	5	5	1.0000	yes	yes
+102304618	19	medium	h2	IQ	10	10	10	10	1.0000	yes	yes
+102304618	19	medium	h1	IQ	100	5	5	5	1.0000	yes	yes
+102304618	19	medium	h2	IQ	100	100	100	99	0.9900	no	no
+103846814	26	medium	h1	IQ	1	1	1	1	1.0000	yes	yes
+103846814	26	medium	h2	IQ	1	1	1	1	1.0000	yes	yes
+103846814	26	medium	h1	IQ	10	10	9	9	0.9000	no	no
+103846814	26	medium	h2	IQ	10	10	10	10	1.0000	yes	yes
+103846814	26	medium	h1	IQ	100	11	9	9	0.8182	no	no
+103846814	26	medium	h2	IQ	100	100	100	100	1.0000	yes	yes
+106286124	19	medium	h1	IQ	1	0	0	0		yes	yes
+106286124	19	medium	h2	IQ	1	1	1	1	1.0000	yes	yes
+106286124	19	medium	h1	IQ	10	0	0	0		yes	yes
+106286124	19	medium	h2	IQ	10	10	10	10	1.0000	yes	yes
+106286124	19	medium	h1	IQ	100	0	0	0		yes	yes
+106286124	19	medium	h2	IQ	100	100	100	99	0.9900	no	no
+5910615	91	high	h1	IQ	1	1	1	1	1.0000	yes	yes
+5910615	91	high	h2	IQ	1	1	1	1	1.0000	yes	yes
+5910615	91	high	h1	IQ	10	9	6	6	0.6667	no	no
+5910615	91	high	h2	IQ	10	10	10	10	1.0000	yes	yes
+5910615	91	high	h1	IQ	100	9	6	6	0.6667	no	no
+5910615	91	high	h2	IQ	100	100	100	100	1.0000	yes	yes
+23495358	103	high	h1	IQ	1	1	1	1	1.0000	yes	yes
+23495358	103	high	h2	IQ	1	1	1	1	1.0000	yes	yes
+23495358	103	high	h1	IQ	10	6	6	6	1.0000	yes	yes
+23495358	103	high	h2	IQ	10	10	10	10	1.0000	yes	yes
+23495358	103	high	h1	IQ	100	6	6	6	1.0000	yes	yes
+23495358	103	high	h2	IQ	100	100	100	100	1.0000	yes	yes
+26841164	108	high	h1	IQ	1	1	1	1	1.0000	yes	yes
+26841164	108	high	h2	IQ	1	1	1	1	1.0000	yes	yes
+26841164	108	high	h1	IQ	10	10	10	10	1.0000	yes	yes
+26841164	108	high	h2	IQ	10	10	10	10	1.0000	yes	yes
+26841164	108	high	h1	IQ	100	75	60	60	0.8000	no	no
+26841164	108	high	h2	IQ	100	100	100	100	1.0000	yes	yes
+30581202	100	high	h1	IQ	1	1	1	1	1.0000	yes	yes
+30581202	100	high	h2	IQ	1	1	1	1	1.0000	yes	yes
+30581202	100	high	h1	IQ	10	10	10	10	1.0000	yes	yes
+30581202	100	high	h2	IQ	10	10	10	10	1.0000	yes	yes
+30581202	100	high	h1	IQ	100	13	11	11	0.8462	no	no
+30581202	100	high	h2	IQ	100	100	100	100	1.0000	yes	yes
+37829656	81	high	h1	IQ	1	1	1	1	1.0000	yes	yes
+37829656	81	high	h2	IQ	1	1	1	1	1.0000	yes	yes
+37829656	81	high	h1	IQ	10	10	10	10	1.0000	yes	yes
+37829656	81	high	h2	IQ	10	10	10	10	1.0000	yes	yes
+37829656	81	high	h1	IQ	100	47	41	41	0.8723	no	no
+37829656	81	high	h2	IQ	100	100	100	100	1.0000	yes	yes
+38619485	82	high	h1	IQ	1	1	1	1	1.0000	yes	yes
+38619485	82	high	h2	IQ	1	1	1	1	1.0000	yes	yes
+38619485	82	high	h1	IQ	10	10	10	10	1.0000	yes	yes
+38619485	82	high	h2	IQ	10	10	10	10	1.0000	yes	yes
+38619485	82	high	h1	IQ	100	49	33	33	0.6735	no	no
+38619485	82	high	h2	IQ	100	100	100	100	1.0000	yes	yes
+38680997	81	high	h1	IQ	1	1	1	1	1.0000	yes	yes
+38680997	81	high	h2	IQ	1	1	1	1	1.0000	yes	yes
+38680997	81	high	h1	IQ	10	10	10	10	1.0000	yes	yes
+38680997	81	high	h2	IQ	10	10	10	10	1.0000	yes	yes
+38680997	81	high	h1	IQ	100	56	40	40	0.7143	no	no
+38680997	81	high	h2	IQ	100	100	100	99	0.9900	no	no
+40766898	88	high	h1	IQ	1	1	1	1	1.0000	yes	yes
+40766898	88	high	h2	IQ	1	1	1	1	1.0000	yes	yes
+40766898	88	high	h1	IQ	10	10	10	10	1.0000	yes	yes
+40766898	88	high	h2	IQ	10	10	10	10	1.0000	yes	yes
+40766898	88	high	h1	IQ	100	14	13	13	0.9286	no	no
+40766898	88	high	h2	IQ	100	100	100	100	1.0000	yes	yes
+45225263	88	high	h1	IQ	1	1	1	1	1.0000	yes	yes
+45225263	88	high	h2	IQ	1	1	1	1	1.0000	yes	yes
+45225263	88	high	h1	IQ	10	10	10	10	1.0000	yes	yes
+45225263	88	high	h2	IQ	10	10	10	10	1.0000	yes	yes
+45225263	88	high	h1	IQ	100	34	34	34	1.0000	yes	yes
+45225263	88	high	h2	IQ	100	100	100	100	1.0000	yes	yes
+74535723	94	high	h1	IQ	1	1	1	1	1.0000	yes	yes
+74535723	94	high	h2	IQ	1	1	1	1	1.0000	yes	yes
+74535723	94	high	h1	IQ	10	10	10	10	1.0000	yes	yes
+74535723	94	high	h2	IQ	10	10	10	10	1.0000	yes	yes
+74535723	94	high	h1	IQ	100	68	40	40	0.5882	no	no
+74535723	94	high	h2	IQ	100	100	100	100	1.0000	yes	yes
+9781541	6	low	h1	S	1	0	0	0		yes	yes
+10430778	1	low	h1	S	1	1	1	0	0.0000	no	no
+14122826	3	low	h1	S	1	1	1	1	1.0000	yes	yes
+14289369	3	low	h1	S	1	1	1	0	0.0000	no	no
+14614739	5	low	h1	S	1	1	1	1	1.0000	yes	yes
+15752990	4	low	h1	S	1	1	1	1	1.0000	yes	no
+46664867	1	low	h1	S	1	0	0	0		yes	yes
+57739763	9	low	h1	S	1	1	1	1	1.0000	yes	yes
+65781802	1	low	h1	S	1	0	0	0		yes	yes
+106299571	5	low	h1	S	1	1	1	1	1.0000	yes	yes
+11156203	24	medium	h1	S	1	1	1	1	1.0000	yes	yes
+18092039	24	medium	h1	S	1	1	1	0	0.0000	no	no
+33151185	22	medium	h1	S	1	1	1	1	1.0000	yes	yes
+34493293	21	medium	h1	S	1	1	1	1	1.0000	yes	yes
+36151486	20	medium	h1	S	1	1	1	1	1.0000	yes	yes
+82354371	21	medium	h1	S	1	1	1	1	1.0000	yes	yes
+84531547	19	medium	h1	S	1	1	1	1	1.0000	yes	yes
+102304618	19	medium	h1	S	1	1	1	1	1.0000	yes	yes
+103846814	26	medium	h1	S	1	1	1	1	1.0000	yes	yes
+106286124	19	medium	h1	S	1	0	0	0		yes	yes
+5910615	91	high	h1	S	1	1	1	1	1.0000	yes	yes
+23495358	103	high	h1	S	1	1	1	1	1.0000	yes	yes
+26841164	108	high	h1	S	1	1	1	1	1.0000	yes	yes
+30581202	100	high	h1	S	1	1	1	1	1.0000	yes	yes
+37829656	81	high	h1	S	1	1	1	1	1.0000	yes	yes
+38619485	82	high	h1	S	1	1	1	1	1.0000	yes	yes
+38680997	81	high	h1	S	1	1	1	1	1.0000	yes	yes
+40766898	88	high	h1	S	1	1	1	1	1.0000	yes	yes
+45225263	88	high	h1	S	1	1	1	1	1.0000	yes	yes
+74535723	94	high	h1	S	1	1	1	1	1.0000	yes	yes
+9781541	6	low	h2	S	1	1	1	0	0.0000	no	no
+10430778	1	low	h2	S	1	1	1	0	0.0000	no	no
+14122826	3	low	h2	S	1	1	1	1	1.0000	yes	yes
+14289369	3	low	h2	S	1	1	1	0	0.0000	no	no
+14614739	5	low	h2	S	1	1	1	1	1.0000	yes	yes
+15752990	4	low	h2	S	1	1	1	1	1.0000	yes	no
+46664867	1	low	h2	S	1	1	1	1	1.0000	yes	yes
+57739763	9	low	h2	S	1	1	1	1	1.0000	yes	yes
+65781802	1	low	h2	S	1	1	1	0	0.0000	no	no
+106299571	5	low	h2	S	1	1	1	1	1.0000	yes	yes
+11156203	24	medium	h2	S	1	1	1	1	1.0000	yes	yes
+18092039	24	medium	h2	S	1	1	1	0	0.0000	no	no
+33151185	22	medium	h2	S	1	1	1	1	1.0000	yes	yes
+34493293	21	medium	h2	S	1	1	1	1	1.0000	yes	yes
+36151486	20	medium	h2	S	1	1	1	1	1.0000	yes	yes
+82354371	21	medium	h2	S	1	1	1	1	1.0000	yes	yes
+84531547	19	medium	h2	S	1	1	1	1	1.0000	yes	yes
+102304618	19	medium	h2	S	1	1	1	1	1.0000	yes	yes
+103846814	26	medium	h2	S	1	1	1	1	1.0000	yes	yes
+106286124	19	medium	h2	S	1	1	1	1	1.0000	yes	yes
+5910615	91	high	h2	S	1	1	1	1	1.0000	yes	yes
+23495358	103	high	h2	S	1	1	1	1	1.0000	yes	yes
+26841164	108	high	h2	S	1	1	1	1	1.0000	yes	yes
+30581202	100	high	h2	S	1	1	1	1	1.0000	yes	yes
+37829656	81	high	h2	S	1	1	1	1	1.0000	yes	yes
+38619485	82	high	h2	S	1	1	1	1	1.0000	yes	yes
+38680997	81	high	h2	S	1	1	1	1	1.0000	yes	yes
+40766898	88	high	h2	S	1	1	1	1	1.0000	yes	yes
+45225263	88	high	h2	S	1	1	1	1	1.0000	yes	yes
+74535723	94	high	h2	S	1	1	1	1	1.0000	yes	yes
+9781541	6	low	h1	S	10	0	0	0		yes	yes
+10430778	1	low	h1	S	10	10	10	7	0.7000	no	no
+14122826	3	low	h1	S	10	1	1	1	1.0000	yes	yes
+14289369	3	low	h1	S	10	10	10	9	0.9000	no	no
+14614739	5	low	h1	S	10	1	1	1	1.0000	yes	yes
+15752990	4	low	h1	S	10	10	10	8	0.8000	no	no
+46664867	1	low	h1	S	10	0	0	0		yes	yes
+57739763	9	low	h1	S	10	5	5	5	1.0000	yes	yes
+65781802	1	low	h1	S	10	0	0	0		yes	yes
+106299571	5	low	h1	S	10	2	2	2	1.0000	yes	yes
+11156203	24	medium	h1	S	10	9	9	9	1.0000	yes	yes
+18092039	24	medium	h1	S	10	10	10	3	0.3000	no	no
+33151185	22	medium	h1	S	10	4	4	4	1.0000	yes	yes
+34493293	21	medium	h1	S	10	10	9	9	0.9000	no	no
+36151486	20	medium	h1	S	10	1	1	1	1.0000	yes	yes
+82354371	21	medium	h1	S	10	5	5	5	1.0000	yes	yes
+84531547	19	medium	h1	S	10	6	6	6	1.0000	yes	yes
+102304618	19	medium	h1	S	10	5	5	5	1.0000	yes	yes
+103846814	26	medium	h1	S	10	10	10	10	1.0000	yes	yes
+106286124	19	medium	h1	S	10	0	0	0		yes	yes
+5910615	91	high	h1	S	10	9	9	9	1.0000	yes	yes
+23495358	103	high	h1	S	10	6	6	6	1.0000	yes	yes
+26841164	108	high	h1	S	10	10	10	10	1.0000	yes	yes
+30581202	100	high	h1	S	10	10	10	10	1.0000	yes	yes
+37829656	81	high	h1	S	10	10	10	10	1.0000	yes	yes
+38619485	82	high	h1	S	10	10	10	10	1.0000	yes	yes
+38680997	81	high	h1	S	10	10	10	10	1.0000	yes	yes
+40766898	88	high	h1	S	10	10	10	10	1.0000	yes	yes
+45225263	88	high	h1	S	10	10	10	10	1.0000	yes	yes
+74535723	94	high	h1	S	10	10	10	10	1.0000	yes	yes
+9781541	6	low	h2	S	10	10	10	2	0.2000	no	no
+10430778	1	low	h2	S	10	10	10	0	0.0000	no	no
+14122826	3	low	h2	S	10	10	10	10	1.0000	yes	yes
+14289369	3	low	h2	S	10	10	10	3	0.3000	no	no
+14614739	5	low	h2	S	10	10	10	10	1.0000	yes	yes
+15752990	4	low	h2	S	10	10	10	3	0.3000	no	no
+46664867	1	low	h2	S	10	10	10	10	1.0000	yes	yes
+57739763	9	low	h2	S	10	10	10	10	1.0000	yes	yes
+65781802	1	low	h2	S	10	10	10	3	0.3000	no	no
+106299571	5	low	h2	S	10	10	10	10	1.0000	yes	yes
+11156203	24	medium	h2	S	10	10	10	10	1.0000	yes	yes
+18092039	24	medium	h2	S	10	10	10	3	0.3000	no	no
+33151185	22	medium	h2	S	10	10	10	10	1.0000	yes	yes
+34493293	21	medium	h2	S	10	10	10	10	1.0000	yes	yes
+36151486	20	medium	h2	S	10	10	10	10	1.0000	yes	yes
+82354371	21	medium	h2	S	10	10	10	9	0.9000	no	no
+84531547	19	medium	h2	S	10	10	10	10	1.0000	yes	yes
+102304618	19	medium	h2	S	10	10	10	10	1.0000	yes	yes
+103846814	26	medium	h2	S	10	10	10	10	1.0000	yes	yes
+106286124	19	medium	h2	S	10	10	10	10	1.0000	yes	yes
+5910615	91	high	h2	S	10	10	10	10	1.0000	yes	yes
+23495358	103	high	h2	S	10	10	10	10	1.0000	yes	yes
+26841164	108	high	h2	S	10	10	10	10	1.0000	yes	yes
+30581202	100	high	h2	S	10	10	10	10	1.0000	yes	yes
+37829656	81	high	h2	S	10	10	10	10	1.0000	yes	yes
+38619485	82	high	h2	S	10	10	10	10	1.0000	yes	yes
+38680997	81	high	h2	S	10	10	10	10	1.0000	yes	yes
+40766898	88	high	h2	S	10	10	10	10	1.0000	yes	yes
+45225263	88	high	h2	S	10	10	10	10	1.0000	yes	yes
+74535723	94	high	h2	S	10	10	10	10	1.0000	yes	yes
+9781541	6	low	h1	S	100	0	0	0		yes	yes
+10430778	1	low	h1	S	100	54	53	53	0.9815	no	no
+14122826	3	low	h1	S	100	1	1	1	1.0000	yes	yes
+14289369	3	low	h1	S	100	26	26	26	1.0000	yes	no
+14614739	5	low	h1	S	100	1	1	1	1.0000	yes	yes
+15752990	4	low	h1	S	100	40	36	36	0.9000	no	no
+46664867	1	low	h1	S	100	0	0	0		yes	yes
+57739763	9	low	h1	S	100	5	5	5	1.0000	yes	yes
+65781802	1	low	h1	S	100	0	0	0		yes	yes
+106299571	5	low	h1	S	100	2	2	2	1.0000	yes	yes
+11156203	24	medium	h1	S	100	9	9	9	1.0000	yes	yes
+18092039	24	medium	h1	S	100	38	38	38	1.0000	yes	no
+33151185	22	medium	h1	S	100	4	4	4	1.0000	yes	yes
+34493293	21	medium	h1	S	100	10	9	9	0.9000	no	no
+36151486	20	medium	h1	S	100	1	1	1	1.0000	yes	yes
+82354371	21	medium	h1	S	100	5	5	5	1.0000	yes	yes
+84531547	19	medium	h1	S	100	6	6	6	1.0000	yes	yes
+102304618	19	medium	h1	S	100	5	5	5	1.0000	yes	yes
+103846814	26	medium	h1	S	100	11	10	10	0.9091	no	no
+106286124	19	medium	h1	S	100	0	0	0		yes	yes
+5910615	91	high	h1	S	100	9	9	9	1.0000	yes	yes
+23495358	103	high	h1	S	100	6	6	6	1.0000	yes	yes
+26841164	108	high	h1	S	100	75	73	73	0.9733	no	no
+30581202	100	high	h1	S	100	13	12	12	0.9231	no	no
+37829656	81	high	h1	S	100	47	46	46	0.9787	no	no
+38619485	82	high	h1	S	100	49	49	49	1.0000	yes	yes
+38680997	81	high	h1	S	100	56	56	56	1.0000	yes	yes
+40766898	88	high	h1	S	100	14	14	14	1.0000	yes	yes
+45225263	88	high	h1	S	100	34	34	34	1.0000	yes	yes
+74535723	94	high	h1	S	100	68	68	68	1.0000	yes	yes
+9781541	6	low	h2	S	100	100	100	15	0.1500	no	no
+10430778	1	low	h2	S	100	100	100	44	0.4400	no	no
+14122826	3	low	h2	S	100	100	100	98	0.9800	no	no
+14289369	3	low	h2	S	100	100	100	68	0.6800	no	no
+14614739	5	low	h2	S	100	100	100	99	0.9900	no	no
+15752990	4	low	h2	S	100	100	100	65	0.6500	no	no
+46664867	1	low	h2	S	100	100	100	98	0.9800	no	no
+57739763	9	low	h2	S	100	100	100	98	0.9800	no	no
+65781802	1	low	h2	S	100	100	100	71	0.7100	no	no
+106299571	5	low	h2	S	100	100	100	99	0.9900	no	no
+11156203	24	medium	h2	S	100	100	100	100	1.0000	yes	yes
+18092039	24	medium	h2	S	100	100	100	67	0.6700	no	no
+33151185	22	medium	h2	S	100	100	100	100	1.0000	yes	yes
+34493293	21	medium	h2	S	100	100	100	100	1.0000	yes	yes
+36151486	20	medium	h2	S	100	100	100	99	0.9900	no	no
+82354371	21	medium	h2	S	100	100	100	100	1.0000	yes	yes
+84531547	19	medium	h2	S	100	100	100	100	1.0000	yes	yes
+102304618	19	medium	h2	S	100	100	100	98	0.9800	no	no
+103846814	26	medium	h2	S	100	100	100	100	1.0000	yes	yes
+106286124	19	medium	h2	S	100	100	100	99	0.9900	no	no
+5910615	91	high	h2	S	100	100	100	100	1.0000	yes	yes
+23495358	103	high	h2	S	100	100	100	100	1.0000	yes	yes
+26841164	108	high	h2	S	100	100	100	100	1.0000	yes	yes
+30581202	100	high	h2	S	100	100	100	100	1.0000	yes	yes
+37829656	81	high	h2	S	100	100	100	100	1.0000	yes	yes
+38619485	82	high	h2	S	100	100	100	100	1.0000	yes	yes
+38680997	81	high	h2	S	100	100	100	99	0.9900	no	no
+40766898	88	high	h2	S	100	100	100	100	1.0000	yes	yes
+45225263	88	high	h2	S	100	100	100	99	0.9900	no	no
+74535723	94	high	h2	S	100	100	100	100	1.0000	yes	yes

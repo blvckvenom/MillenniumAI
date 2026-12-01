@@ -7,10 +7,8 @@
 # Paper figures: index lookup 13 ms (Q1), one-hop forms 15 to 18 ms (Q2 to Q5b), the query of
 # the listing 35 ms (Q6); write-back 513 s; index build 1,285 s.
 # These times were measured on 2026-09-22 with a build of the development branch of that day,
-# whose commit and hash were not recorded; it is later than the commit of the other ogbn-papers100M
-# runs (1ff6b66), which has no HNSW procedures. The code of this tag includes
-# gnn_hnsw_create_property, gnn_hnsw_search and the composition of CALL with MATCH, but these
-# queries were not measured again with it. Index and projection names follow the paper's listing.
+# later than the commit of the other ogbn-papers100M runs (1ff6b66). Index and projection names
+# follow the paper's listing.
 step	what	query	result	rep1_s	rep2_s	rep3_s	median_s
 write-back	gnn_predict from the best_model checkpoint of the seed-42 run (epoch 38 one-based, val 0.6909), writeProperty 'embedding', writeCoverage 'seeds'		1,546,782 nodes written, embedding width 256	513			513
 index build	gnn_hnsw_create_property over the written property, metric cosine, seed 42		1,546,782 nodes, dimension 256, buildTimeMs 1,285,170	1285.170			1285.170

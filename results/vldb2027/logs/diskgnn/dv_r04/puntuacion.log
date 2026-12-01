@@ -1,0 +1,73 @@
+/home/bfuentes/miniconda3/envs/pytorch2/lib/python3.11/site-packages/dgl/graphbolt/__init__.py:114: GBWarning: 
+An experimental feature for CUDA allocations is turned on for better allocation
+pattern resulting in better memory usage for minibatch GNN training workloads.
+See https://pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf,
+and set the environment variable `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:False`
+if you want to disable it and set it True to acknowledge and disable the warning.
+
+  gb_warning(WARNING_STR_TO_BE_SHOWN)
+[puntuar] cargando el grafo y fijandolo en memoria (como sampling.py)...
+/home/bfuentes/miniconda3/envs/pytorch2/lib/python3.11/site-packages/offgs/dataset.py:43: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  return torch.load(self.graph_path)
+/home/bfuentes/miniconda3/envs/pytorch2/lib/python3.11/site-packages/offgs/dataset.py:23: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  return torch.load(self.labels_path)
+/mnt/data_disk/bfuentes/mdb_mej_lanzar/scripts/diskgnn_puntuar.py:119: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at /pytorch/torch/csrc/utils/tensor_numpy.cpp:203.)
+  feats_mmap = torch.from_numpy(arr)
+/home/bfuentes/miniconda3/envs/pytorch2/lib/python3.11/site-packages/offgs/dataset.py:39: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  return torch.load(self.split_idx_path)
+[puntuar] splits: val=125265 test=214338
+[puntuar] cache caliente: 9765625 nodos en 30 s
+[puntuar] 50 checkpoints; se puntuan las epocas [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49] en modo juntos
+/home/bfuentes/miniconda3/envs/pytorch2/lib/python3.11/site-packages/dgl/graphbolt/item_sampler.py:93: GBWarning: Unknown item name 'seed_nodes' is detected and added into `MiniBatch`. You probably need to provide a customized `MiniBatcher`.
+  gb_warning(
+[puntuar] ep 00  val 62.66%  test 59.88%
+[puntuar] ep 01  val 65.39%  test 62.37%
+[puntuar] ep 02  val 65.40%  test 63.02%
+[puntuar] ep 03  val 66.89%  test 63.73%
+[puntuar] ep 04  val 66.11%  test 63.40%
+[puntuar] ep 05  val 67.04%  test 64.05%
+[puntuar] ep 06  val 68.23%  test 65.04%
+[puntuar] ep 07  val 66.54%  test 63.74%
+[puntuar] ep 08  val 68.53%  test 65.36%
+[puntuar] ep 09  val 66.57%  test 63.56%
+[puntuar] ep 10  val 68.08%  test 65.17%
+[puntuar] ep 11  val 67.93%  test 64.86%
+[puntuar] ep 12  val 68.57%  test 65.23%
+[puntuar] ep 13  val 67.48%  test 64.51%
+[puntuar] ep 14  val 66.42%  test 63.94%
+[puntuar] ep 15  val 68.27%  test 65.15%
+[puntuar] ep 16  val 66.80%  test 64.26%
+[puntuar] ep 17  val 68.49%  test 65.06%
+[puntuar] ep 18  val 68.23%  test 65.10%
+[puntuar] ep 19  val 67.48%  test 64.53%
+[puntuar] ep 20  val 68.72%  test 65.38%
+[puntuar] ep 21  val 68.15%  test 64.87%
+[puntuar] ep 22  val 67.99%  test 64.93%
+[puntuar] ep 23  val 68.12%  test 64.86%
+[puntuar] ep 24  val 68.38%  test 65.03%
+[puntuar] ep 25  val 67.62%  test 64.68%
+[puntuar] ep 26  val 67.92%  test 64.95%
+[puntuar] ep 27  val 68.55%  test 65.42%
+[puntuar] ep 28  val 68.04%  test 64.86%
+[puntuar] ep 29  val 68.38%  test 65.04%
+[puntuar] ep 30  val 67.06%  test 64.42%
+[puntuar] ep 31  val 68.62%  test 65.49%
+[puntuar] ep 32  val 68.49%  test 65.41%
+[puntuar] ep 33  val 67.54%  test 64.19%
+[puntuar] ep 34  val 68.70%  test 65.29%
+[puntuar] ep 35  val 68.49%  test 64.76%
+[puntuar] ep 36  val 67.71%  test 64.93%
+[puntuar] ep 37  val 68.10%  test 64.81%
+[puntuar] ep 38  val 68.59%  test 65.39%
+[puntuar] ep 39  val 68.55%  test 65.40%
+[puntuar] ep 40  val 68.33%  test 65.33%
+[puntuar] ep 41  val 68.02%  test 64.79%
+[puntuar] ep 42  val 68.17%  test 65.10%
+[puntuar] ep 43  val 68.63%  test 65.12%
+[puntuar] ep 44  val 68.13%  test 65.13%
+[puntuar] ep 45  val 68.09%  test 65.12%
+[puntuar] ep 46  val 68.74%  test 65.50%
+[puntuar] ep 47  val 68.35%  test 65.29%
+[puntuar] ep 48  val 68.74%  test 65.35%
+[puntuar] ep 49  val 68.07%  test 64.76%
+PUNTUAR mejor_epoca=46 val=0.687399 test=0.654975 epocas=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49 modo=juntos

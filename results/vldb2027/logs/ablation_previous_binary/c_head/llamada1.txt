@@ -1,0 +1,2 @@
+projectionName,durationMillis,fwdBytes,fwdStatus,revBytes,revStatus,symBytes,symStatus,parallelEdgeRefused
+"papers100M_e2e_opt",228525,13813966696,"built",13813966696,"built",0,"skipped",false

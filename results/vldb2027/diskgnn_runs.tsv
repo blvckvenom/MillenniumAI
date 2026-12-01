@@ -1,0 +1,81 @@
+# Backs: the comparison with DiskGNN on the desktop (Section 'Comparison to DiskGNN' and the DiskGNN cells of
+# the accuracy and execution-time tables for ogbn-papers100M). One row per DiskGNN run. Each run samples, packs
+# and trains in the same execution with DiskGNN's own scripts, and none of the files DiskGNN executes differs from
+# its commit (executed_files_changed). The ten runs dv_r01 to dv_r10 start the training through a wrapper of our
+# own, diskgnn_captura.py (sha256 aa82948c..., captura_sha256 in each resumen.txt): it imports DiskGNN's
+# train_multi_thread.py unchanged, repeats its options, and saves the model's weights at the top of every epoch so
+# that they can be scored; that copy and save fall inside the Epoch Time DiskGNN prints. The other runs record
+# captura=no or, in the older records of blocks D, DA and DM, no capture key.
+# The cache of 5 GB (3 GB of host memory and 2 GB of GPU memory) is DiskGNN's default.
+# Accuracy: DiskGNN's shipped evaluator pins the whole feature matrix and is killed on this machine, so every
+# checkpoint is scored with our own script, diskgnn_puntuar.py (sha256 22a65ded..., puntuar_sha256 in each
+# resumen.txt), and the best-validation epoch is chosen as in our runs. Only dv_r01 to dv_r10 were scored. Both
+# scripts are published in reproducibility/, whose guide says how they were used.
+# Memory: the packing stage needs more memory than the machine has (peak_swap_mib_packing). The regular swap of
+# the machine is 8 GiB; these runs had two more swap files enabled (32 and 64 GiB). Training uses no swap in the
+# 50-epoch runs with the 5 GB cache (dv_*, d5_*) and in r6_dg1; it does in the runs with larger caches:
+# peak_swap_mib_training is 28,255 MiB in d15_a, 24,856 in d15_b, 13,179 in d10_r1, 13,215 in d10_r2 and 9,376 in
+# r6_dg2.
+# Figures, mean +- sample standard deviation:
+#   the seven runs dv_r04 to dv_r10 (50 epochs, read_bytes_usb = 0; d5_r1 to d5_r3 also read nothing from the USB
+#     drives but belong to block D, below): epoch_mean_2_to_E_s 54.49 +- 1.66,
+#     test_acc_at_best_val 0.6555 +- 0.0019, best_val_acc 0.6898 +- 0.0013, preparation_s 358.0 +- 15.5
+#   the ten 50-epoch runs dv_r01 to dv_r10: epoch_mean_2_to_E_s 57.36 +- 9.47, test_acc_at_best_val 0.6559 +- 0.0017
+#   the three runs of block D (d5_r1 to d5_r3), same load a week earlier: epoch_mean_2_to_E_s 91.37 +- 0.47. Their epoch
+#     and that of dv_r01 are longer: the drive served the same 134 GB per epoch at a lower rate.
+#   r6_dg1 and r6_dg2: 7 epochs with the cache of the final system (8.6 GB); compare their epoch_mean_2_to_5_s
+#     with the millenniumai_default rows of matched_cache_runs.tsv. r6_dg2 used 9,376 MiB of swap in training,
+#     while those rows ran with MemorySwapMax=0.
+#   d_mm: training under a memory limit of 15 GiB over the packed data of an earlier run; the kernel killed
+#     it before the first epoch (exit_code 7).
+# Columns:
+#   run: run identifier; log_dir holds its raw logs
+#   campaign, block: measurement campaign and block the run belongs to
+#   diskgnn_commit: commit of the DiskGNN repository that ran
+#   patched_files: files of that checkout that differ from the commit
+#   executed_files_changed: whether any file DiskGNN executes differs from the commit ('none' = it ran as published)
+#   feature_cache_bytes, cpu_cache_bytes, gpu_cache_bytes: DiskGNN's feature cache and its host and GPU parts
+#   epochs: epochs completed
+#   memory_max, swap_max: memory and swap limits of the run. Every run sits in a systemd scope whose MemoryMax is the
+#     machine's RAM minus 2 GiB (30367660K) with no swap limit; a run that set a lower limit of its own shows that one
+#     (15G in d_mm)
+#   sampling_s, packing_s: the 'Total Time' that DiskGNN's sampling script and its packing script print, seconds. It is
+#     shorter than the wall time of the process: the sampling clock starts once the graph is loaded and pinned (in dv_r04,
+#     55.0 s against 71.5 s of process wall time; packing, 323.95 s against 328.1 s)
+#   preparation_s: sampling_s + packing_s
+#   training_s: wall time of the training script, seconds
+#   epoch_mean_s: mean of the Epoch Time DiskGNN prints, all epochs (training only, no evaluation)
+#   epoch_mean_2_to_E_s: the same mean without the first epoch; compare it with epoch_train_mean_2_to_E_s of
+#             variance_runs.tsv
+#   epoch_mean_2_to_5_s: mean of epochs 2 to 5, the only clock the five-epoch runs share with the others
+#   scoring_s: wall time of scoring the saved checkpoints, seconds; empty when the run was not scored
+#   scored_checkpoints: checkpoints scored, one per epoch
+#   best_val_epoch_0based, best_val_acc, test_acc_at_best_val: epoch (zero-based) with the best validation accuracy
+#             among the scored checkpoints, that accuracy, and the test accuracy of the same checkpoint
+#   peak_rss_anon_mib_<stage>, peak_swap_mib_<stage>: largest anonymous resident memory and swap use of each stage, MiB
+#   peak_gpu_mib_training: largest GPU memory in use during training, MiB
+#   read_bytes_data_disk_training: bytes read from the NVMe drive that holds the data during training
+#   read_bytes_usb: bytes read from the two USB drives of the machine during the run
+#   exit_code: 0 when the run ended well
+#   log_dir: folder of this repository with the raw logs of the run
+run	campaign	block	diskgnn_commit	patched_files	executed_files_changed	feature_cache_bytes	cpu_cache_bytes	gpu_cache_bytes	epochs	memory_max	swap_max	sampling_s	packing_s	preparation_s	training_s	epoch_mean_s	epoch_mean_2_to_E_s	epoch_mean_2_to_5_s	scoring_s	scored_checkpoints	best_val_epoch_0based	best_val_acc	test_acc_at_best_val	peak_rss_anon_mib_sampling	peak_rss_anon_mib_packing	peak_rss_anon_mib_training	peak_rss_anon_mib_scoring	peak_swap_mib_sampling	peak_swap_mib_packing	peak_swap_mib_training	peak_swap_mib_scoring	peak_gpu_mib_training	read_bytes_data_disk_training	read_bytes_usb	exit_code	log_dir
+dv_r01	2026-10-26-head-mejoras-dg10	R2	2a6e1f52e6c01dcec478745047ddcc8fc4ed7671	3	none	5000000000	3000000000	2000000000	50	30367660K	unlimited	63.122	309.006	372.128	4215	84.048	84.028	83.354	557	50	47	0.691079	0.657224	15263	28578	12638	20326	510	15904	0	5468	7939	6695829798912	395264	0	results/vldb2027/logs/diskgnn/dv_r01
+dv_r02	2026-10-26-head-mejoras-dg10	R2	2a6e1f52e6c01dcec478745047ddcc8fc4ed7671	3	none	5000000000	3000000000	2000000000	50	30367660K	unlimited	73.906	289.391	363.297	2716	54.095	54.101	53.913	561	50	24	0.690041	0.656780	15670	28278	12817	20210	0	17746	0	5267	7912	6703119097856	393728	0	results/vldb2027/logs/diskgnn/dv_r02
+dv_r03	2026-10-26-head-mejoras-dg10	R2	2a6e1f52e6c01dcec478745047ddcc8fc4ed7671	3	none	5000000000	3000000000	2000000000	50	30367660K	unlimited	69.376	318.233	387.609	2715	54.044	54.040	52.980	570	50	39	0.690336	0.655941	15629	29104	12908	20361	0	15897	0	5872	7870	6703856926720	393728	0	results/vldb2027/logs/diskgnn/dv_r03
+dv_r04	2026-10-26-head-mejoras-dg7	R2	2a6e1f52e6c01dcec478745047ddcc8fc4ed7671	3	none	5000000000	3000000000	2000000000	50	30367660K	unlimited	55.018	323.950	378.968	2911	58.017	58.144	51.238	551	50	46	0.687399	0.654975	15376	28142	12801	20328	0	16771	0	5136	7370	6702113816576	0	0	results/vldb2027/logs/diskgnn/dv_r04
+dv_r05	2026-10-26-head-mejoras-dg7	R2	2a6e1f52e6c01dcec478745047ddcc8fc4ed7671	3	none	5000000000	3000000000	2000000000	50	30367660K	unlimited	70.382	274.694	345.076	2708	53.949	53.947	54.502	548	50	14	0.690536	0.655651	15554	28403	12722	20312	0	17997	0	5098	7330	6704314363904	0	0	results/vldb2027/logs/diskgnn/dv_r05
+dv_r06	2026-10-26-head-mejoras-dg7	R2	2a6e1f52e6c01dcec478745047ddcc8fc4ed7671	3	none	5000000000	3000000000	2000000000	50	30367660K	unlimited	81.069	287.314	368.383	2704	53.868	53.860	54.802	540	50	24	0.688756	0.654532	15639	27630	12846	20308	0	15959	0	4799	7270	6694829907968	0	0	results/vldb2027/logs/diskgnn/dv_r06
+dv_r07	2026-10-26-head-mejoras-dg7	R2	2a6e1f52e6c01dcec478745047ddcc8fc4ed7671	3	none	5000000000	3000000000	2000000000	50	30367660K	unlimited	83.000	280.302	363.302	2691	53.603	53.591	53.493	538	50	40	0.689738	0.652185	15307	27427	12976	20315	441	15856	0	5299	7350	6692135469056	0	0	results/vldb2027/logs/diskgnn/dv_r07
+dv_r08	2026-10-26-head-mejoras-dg7	R2	2a6e1f52e6c01dcec478745047ddcc8fc4ed7671	3	none	5000000000	3000000000	2000000000	50	30367660K	unlimited	70.927	261.203	332.130	2742	54.618	54.642	53.766	548	50	32	0.691143	0.657662	15609	29399	12871	20298	0	15491	0	6267	7870	6692587675648	0	0	results/vldb2027/logs/diskgnn/dv_r08
+dv_r09	2026-10-26-head-mejoras-dg7	R2	2a6e1f52e6c01dcec478745047ddcc8fc4ed7671	3	none	5000000000	3000000000	2000000000	50	30367660K	unlimited	72.844	289.725	362.569	2702	53.795	53.784	53.543	566	50	33	0.690265	0.657653	15623	29349	12837	20240	0	18078	0	5637	7450	6693345734656	0	0	results/vldb2027/logs/diskgnn/dv_r09
+dv_r10	2026-10-26-head-mejoras-dg7	R2	2a6e1f52e6c01dcec478745047ddcc8fc4ed7671	3	none	5000000000	3000000000	2000000000	50	30367660K	unlimited	72.893	282.451	355.344	2690	53.540	53.457	51.150	545	50	42	0.690712	0.656174	15603	29449	12833	20290	0	17947	0	5350	7890	6690749431808	0	0	results/vldb2027/logs/diskgnn/dv_r10
+d5_r1	2026-10-19-7jdo-p100m	D	2a6e1f52e6c01dcec478745047ddcc8fc4ed7671	3	none	5000000000	3000000000	2000000000	50	30367660K	unlimited	160.440	598.958	759.398	4607	91.867	91.851	91.064						14842	29113	12611		1175	19944	0		7910	6702213365760	0	0	results/vldb2027/logs/diskgnn/d5_r1
+d5_r2	2026-10-19-7jdo-p100m	D	2a6e1f52e6c01dcec478745047ddcc8fc4ed7671	3	none	5000000000	3000000000	2000000000	50	30367660K	unlimited	113.833	544.630	658.463	4559	90.922	90.911	89.532						15632	29272	12621		0	19797	0		7410	6693542010880	0	0	results/vldb2027/logs/diskgnn/d5_r2
+d5_r3	2026-10-19-7jdo-p100m	D	2a6e1f52e6c01dcec478745047ddcc8fc4ed7671	3	none	5000000000	3000000000	2000000000	50	30367660K	unlimited	174.939	643.220	818.159	4582	91.369	91.336	90.378						15622	28626	12561		0	19770	0		7930	6694098276352	0	0	results/vldb2027/logs/diskgnn/d5_r3
+d15_a	2026-10-19-7jdo-p100m	DA	2a6e1f52e6c01dcec478745047ddcc8fc4ed7671	3	none	15000000000	13000000000	2000000000	5	30367660K	unlimited		283.370		266	40.073	37.710	37.710							29004	29312			15197	28255		7892	309724356608	0	0	results/vldb2027/logs/diskgnn/d15_a
+d15_b	2026-10-19-7jdo-p100m	DA	2a6e1f52e6c01dcec478745047ddcc8fc4ed7671	3	none	15000000000	13000000000	2000000000	5	30367660K	unlimited		243.901		293	43.899	43.562	43.562							27689	29186			14444	24856		7872	311423299584	0	0	results/vldb2027/logs/diskgnn/d15_b
+d10_r1	2026-10-26-head-mejoras-memoria	R6	2a6e1f52e6c01dcec478745047ddcc8fc4ed7671	3	none	10000000000	8000000000	2000000000	5	30367660K	unlimited		190.765		284	52.655	42.611	42.611							28186	20781			11607	13179		7296	393854984192	0	0	results/vldb2027/logs/diskgnn/d10_r1
+d10_r2	2026-10-26-head-mejoras-memoria	R6	2a6e1f52e6c01dcec478745047ddcc8fc4ed7671	3	none	10000000000	8000000000	2000000000	5	30367660K	unlimited		158.411		235	43.285	39.032	39.032							28410	20505			13742	13215		7296	393853521920	0	0	results/vldb2027/logs/diskgnn/d10_r2
+r6_dg1	2026-10-28-head-mdb5	R6	2a6e1f52e6c01dcec478745047ddcc8fc4ed7671	3	none	8615100416	4294967296	4320133120	7	30367660K	unlimited	72.026	188.768	260.794	321	43.764	42.042	43.410						15601	29268	19208		0	13439	0		9630	613922201600	0	0	results/vldb2027/logs/diskgnn/r6_dg1
+r6_dg2	2026-10-28-head-mdb5	R6	2a6e1f52e6c01dcec478745047ddcc8fc4ed7671	3	none	8615100416	4294967296	4320133120	7	30367660K	unlimited				301	40.902	40.848	39.701								19404				9376		10090	611892023296	0	0	results/vldb2027/logs/diskgnn/r6_dg2
+d_mm	2026-10-19-7jdo-p100m	DM	2a6e1f52e6c01dcec478745047ddcc8fc4ed7671	3	none	5000000000	3000000000	2000000000	0	15G	unlimited															11207				0		2152	6373691392	0	7	results/vldb2027/logs/diskgnn/d_mm

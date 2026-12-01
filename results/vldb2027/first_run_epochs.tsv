@@ -1,0 +1,61 @@
+# Backs: the per-epoch view of the first run in first_run.tsv (48 s per epoch in Section 'Cost Breakdown'):
+# one row per epoch, read from the [TrainingLoop] lines of the server log.
+# Columns:
+#   run: as in first_run.tsv
+#   epoch: ONE-BASED epoch number, as the server log prints it
+#   val_acc: validation accuracy after the epoch
+#   epoch_s: wall time of the epoch, validation included (epoch_t)
+#   train_s: training part of the epoch (train=)
+#   test_acc_at_best_val_so_far: test accuracy at the best validation epoch seen so far, printed when the
+#             validation accuracy improves; empty on the other epochs
+run	epoch	val_acc	epoch_s	train_s	test_acc_at_best_val_so_far
+k_c01	1	0.5707	53.3	40.3	0.5454
+k_c01	2	0.6171	51.8	39.3	0.5889
+k_c01	3	0.6296	51.8	39.2	0.6034
+k_c01	4	0.6498	51.8	39.3	0.6216
+k_c01	5	0.6515	51.8	39.3	0.6244
+k_c01	6	0.6579	51.9	39.3	0.6287
+k_c01	7	0.6660	51.8	39.3	0.6360
+k_c01	8	0.6669	52.0	39.5	0.6385
+k_c01	9	0.6694	51.8	39.2	0.6386
+k_c01	10	0.6704	51.8	39.2	0.6394
+k_c01	11	0.6706	51.8	39.3	0.6407
+k_c01	12	0.6738	51.8	39.2	0.6437
+k_c01	13	0.6749	51.8	39.3	0.6440
+k_c01	14	0.6764	51.7	39.1	0.6466
+k_c01	15	0.6783	51.8	39.3	0.6473
+k_c01	16	0.6784	51.8	39.3	0.6486
+k_c01	17	0.6761	43.8	39.4	
+k_c01	18	0.6799	51.8	39.2	0.6487
+k_c01	19	0.6770	43.6	39.2	
+k_c01	20	0.6802	51.8	39.3	0.6485
+k_c01	21	0.6817	51.7	39.2	0.6507
+k_c01	22	0.6824	51.8	39.2	0.6506
+k_c01	23	0.6826	52.1	39.4	0.6509
+k_c01	24	0.6803	43.7	39.3	
+k_c01	25	0.6830	52.0	39.3	0.6520
+k_c01	26	0.6816	43.8	39.3	
+k_c01	27	0.6790	43.9	39.4	
+k_c01	28	0.6779	43.8	39.4	
+k_c01	29	0.6790	43.7	39.3	
+k_c01	30	0.6791	43.7	39.2	
+k_c01	31	0.6756	43.6	39.2	
+k_c01	32	0.6761	43.8	39.4	
+k_c01	33	0.6797	43.7	39.3	
+k_c01	34	0.6831	51.9	39.3	0.6536
+k_c01	35	0.6826	43.7	39.3	
+k_c01	36	0.6868	51.8	39.2	0.6556
+k_c01	37	0.6876	51.8	39.3	0.6562
+k_c01	38	0.6905	51.8	39.2	0.6583
+k_c01	39	0.6901	43.7	39.3	
+k_c01	40	0.6900	43.7	39.3	
+k_c01	41	0.6891	43.7	39.2	
+k_c01	42	0.6869	43.8	39.3	
+k_c01	43	0.6876	43.7	39.2	
+k_c01	44	0.6888	43.5	39.1	
+k_c01	45	0.6886	43.6	39.2	
+k_c01	46	0.6887	43.7	39.2	
+k_c01	47	0.6895	43.9	39.5	
+k_c01	48	0.6899	43.8	39.3	
+k_c01	49	0.6900	43.8	39.3	
+k_c01	50	0.6898	43.7	39.3	

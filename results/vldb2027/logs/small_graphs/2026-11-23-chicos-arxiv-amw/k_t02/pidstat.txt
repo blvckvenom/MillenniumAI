@@ -1,0 +1,24 @@
+Linux 7.0.0-30-generic (celebi) 	11/23/2026 	_x86_64_	(20 CPU)
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  minflt/s  majflt/s     VSZ     RSS   %MEM   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command
+05:46:19 PM  1001   2835047   47.00   50.00    0.00    0.00   97.00     4 172131.00    747.00 64926956 1855036   5.71 215544.00      0.00      0.00       0  mdb
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  minflt/s  majflt/s     VSZ     RSS   %MEM   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command
+05:46:20 PM  1001   2835047  121.00   50.00    0.00    0.00  171.00     4 190327.00    181.00 65302736 2341160   7.21 148624.00   7360.00      0.00       0  mdb
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  minflt/s  majflt/s     VSZ     RSS   %MEM   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command
+05:46:21 PM  1001   2835047  129.00   36.00    0.00    0.00  165.00     4  98081.00      0.00 65302736 2341980   7.21      4.00   9808.00      0.00       0  mdb
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  minflt/s  majflt/s     VSZ     RSS   %MEM   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command
+05:46:22 PM  1001   2835047  127.00   37.00    0.00    0.00  164.00     4  89574.00      0.00 65147012 2339004   7.20      0.00   9808.00      0.00       0  mdb
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  minflt/s  majflt/s     VSZ     RSS   %MEM   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command
+05:46:23 PM  1001   2835047  126.00   40.00    0.00    0.00  166.00     4  89242.00      0.00 65302736 2343208   7.22      0.00   4904.00      0.00       0  mdb
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  minflt/s  majflt/s     VSZ     RSS   %MEM   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command
+05:46:24 PM  1001   2835047  124.00   40.00    0.00    0.00  164.00     4  89341.00      0.00 65147012 2339492   7.21      0.00   4908.00      0.00       0  mdb
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  minflt/s  majflt/s     VSZ     RSS   %MEM   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command
+05:46:25 PM  1001   2835047  126.00   39.00    0.00    0.00  165.00     4  90383.00      0.00 65302736 2343408   7.22      0.00   4904.00      0.00       0  mdb
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  minflt/s  majflt/s     VSZ     RSS   %MEM   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command

@@ -1,0 +1,82 @@
+Initializing GQL Model...
+
+Failed to load HnswIndex "p100m_emb": Could not read index file
+-------------------------------------
+GQL Catalog:
+  Nodes:                111059956
+  Edges:                1615685872
+     Directed:          1615685872
+     Undirected:        0
+  Node Labels:          111059956
+  Edge Labels:          1615685872
+  Node Properties:      334726650
+  Edge Properties:      0
+  Distinct Node Labels: 1
+  Distinct Edge Labels: 1
+  Distinct Node Keys:   4
+  Distinct Edge Keys:   0
+  GNN Features:         1 registered
+    - node_features
+-------------------------------------
+
+Server started
+
+MillenniumDB HTTP/WebSocket server listening on http://localhost:7951
+
+To terminate the server, press Ctrl+C
+[ABLATION] MDB_GQL_LITERAL_SIMPLIFICATION=true source=default
+
+Worker 3 results: 1
+Parser    : 6.18517 ms
+Optimizer : 0.267323 ms
+Execution : 0.408595 ms
+[ABLATION] MDB_PROJECTION_GATE_STREAMS=true source=default
+[ABLATION] MDB_PROJECTION_SPILL_DIR= source=default
+[ABLATION] MDB_SPILL_COMPRESSION= source=default
+[ABLATION] MDB_PROJECTION_SORTED_SPILL=true source=default
+[ABLATION] MDB_GNN_SAMPLING_BACKEND=cpu source=env
+[ABLATION] MDB_GNN_SAMPLING_LEAN=true source=default
+TopologySnapshotReader: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras-topologia-nvme/k_t2/db/projections/papers100M_e2e_opt/topology_fwd.csr: monotonicity check skipped for N=111059956 (> 10000000), trusting writer invariant
+[ABLATION] MDB_GNN_TRUST_SIDECAR= source=default volatile=yes
+[ABLATION] MDB_GNN_SIDECAR_HASH_MEMO=true source=default
+TopologySnapshotReader: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras-topologia-nvme/k_t2/db/projections/papers100M_e2e_opt/topology_rev.csr: monotonicity check skipped for N=111059956 (> 10000000), trusting writer invariant
+TopologyAccessor: fwd=csr rev=csr
+TopologySnapshotReader: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras-topologia-nvme/k_t2/db/projections/papers100M_e2e_opt/topology_fwd.csr: monotonicity check skipped for N=111059956 (> 10000000), trusting writer invariant
+TopologySnapshotReader: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras-topologia-nvme/k_t2/db/projections/papers100M_e2e_opt/topology_rev.csr: monotonicity check skipped for N=111059956 (> 10000000), trusting writer invariant
+TopologySnapshotReader: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras-topologia-nvme/k_t2/db/projections/papers100M_e2e_opt/topology_sym.csr: monotonicity check skipped for N=111059956 (> 10000000), trusting writer invariant
+TopologySnapshotReader: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras-topologia-nvme/k_t2/db/projections/papers100M_e2e_opt/topology_fwd.csr: monotonicity check skipped for N=111059956 (> 10000000), trusting writer invariant
+TopologySnapshotReader: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras-topologia-nvme/k_t2/db/projections/papers100M_e2e_opt/topology_rev.csr: monotonicity check skipped for N=111059956 (> 10000000), trusting writer invariant
+TopologyAccessor: fwd=csr rev=csr
+[ABLATION] MDB_GNN_MINHASH_WORKERS=4 source=default
+[FourLevelTopologyStore] Warm start activated — computed MinHash permutation over 92809473 L3-tier nodes via 16 frequency bins (frequency-band clustering; stored only — applying it to the on-disk sidecar is deferred to a future pass).
+[ABLATION] MDB_GNN_POPULATE_PARALLEL=0 source=default
+[ABLATION] MDB_GNN_NO_POPULATE_SEQUENTIAL=0 source=default
+[ABLATION] MDB_GNN_NO_POPULATE_PREFETCH=0 source=default
+FourLevelTopologyStore: built — l1_fwd=932067 l2_fwd=17318416 l1_rev=932067 l2_rev=17318416 l3_fwd=111059956 l3_rev=111059956 ram_used=13356647536 bytes
+FourLevelTopologyStore: build phase split — openShaMs=18355 profileMs=1162 minhashMs=5507 populateMs=66958 populateBytesFaulted=27415212032 populateReadMBps=409
+[ABLATION] MDB_GNN_SHARD_WRITE=0 source=default
+[ABLATION] MDB_GNN_TILED_RAM_GATE=true source=default
+TopologySnapshotReader: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras-topologia-nvme/k_t2/db/projections/papers100M_e2e_opt/topology_sym.csr: monotonicity check skipped for N=111059956 (> 10000000), trusting writer invariant
+[ABLATION] MDB_GNN_SAMPLING_GPU_VIEW=auto source=default
+[OfflineSamplingEngine] sampling backend = CPU_OUT_OF_CORE (forced CPU by user (FORCE_CPU)) [CPU path]
+[ABLATION] MDB_GNN_SHARED_ACCESS_COUNTS=true source=default
+[ABLATION] MDB_GNN_PARALLEL_WRITE_PREP=0 source=default
+[ABLATION] MDB_GNN_EXPAND_PROFILE=0 source=default
+[ABLATION] MDB_GNN_SAMPLE_SELF_LOOP=0 source=default
+[OfflineSamplingEngine] sample-loop split — workers=16 loopWallMs=857476 expandMsTotal=12303429 waitMsTotal=802176 inlockMsTotal=537925 effParallelism=14.9758 (inlock/wall=0.627335)
+[OfflineSamplingEngine] do_run phases — initMs=149885 seedPrepMs=9626 workerSetupMs=426 (initMs includes the four-level build split logged above)
+[OfflineSamplingEngine] topology lookups by source: l1_lookups=134004020 l1_neighbors=47239444439 l2_lookups=98920054 l2_neighbors=6796851338 l3_lookups=70310690 l3_neighbors=4622584084 l4_lookups=0 l4_neighbors=0 cache_lookups=0 cache_neighbors=0 csr_lookups=0 csr_neighbors=0 bptree_lookups=0 bptree_neighbors=0 seek_lookups=0 seek_neighbors=0 sweep_lookups=0 sweep_neighbors=0
+[ABLATION] MDB_GNN_FREEZE_NODE_COUNTS=1 source=env
+[node_counts_io] MDB_GNN_FREEZE_NODE_COUNTS: node_counts.bin exists — skipping overwrite (frozen for reproducible sampling).
+[ABLATION] MDB_PROCEDURE_MEMORY_REPORT=true source=default
+[ABLATION] MDB_PROCEDURE_MALLOC_TRIM=true source=default
+[ABLATION] MDB_PROCEDURE_RELEASE_CUDA_CACHES=true source=default
+[MEMORY] after=gnn_offline_sample rss_anon_mb=13558.7 vm_swap_mb=0.0 heap_arena_mb=11818.0 heap_free_mb=11724.0 heap_mmap_mb=7363.5 cuda_device_reserved_mb=0.0 cuda_device_allocated_mb=0.0 cuda_host_reserved_mb=0.0 cuda_host_allocated_mb=0.0 pools_resident_mb=1024.1 pool_versioned_mb=0.1 pool_private_mb=0.0 pool_string_static_mb=0.0 pool_string_dynamic_mb=0.0 pool_tensor_static_mb=1024.0 pool_tensor_dynamic_mb=0.0 trim=yes cuda_release=yes rss_anon_after_mb=2744.1 vm_swap_after_mb=0.0 release_ms=6012.8
+
+Worker 0 results: 1
+Parser    : 10.4658 ms
+Optimizer : 0.02171 ms
+Execution : 1.06331e+06 ms
+Shutting down server...
+
+Server shutdown

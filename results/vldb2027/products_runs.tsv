@@ -1,0 +1,49 @@
+# Backs: the final system on ogbn-products with the configuration of the ogbn-papers100M runs (three
+# GraphSAGE layers, fanouts [10,15,20], batches of 1,024 seeds, hidden width 256, learning rate 0.001,
+# dropout 0.2, 50 epochs): the ogbn-products row of table 'tab:scalability'. One row per chain:
+# projection, sampling, feature store construction and training, each in a fresh server with the page
+# cache dropped, inside a systemd scope with MemoryMax=28G and MemorySwapMax=0. The runs behind the
+# workshop tables use two layers and are in amw2026/.
+# Figures of these 3 rows, mean +- sample standard deviation:
+#   test_acc_at_best_val 0.7824 +- 0.0010, best_val_acc 0.9214 +- 0.0008
+#   sampling_wall_s 400.5 +- 1.0, feature_store_wall_s 493.4 +- 19.9, training_wall_s 954.9 +- 132.9 (15.92 +- 2.22 min)
+#   epoch_train_mean_2_to_E_s 5.22 +- 0.02 (training only), epoch_wall_mean_s 18.38 +- 2.65 (with validation)
+# Why training_wall_s varies: training itself takes 260 to 262 s in the three chains. An epoch that only validates
+# adds 0.8 s; one that improves the validation accuracy also evaluates the 2,162 test batches, about 34 s. The
+# three chains had 18, 15 and 23 such epochs (products_epochs.tsv).
+# Columns:
+#   run: run identifier (one sampling seed, with its stages in separate servers)
+#   dataset: the graph
+#   sampling_seed, training_seed: randomSeed of the gnn_offline_sample and gnn_train calls
+#   binary_sha256: SHA-256 of the mdb binary that ran (the one of first_run.tsv)
+#   source_commit: commit of the development tree the run was launched from (the binary did not change between it
+#             and the source_commit of first_run.tsv; only measurement scripts did)
+#   memory_max, swap_max: limits of the systemd scope of each server
+#   server_env: environment variables set for the servers besides their defaults
+#             (MDB_GNN_FREEZE_NODE_COUNTS=1 comes from the environment of the measurement harness, which sets it on
+#             every server; only the sampling server reads it and declares it with source=env in ablation.txt, and
+#             the key entorno_pedido of resumen.txt lists only the variables the run itself asked for)
+#   *_wall_s: wall time of each call as the client measured it, seconds; empty when the stage was not run (the
+#             projection is reused)
+#   project_millis, sample_compute_millis, build_time_ms, train_seconds: the time each procedure reports itself
+#   node_count, relationship_count: YIELD of graph_project
+#   total_batches, unique_nodes, sample_fingerprint, sampling_backend: YIELD of gnn_offline_sample
+#   l1_nodes, l2_nodes, gpu_cache_mb, cpu_cache_mb, store_total_disk_mb, blocks_mb: YIELD of gnn_build_feature_store
+#   epochs: epochs trained
+#   epoch_train_mean_2_to_E_s: mean of the train= part of epochs 2 to the last, WITHOUT validation
+#   epoch_wall_mean_s: train_seconds / epochs, WITH the validation of every epoch and the test evaluation of every
+#             epoch that improves the validation accuracy; this is the definition of the 49 s per epoch of the
+#             workshop paper, so compare it with that figure and not epoch_train_mean_2_to_E_s
+#   test_acc_at_best_val, best_val_acc, best_val_epoch_0based, final_test_acc: YIELD testAccuracyAtBestVal,
+#             bestValAccuracy, bestValEpoch (zero-based) and testAccuracy of gnn_train
+#   l1_hit_ratio, l2_hit_ratio, l3_reads, l4_reads: feature-store tier statistics of gnn_train
+#   peak_vram_mib_reported, prefetch_workers: YIELD peakVramMb, effectivePrefetchWorkers
+#   peak_rss_anon_mib_<stage>: largest anonymous resident memory of the server of that stage, MiB
+#   peak_swap_mib: largest swap use of any of the servers, MiB
+#   read_bytes_usb: bytes read from the two USB drives of the machine during the stages
+#   feature_load_mode: how training read the features ('self-contained' = from the batches baked by the store)
+#   log_dirs: folders of this repository with the raw logs of the stages, comma-separated
+run	dataset	sampling_seed	training_seed	binary_sha256	source_commit	memory_max	swap_max	server_env	projection_wall_s	sampling_wall_s	feature_store_wall_s	training_wall_s	project_millis	sample_compute_millis	build_time_ms	train_seconds	node_count	relationship_count	total_batches	unique_nodes	sample_fingerprint	sampling_backend	l1_nodes	l2_nodes	gpu_cache_mb	cpu_cache_mb	store_total_disk_mb	blocks_mb	epochs	epoch_train_mean_2_to_E_s	epoch_wall_mean_s	test_acc_at_best_val	best_val_acc	best_val_epoch_0based	final_test_acc	l1_hit_ratio	l2_hit_ratio	l3_reads	l4_reads	peak_vram_mib_reported	prefetch_workers	peak_rss_anon_mib_projection	peak_rss_anon_mib_sampling	peak_rss_anon_mib_feature_store	peak_rss_anon_mib_training	peak_swap_mib	read_bytes_usb	feature_load_mode	log_dirs
+chain1	ogbn-products	42	42	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	2a26fe42311802fc275a4edc9b8f2f4c65c44efa	28G	0	MDB_BENCHMARK=1,MDB_FORCE_CPU_SORT=1,MDB_GNN_FREEZE_NODE_COUNTS=1	18.746	400.005	513.586	935.819	18618	399466	512907	899.235	2449029	61859140	2394	2449029	2a24e1ec37d31d7b	GPU_VRAM_COPY	2449029	0	952	0	1887	31339	50	5.233	17.985	0.78176	0.92165	47	0.78148	1.0000	0.0000	0	0	7113	8	8786	5031	5240	9358	0	0	self-contained	results/vldb2027/logs/products/k_f01,results/vldb2027/logs/products/k_p01,results/vldb2027/logs/products/k_s01,results/vldb2027/logs/products/k_t01
+chain2	ogbn-products	7	7	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	2a26fe42311802fc275a4edc9b8f2f4c65c44efa	28G	0	MDB_BENCHMARK=1,MDB_FORCE_CPU_SORT=1,MDB_GNN_FREEZE_NODE_COUNTS=1	18.769	399.910	473.749	832.565	18633	399423	473047	797.225	2449029	61859140	2394	2449029	4848d807f26cfe51	GPU_VRAM_COPY	2449029	0	952	0	1887	31338	50	5.202	15.944	0.78191	0.92056	25	0.77975	1.0000	0.0000	0	0	7524	8	8905	5017	4798	10136	0	0	self-contained	results/vldb2027/logs/products/k_f02,results/vldb2027/logs/products/k_p02,results/vldb2027/logs/products/k_s02,results/vldb2027/logs/products/k_t02
+chain3	ogbn-products	13	13	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	2a26fe42311802fc275a4edc9b8f2f4c65c44efa	28G	0	MDB_BENCHMARK=1,MDB_FORCE_CPU_SORT=1,MDB_GNN_FREEZE_NODE_COUNTS=1	18.963	401.691	492.854	1096.321	18829	401101	492140	1060.129	2449029	61859140	2394	2449029	0c9146aa8606bbb6	GPU_VRAM_COPY	2449029	0	952	0	1887	31339	50	5.216	21.203	0.78361	0.92213	47	0.78357	1.0000	0.0000	0	0	7190	8	8337	4951	5001	9449	0	0	self-contained	results/vldb2027/logs/products/k_f03,results/vldb2027/logs/products/k_p03,results/vldb2027/logs/products/k_s03,results/vldb2027/logs/products/k_t03

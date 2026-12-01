@@ -1,0 +1,12 @@
+Linux 7.0.0-30-generic (celebi) 	11/23/2026 	_x86_64_	(20 CPU)
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  minflt/s  majflt/s     VSZ     RSS   %MEM   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command
+05:48:12 PM  1001   2893089   69.00   41.00    0.00    0.00  110.00     4 135005.00    100.00 26712424 1597368   4.92 251628.00 171340.00      0.00       0  mdb
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  minflt/s  majflt/s     VSZ     RSS   %MEM   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command
+05:48:13 PM  1001   2893089   15.00   36.00    0.00    0.00   51.00     4 160462.00      3.00 26148412 1184584   3.65 490816.00  89176.00      0.00       0  mdb
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  minflt/s  majflt/s     VSZ     RSS   %MEM   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command
+05:48:14 PM  1001   2893089  100.00   33.00    0.00    0.00  133.00     4  50880.00    158.00 27314572 1256632   3.87 380276.00 127944.00      0.00       0  mdb
+
+# Time        UID       PID    %usr %system  %guest   %wait    %CPU   CPU  minflt/s  majflt/s     VSZ     RSS   %MEM   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command

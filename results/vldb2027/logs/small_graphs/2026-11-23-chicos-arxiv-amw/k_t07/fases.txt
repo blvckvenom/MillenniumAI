@@ -1,0 +1,81 @@
+[TrainingLoop] STARTING TRAINING
+[TrainingLoop] prefetchNumWorkers=8 on the FourLevelStore path (per-worker DirectIoReader + pinned buffer enabled).
+[TrainingLoop] lr_schedule=cosine epoch=1/30  lr=1.0000e-02
+[TrainingLoop]   test@best_val(epoch 1)=0.6200
+[TrainingLoop] epoch=  1/30  loss=1.8304  val_acc=0.6234  best_val=0.6234  patience=0/999  epoch_t=0.6s  (train=0.5s val=0.1s)  total_t=1s  ★
+[TrainingLoop] lr_schedule=cosine epoch=2/30  lr=9.9726e-03
+[TrainingLoop]   test@best_val(epoch 2)=0.6495
+[TrainingLoop] epoch=  2/30  loss=1.3523  val_acc=0.6507  best_val=0.6507  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=1s  ★
+[TrainingLoop] lr_schedule=cosine epoch=3/30  lr=9.8907e-03
+[TrainingLoop]   test@best_val(epoch 3)=0.6527
+[TrainingLoop] epoch=  3/30  loss=1.2884  val_acc=0.6556  best_val=0.6556  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=1s  ★
+[TrainingLoop] lr_schedule=cosine epoch=4/30  lr=9.7553e-03
+[TrainingLoop]   test@best_val(epoch 4)=0.6594
+[TrainingLoop] epoch=  4/30  loss=1.2600  val_acc=0.6643  best_val=0.6643  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=1s  ★
+[TrainingLoop] lr_schedule=cosine epoch=5/30  lr=9.5677e-03
+[TrainingLoop]   test@best_val(epoch 5)=0.6670
+[TrainingLoop] epoch=  5/30  loss=1.2348  val_acc=0.6694  best_val=0.6694  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=2s  ★
+[TrainingLoop] lr_schedule=cosine epoch=6/30  lr=9.3301e-03
+[TrainingLoop]   test@best_val(epoch 6)=0.6626
+[TrainingLoop] epoch=  6/30  loss=1.2216  val_acc=0.6734  best_val=0.6734  patience=0/999  epoch_t=0.3s  (train=0.1s val=0.0s)  total_t=2s  ★
+[TrainingLoop] lr_schedule=cosine epoch=7/30  lr=9.0451e-03
+[TrainingLoop]   test@best_val(epoch 7)=0.6781
+[TrainingLoop] epoch=  7/30  loss=1.2026  val_acc=0.6822  best_val=0.6822  patience=0/999  epoch_t=0.3s  (train=0.1s val=0.0s)  total_t=2s  ★
+[TrainingLoop] lr_schedule=cosine epoch=8/30  lr=8.7157e-03
+[TrainingLoop] epoch=  8/30  loss=1.1966  val_acc=0.6785  best_val=0.6822  patience=1/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=2s
+[TrainingLoop] lr_schedule=cosine epoch=9/30  lr=8.3457e-03
+[TrainingLoop]   test@best_val(epoch 9)=0.6778
+[TrainingLoop] epoch=  9/30  loss=1.1898  val_acc=0.6848  best_val=0.6848  patience=0/999  epoch_t=0.3s  (train=0.1s val=0.0s)  total_t=3s  ★
+[TrainingLoop] lr_schedule=cosine epoch=10/30  lr=7.9389e-03
+[TrainingLoop] epoch= 10/30  loss=1.1749  val_acc=0.6839  best_val=0.6848  patience=1/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=3s
+[TrainingLoop] lr_schedule=cosine epoch=11/30  lr=7.5000e-03
+[TrainingLoop] epoch= 11/30  loss=1.1616  val_acc=0.6847  best_val=0.6848  patience=2/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=3s
+[TrainingLoop] lr_schedule=cosine epoch=12/30  lr=7.0337e-03
+[TrainingLoop]   test@best_val(epoch 12)=0.6796
+[TrainingLoop] epoch= 12/30  loss=1.1566  val_acc=0.6887  best_val=0.6887  patience=0/999  epoch_t=0.3s  (train=0.1s val=0.0s)  total_t=3s  ★
+[TrainingLoop] lr_schedule=cosine epoch=13/30  lr=6.5451e-03
+[TrainingLoop] epoch= 13/30  loss=1.1458  val_acc=0.6876  best_val=0.6887  patience=1/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=3s
+[TrainingLoop] lr_schedule=cosine epoch=14/30  lr=6.0396e-03
+[TrainingLoop] epoch= 14/30  loss=1.1376  val_acc=0.6860  best_val=0.6887  patience=2/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=4s
+[TrainingLoop] lr_schedule=cosine epoch=15/30  lr=5.5226e-03
+[TrainingLoop]   test@best_val(epoch 15)=0.6799
+[TrainingLoop] epoch= 15/30  loss=1.1291  val_acc=0.6910  best_val=0.6910  patience=0/999  epoch_t=0.3s  (train=0.1s val=0.0s)  total_t=4s  ★
+[TrainingLoop] lr_schedule=cosine epoch=16/30  lr=5.0000e-03
+[TrainingLoop] epoch= 16/30  loss=1.1242  val_acc=0.6867  best_val=0.6910  patience=1/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=4s
+[TrainingLoop] lr_schedule=cosine epoch=17/30  lr=4.4774e-03
+[TrainingLoop] epoch= 17/30  loss=1.1116  val_acc=0.6905  best_val=0.6910  patience=2/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=4s
+[TrainingLoop] lr_schedule=cosine epoch=18/30  lr=3.9604e-03
+[TrainingLoop]   test@best_val(epoch 18)=0.6810
+[TrainingLoop] epoch= 18/30  loss=1.1063  val_acc=0.6922  best_val=0.6922  patience=0/999  epoch_t=0.3s  (train=0.1s val=0.0s)  total_t=4s  ★
+[TrainingLoop] lr_schedule=cosine epoch=19/30  lr=3.4549e-03
+[TrainingLoop] epoch= 19/30  loss=1.0960  val_acc=0.6902  best_val=0.6922  patience=1/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=5s
+[TrainingLoop] lr_schedule=cosine epoch=20/30  lr=2.9663e-03
+[TrainingLoop]   test@best_val(epoch 20)=0.6772
+[TrainingLoop] epoch= 20/30  loss=1.0916  val_acc=0.6927  best_val=0.6927  patience=0/999  epoch_t=0.3s  (train=0.1s val=0.0s)  total_t=5s  ★
+[TrainingLoop] lr_schedule=cosine epoch=21/30  lr=2.5000e-03
+[TrainingLoop] epoch= 21/30  loss=1.0831  val_acc=0.6923  best_val=0.6927  patience=1/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=5s
+[TrainingLoop] lr_schedule=cosine epoch=22/30  lr=2.0611e-03
+[TrainingLoop]   test@best_val(epoch 22)=0.6852
+[TrainingLoop] epoch= 22/30  loss=1.0774  val_acc=0.6956  best_val=0.6956  patience=0/999  epoch_t=0.3s  (train=0.1s val=0.0s)  total_t=5s  ★
+[TrainingLoop] lr_schedule=cosine epoch=23/30  lr=1.6543e-03
+[TrainingLoop]   test@best_val(epoch 23)=0.6848
+[TrainingLoop] epoch= 23/30  loss=1.0728  val_acc=0.6968  best_val=0.6968  patience=0/999  epoch_t=0.3s  (train=0.1s val=0.0s)  total_t=6s  ★
+[TrainingLoop] lr_schedule=cosine epoch=24/30  lr=1.2843e-03
+[TrainingLoop]   test@best_val(epoch 24)=0.6880
+[TrainingLoop] epoch= 24/30  loss=1.0641  val_acc=0.6971  best_val=0.6971  patience=0/999  epoch_t=0.3s  (train=0.1s val=0.0s)  total_t=6s  ★
+[TrainingLoop] lr_schedule=cosine epoch=25/30  lr=9.5492e-04
+[TrainingLoop] epoch= 25/30  loss=1.0611  val_acc=0.6950  best_val=0.6971  patience=1/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=6s
+[TrainingLoop] lr_schedule=cosine epoch=26/30  lr=6.6987e-04
+[TrainingLoop] epoch= 26/30  loss=1.0578  val_acc=0.6964  best_val=0.6971  patience=2/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=6s
+[TrainingLoop] lr_schedule=cosine epoch=27/30  lr=4.3227e-04
+[TrainingLoop] epoch= 27/30  loss=1.0499  val_acc=0.6969  best_val=0.6971  patience=3/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=6s
+[TrainingLoop] lr_schedule=cosine epoch=28/30  lr=2.4472e-04
+[TrainingLoop]   test@best_val(epoch 28)=0.6872
+[TrainingLoop] epoch= 28/30  loss=1.0493  val_acc=0.6973  best_val=0.6973  patience=0/999  epoch_t=0.3s  (train=0.1s val=0.0s)  total_t=7s  ★
+[TrainingLoop] lr_schedule=cosine epoch=29/30  lr=1.0926e-04
+[TrainingLoop]   test@best_val(epoch 29)=0.6878
+[TrainingLoop] epoch= 29/30  loss=1.0467  val_acc=0.6976  best_val=0.6976  patience=0/999  epoch_t=0.3s  (train=0.1s val=0.0s)  total_t=7s  ★
+[TrainingLoop] lr_schedule=cosine epoch=30/30  lr=2.7391e-05
+[TrainingLoop]   test@best_val(epoch 30)=0.6872
+[TrainingLoop] epoch= 30/30  loss=1.0461  val_acc=0.6981  best_val=0.6981  patience=0/999  epoch_t=0.3s  (train=0.1s val=0.0s)  total_t=7s  ★
+[TrainingLoop] EPOCHS COMPLETED — ran all 30 epochs without early-stop or convergence.

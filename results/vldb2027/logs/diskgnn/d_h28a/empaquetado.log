@@ -1,0 +1,17 @@
+Namespace(device=0, dataset='ogbn-papers100M', batchsize=1024, fanout='10,15,20', store_path='/mnt/data_disk/bfuentes/campana-7jdo/diskgnn/offgs_dataset', feat_cache_size=8615100416.0, ratio=1.0, blowup=-1.0, log='logs/pack_decompose_mapreduce.csv')
+Memory Occupation: 0.4346160888671875 GB
+/home/bfuentes/Desktop/DiskGNN/DiskGNN/examples/batched_packing.py:159: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  node_counts = torch.load(f"{subg_dir}/node_counts.pt").cpu()
+/home/bfuentes/Desktop/DiskGNN/DiskGNN/examples/batched_packing.py:160: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  sorted_idx = torch.load(f"{subg_dir}/meta_node_popularity.pt").cpu()
+/home/bfuentes/miniconda3/envs/pytorch2/lib/python3.11/site-packages/offgs/dataset.py:39: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  return torch.load(self.split_idx_path)
+#Cached Entries: 16826368 / 111059956 Ratio: 0.15150706524681137 Access Cache Ratio: 0.9527830396367685
+Search Time: 0.000 s
+Segment Size: 1179, Disk Cache Num: 0
+Num Segments: 1, Segment Size: 1179
+  0%|                                                                         | 0/1 [00:00<?, ?it/s]/home/bfuentes/Desktop/DiskGNN/DiskGNN/examples/batched_packing.py:232: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  input_nodes_list.append(torch.load(f"{subg_dir}/in-nid-{bid}.pt"))
+100%|█████████████████████████████████████████████████████████████████| 1/1 [00:37<00:00, 37.87s/it]100%|█████████████████████████████████████████████████████████████████| 1/1 [00:37<00:00, 37.87s/it]
+  0%|                                                                         | 0/1 [00:00<?, ?it/s]100%|█████████████████████████████████████████████████████████████████| 1/1 [00:26<00:00, 26.68s/it]100%|█████████████████████████████████████████████████████████████████| 1/1 [00:26<00:00, 26.69s/it]
+partition 0 done, sliced feature num: 8265848

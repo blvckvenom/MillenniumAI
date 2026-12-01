@@ -1,0 +1,6 @@
+2026-10-20T03:35:07-03:00 CONSULTA CALL gnn_build_topology_snapshot('papers100M_e2e_opt','directional') YIELD projectionName,durationMillis,fwdBytes,fwdStatus,revBytes,revStatus,symBytes,symStatus,parallelEdgeRefused RETURN *
+2026-10-20T03:38:56-03:00 RESPUESTA rc=0 projectionName,durationMillis,fwdBytes,fwdStatus,revBytes,revStatus,symBytes,symStatus,parallelEdgeRefused
+"papers100M_e2e_opt",228525,13813966696,"built",13813966696,"built",0,"skipped",false
+2026-10-20T03:38:56-03:00 CONSULTA CALL gnn_build_topology_snapshot('papers100M_e2e_opt','symmetric') YIELD projectionName,durationMillis,fwdBytes,fwdStatus,revBytes,revStatus,symBytes,symStatus,parallelEdgeRefused RETURN *
+2026-10-20T03:47:20-03:00 RESPUESTA rc=0 projectionName,durationMillis,fwdBytes,fwdStatus,revBytes,revStatus,symBytes,symStatus,parallelEdgeRefused
+"papers100M_e2e_opt",504087,0,"skipped",0,"skipped",13800978568,"built",false

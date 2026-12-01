@@ -1,0 +1,74 @@
+# Backs: the memory budgets of the final system on ogbn-papers100M (Section 'Memory Budgets'). One row per call,
+# each in a fresh server with the page cache dropped, inside a systemd scope with MemoryMax = memory_max and
+# MemorySwapMax=0. The limit counts all the memory of the server's cgroup, page cache included.
+# block:
+#   T  training under a host-memory limit: 7 epochs over the feature store of store_run. h28*, h24*, h16*, h12a and
+#      h8a use the default caches (store h_f). ha12 and ha8 use a store without the host tier (store ha_f, cpuBudgetMb 1)
+#      and a smaller sample cache (sampleCacheMb 256).
+#   Z  training with other cache sizes, host limit 28 GiB: the store is rebuilt with gpuBudgetMb 0, 7629 or 11444
+#      (stores g0_f, g8_f, g12_f), or with a 10 GB cache split as DiskGNN does, 2 GB on the GPU and 8 GB of host
+#      memory (store z10_f), then 7 epochs.
+#   C  the projection, sampling and feature store stages under a host-memory limit of 16 and 8 GiB.
+# How to read the outcome: call_exit_code is the client's (0 = the call ended well, 22 = the server answered with an
+# error, 52 = the server closed the connection, as when the kernel kills it); run_code is the harness's (0 = ended
+# well, 7 = failed, 10 = stopped at the time limit of the run).
+# Campaign 2026-10-27-head-posterior measured h24b and h16b again, over a store h_f built in that campaign; a run is
+# named by campaign and run together.
+# DiskGNN has no rows here: in its block the packing stage was killed and the block gave no data. The systemd
+# out-of-memory daemon killed it in the four runs with no packing limit (d_h28a, d_g0, d_g8, d_g12), and the kernel
+# killed it inside its memory scope in d_p5, the packing under 28 GiB (peak of 23,505 MiB, 23.0 GiB, of anonymous
+# memory, no swap). The logs of those five runs (campaign 2026-10-26-head-mejoras-memoria) are in
+# results/vldb2027/logs/diskgnn/<run>/: resumen.txt, empaquetado.log and, where the run sampled, muestreo.log. The
+# DiskGNN run under a 15 GiB limit is d_mm in diskgnn_runs.tsv.
+# Columns:
+#   run: run identifier; log_dir holds its raw logs
+#   campaign, block: measurement campaign and block of the run
+#   stage: projection, sampling, feature_store or training
+#   store_run: for a training run, the feature_store row whose store it reads
+#   memory_max, swap_max: limits of the systemd scope of the server
+#   call_options: options added to the calls of reproducibility/vldb2027/
+#   call_exit_code, run_code: see above
+#   cgroup_oom_kills: processes of the server's cgroup the kernel killed for lack of memory
+#   call_wall_s: wall time of the call until it ended or the server died, seconds
+#   gpu_cache_mb, cpu_cache_mb: YIELD of gnn_build_feature_store
+#   epochs_done: epochs the training run completed
+#   epoch_train_mean_2_to_E_s: mean of the train= part of epochs 2 to the last completed one, without validation;
+#             empty with fewer than two epochs
+#   peak_rss_anon_mib, peak_swap_mib: largest anonymous resident memory and swap use of the server, MiB
+#   peak_vram_mib_reported: YIELD peakVramMb of gnn_train
+#   read_bytes_usb: bytes read from the two USB drives of the machine during the run
+#   binary_sha256: SHA-256 of the mdb binary that ran
+#   log_dir: folder of this repository with the raw logs of the run
+run	campaign	block	stage	store_run	memory_max	swap_max	call_options	call_exit_code	run_code	cgroup_oom_kills	call_wall_s	gpu_cache_mb	cpu_cache_mb	epochs_done	epoch_train_mean_2_to_E_s	peak_rss_anon_mib	peak_swap_mib	peak_vram_mib_reported	read_bytes_usb	binary_sha256	log_dir
+f16	2026-10-26-head-mejoras-memoria	C	feature_store		16G	0	gpuBudgetMb:4120,cpuBudgetMb:4096,autoCache:false	0	0	0	1372.374	4184	4160			10135	0		393728	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_f16
+f8	2026-10-26-head-mejoras-memoria	C	feature_store		8G	0	gpuBudgetMb:4120,cpuBudgetMb:4096,autoCache:false	52	7	1	174.694					6078	0		0	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_f8
+z10_f	2026-10-26-head-mejoras-memoria	Z	feature_store		28G	0	autoCache:false,gpu_budget_mb:1907,cpu_budget_mb:7629	0	0	0	764.598	1936	7748			8106	0		393216	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_z10_f
+z10_t7a	2026-10-26-head-mejoras-memoria	Z	training	z10_f	28G	0		0	0	0	425.865			7	43.633	8279	0	10653	393216	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_z10_t7a
+z10_t7b	2026-10-26-head-mejoras-memoria	Z	training	z10_f	28G	0		0	0	0	421.417			7	43.117	8292	0	10683	0	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_z10_t7b
+ha12	2026-10-26-head-mejoras-memoria	T	training	ha_f	12G	0	sampleCacheMb:256	0	0	0	582.576			7	56.700	6336	0	13262	0	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_ha12
+ha8	2026-10-26-head-mejoras-memoria	T	training	ha_f	8G	0	sampleCacheMb:256	0	0	0	623.983			7	62.317	6336	0	12934	512	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_ha8
+ha_f	2026-10-26-head-mejoras-memoria	T	feature_store		28G	0	gpuBudgetMb:4120,cpuBudgetMb:1,autoCache:false	0	0	0	1183.293	4184	1			10726	0		394240	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_ha_f
+g0_f	2026-10-26-head-mejoras-memoria	Z	feature_store		28G	0	gpuBudgetMb:0,cpuBudgetMb:4096,autoCache:false	0	0	0	1104.234	0	4160			10737	0		393728	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_g0_f
+g0_t7a	2026-10-26-head-mejoras-memoria	Z	training	g0_f	28G	0		52	10	0	2281.150			2	938.400	19331	0		393728	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_g0_t7a
+g0_t7b	2026-10-26-head-mejoras-memoria	Z	training	g0_f	28G	0		52	10	0	2641.352			2	939.500	20539	0		0	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_g0_t7b
+g12_f	2026-10-26-head-mejoras-memoria	Z	feature_store		28G	0	gpuBudgetMb:11444,cpuBudgetMb:4096,autoCache:false	0	0	0	679.005	11622	4160			8656	0		393216	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_g12_f
+g12_t7a	2026-10-26-head-mejoras-memoria	Z	training	g12_f	28G	0		22	7	0	25.195			0		14382	0		0	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_g12_t7a
+g8_f	2026-10-26-head-mejoras-memoria	Z	feature_store		28G	0	gpuBudgetMb:7629,cpuBudgetMb:4096,autoCache:false	0	0	0	713.945	7748	4160			8211	0		0	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_g8_f
+g8_t7a	2026-10-26-head-mejoras-memoria	Z	training	g8_f	28G	0		22	7	0	209.804			3	37.350	10178	0		0	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_g8_t7a
+g8_t7b	2026-10-26-head-mejoras-memoria	Z	training	g8_f	28G	0		22	7	0	62.654			0		10204	0		0	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_g8_t7b
+h12a	2026-10-26-head-mejoras-memoria	T	training	h_f	12G	0		52	7	1	241.218			0		7044	0		263680	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_h12a
+h16a	2026-10-26-head-mejoras-memoria	T	training	h_f	16G	0		0	0	0	379.749			7	38.933	7985	0	13077	0	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_h16a
+h16b	2026-10-26-head-mejoras-memoria	T	training	h_f	16G	0		0	0	0	378.569			7	38.950	8012	0	13119	255100416	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_h16b
+h24a	2026-10-26-head-mejoras-memoria	T	training	h_f	24G	0		0	0	0	379.378			7	39.233	7974	0	13088	393728	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_h24a
+h24b	2026-10-26-head-mejoras-memoria	T	training	h_f	24G	0		0	0	0	378.497			7	39.133	7875	0	13078	1048576	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_h24b
+h28a	2026-10-26-head-mejoras-memoria	T	training	h_f	28G	0		0	0	0	381.386			7	39.450	7925	0	13005	0	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_h28a
+h28b	2026-10-26-head-mejoras-memoria	T	training	h_f	28G	0		0	0	0	381.052			7	39.417	7875	0	13127	0	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_h28b
+h8a	2026-10-26-head-mejoras-memoria	T	training	h_f	8G	0		52	7	1	14.006			0		6336	0		0	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_h8a
+h_f	2026-10-26-head-mejoras-memoria	T	feature_store		28G	0	gpuBudgetMb:4120,cpuBudgetMb:4096,autoCache:false	0	0	0	959.776	4184	4160			8020	0		394752	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_h_f
+p16	2026-10-26-head-mejoras-memoria	C	projection		16G	0		0	0	0	653.113					13480	0		393216	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_p16
+p8	2026-10-26-head-mejoras-memoria	C	projection		8G	0		52	7	1	72.194					7702	0		0	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_p8
+s16	2026-10-26-head-mejoras-memoria	C	sampling		16G	0	numWorkers:16	0	0	0	616.177					11047	0		0	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_s16
+s8	2026-10-26-head-mejoras-memoria	C	sampling		8G	0	numWorkers:16	52	7	1	118.118					7952	0		0	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/memoria_s8
+h16b	2026-10-27-head-posterior	T	training	h_f	16G	0		0	0	0	384.692			7	38.917	7839	0	13021	0	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/posterior_h16b
+h24b	2026-10-27-head-posterior	T	training	h_f	24G	0		0	0	0	390.316			7	39.000	7954	0	13768	0	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/posterior_h24b
+h_f	2026-10-27-head-posterior	T	feature_store		28G	0	gpuBudgetMb:4120,cpuBudgetMb:4096,autoCache:false	0	0	0	854.796	4184	4160			8080	0		0	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	results/vldb2027/logs/memory_budget/posterior_h_f

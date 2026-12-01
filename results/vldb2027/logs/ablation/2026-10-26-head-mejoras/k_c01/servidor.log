@@ -1,0 +1,465 @@
+Initializing GQL Model...
+
+Failed to load HnswIndex "p100m_emb": Could not read index file
+-------------------------------------
+GQL Catalog:
+  Nodes:                111059956
+  Edges:                1615685872
+     Directed:          1615685872
+     Undirected:        0
+  Node Labels:          111059956
+  Edge Labels:          1615685872
+  Node Properties:      334726650
+  Edge Properties:      0
+  Distinct Node Labels: 1
+  Distinct Edge Labels: 1
+  Distinct Node Keys:   4
+  Distinct Edge Keys:   0
+  GNN Features:         1 registered
+    - node_features
+-------------------------------------
+
+Server started
+
+MillenniumDB HTTP/WebSocket server listening on http://localhost:7952
+
+To terminate the server, press Ctrl+C
+[ABLATION] MDB_GQL_LITERAL_SIMPLIFICATION=true source=default
+
+Worker 1 results: 1
+Parser    : 6.24705 ms
+Optimizer : 0.244258 ms
+Execution : 0.407685 ms
+[ABLATION] MDB_PROJECTION_SYMMETRIC_SLICE=true source=default
+[graph_project] notice: GNN intent detected — building the undirected topology slice (topology_sym.csr); pass buildSymmetricSnapshot:false to skip it.
+[ABLATION] MDB_PROJECTION_GATE_STREAMS=true source=default
+[ABLATION] MDB_PROJECTION_SPILL_DIR= source=default
+[ABLATION] MDB_SPILL_COMPRESSION= source=default
+[ABLATION] MDB_PROJECTION_SORTED_SPILL=true source=default
+[ABLATION] MDB_BENCHMARK=1 source=env
+[ABLATION] MDB_PROJECTION_SERIAL_SCAN=0 source=default
+[ABLATION] MDB_PROJECTION_PARALLEL_SCAN=0 source=default
+[ABLATION] MDB_PROJECTION_PARALLEL_NODE_SCAN=1 source=default volatile=yes
+[ABLATION] MDB_PROJECTION_NODE_SCAN_PARTITIONS= source=default volatile=yes
+[ABLATION] MDB_PROJECTION_NODE_MEMBERSHIP=bitmap source=default
+[NODE_BITMAP] status=adopted nodes=111059956 min=15276209936040722432 max=15276209936151782387 span=111059955 bytes=13882495 budget_bytes=67108864
+[ABLATION] MDB_PROJECTION_EDGE_SCAN_PROFILE=0 source=default
+[ABLATION] MDB_PROJECTION_SKIP_WINDOWED_DEDUP=0 source=default
+[ABLATION] MDB_PROJECTION_PARALLEL_EDGE_SCAN=1 source=default volatile=yes
+[ABLATION] MDB_PROJECTION_EDGE_SCAN_PARTITIONS= source=default volatile=yes
+[ABLATION] MDB_PROJECTION_SORTER=classic source=default
+[ABLATION] MDB_SORT_BUFFER_MB=(unset) source=default volatile=yes
+[sort] buffer=14735 MB (source=adaptive)
+[ABLATION] MDB_PROJECTION_MERGE_TREE=loser source=default
+[ABLATION] MDB_PROJECTION_RUN_FORMATION_CAP=true source=default
+[ABLATION] MDB_PROJECTION_NO_LEAF_COMPRESSION=0 source=default
+[ABLATION] MDB_FORCE_CPU_SORT=1 source=env volatile=yes
+[sort] in_memory: records=111059956 sort_ms=33 stream_callback_ms=685
+[ABLATION] MDB_PROJECTION_MALLOC_TRIM=true source=default
+[ABLATION] MDB_PROJECTION_INDEX_BUILD_THREADS=2 source=default
+[sort] buffer=7406 MB (source=explicit)
+[sort] buffer=7406 MB (source=explicit)
+[sort] external: records=1615685872 spill_runs=578 mem_records=0 sorted_runs=578 phase1_sort_ms=0 phase2_merge_ms=139859 (merge includes the caller's per-record callback)
+[sort] external: records=1615685872 spill_runs=578 mem_records=0 sorted_runs=578 phase1_sort_ms=0 phase2_merge_ms=196237 (merge includes the caller's per-record callback)
+[sort] buffer=14950 MB (source=adaptive)
+[sort] in_memory: records=111059956 sort_ms=57 stream_callback_ms=1270
+[sort] buffer=14912 MB (source=adaptive)
+[sort] in_memory: records=111059956 sort_ms=58 stream_callback_ms=1269
+[ABLATION] MDB_PROJECTION_PARALLEL_READERS= source=default volatile=yes
+[BENCHMARK] graph_project 'brazo_proyeccion' — 1615685872 edges
+[BENCHMARK]   node_scan:      59356.3 ms  ( 9.5%)
+[BENCHMARK]   edge_scan:     360557.0 ms  (57.6%)
+[BENCHMARK]   sort+btree:    204526.4 ms  (32.7%)
+[BENCHMARK]   metadata:           0.1 ms  ( 0.0%)
+[BENCHMARK]   residual:        1335.8 ms  ( 0.2%)
+[BENCHMARK]   total:         625775.5 ms  (100.0%)
+[ABLATION] MDB_GNN_SYMMETRIC_SORTED_MERGE=true source=default
+[ABLATION] MDB_PROJECTION_SYMMETRIC_SINGLE_PASS=true source=default
+[ABLATION] MDB_PROJECTION_CATALOG_PARALLEL_EDGES=true source=default
+[PARALLEL_EDGES] projection=brazo_proyeccion value=none source=catalog elapsed_ms=0
+[ABLATION] MDB_PROJECTION_SYMMETRIC_HASH_OVERLAP=true source=default
+build_symmetric_snapshot: read each edge-index leaf once (1281 chunks)
+build_symmetric_snapshot: baked from the edge-index leaves (20 threads, simple graph, sorted merge)
+[graph_project] baked topology_sym.csr in 49726 ms
+[ABLATION] MDB_PROCEDURE_MEMORY_REPORT=true source=default
+[ABLATION] MDB_PROCEDURE_MALLOC_TRIM=true source=default
+[ABLATION] MDB_PROCEDURE_RELEASE_CUDA_CACHES=true source=default
+[MEMORY] after=graph_project rss_anon_mb=5260.9 vm_swap_mb=0.0 heap_arena_mb=7996.4 heap_free_mb=7928.5 heap_mmap_mb=7353.0 cuda_device_reserved_mb=0.0 cuda_device_allocated_mb=0.0 cuda_host_reserved_mb=0.0 cuda_host_allocated_mb=0.0 pools_resident_mb=4096.0 pool_versioned_mb=3072.0 pool_private_mb=0.0 pool_string_static_mb=0.0 pool_string_dynamic_mb=0.0 pool_tensor_static_mb=1024.0 pool_tensor_dynamic_mb=0.0 trim=yes cuda_release=yes rss_anon_after_mb=5231.1 vm_swap_after_mb=0.0 release_ms=2.4
+
+Worker 7 results: 1
+Parser    : 8.01464 ms
+Optimizer : 0.005708 ms
+Execution : 675698 ms
+[ABLATION] MDB_GNN_SAMPLING_BACKEND=config source=default
+[ABLATION] MDB_GNN_SAMPLING_LEAN=true source=default
+TopologySnapshotReader: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras/k_c01/db/projections/brazo_proyeccion/topology_sym.csr: monotonicity check skipped for N=111059956 (> 10000000), trusting writer invariant
+[ABLATION] MDB_GNN_TRUST_SIDECAR= source=default volatile=yes
+[OfflineSamplingEngine] lean tiled-symmetric GPU path eligible: skipping the four-level L1/L2 build (pinning the symmetric slice tiled)
+TopologyAccessor: fwd=bpt rev=bpt
+[ABLATION] MDB_GNN_LEAN_SKIP_COLD_PROFILE=true source=default
+TopologySnapshotReader: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras/k_c01/db/projections/brazo_proyeccion/topology_sym.csr: monotonicity check skipped for N=111059956 (> 10000000), trusting writer invariant
+[FourLevelTopologyStore] lean symmetric GPU build — skipped L1/L2 tiers (n=111059956 nodes, all tier-3 mmap); GPU pins the tiled symmetric slice, CPU fallback reads the mmap sidecars
+[ABLATION] MDB_GNN_SHARD_WRITE=0 source=default
+[ABLATION] MDB_GNN_TILED_RAM_GATE=true source=default
+TopologySnapshotReader: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras/k_c01/db/projections/brazo_proyeccion/topology_sym.csr: monotonicity check skipped for N=111059956 (> 10000000), trusting writer invariant
+[ABLATION] MDB_GNN_SAMPLING_GPU_VIEW=auto source=default
+[ABLATION] MDB_GNN_RELEASE_DIRECTIONAL_TIERS=before source=default
+TopologySnapshotReader: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras/k_c01/db/projections/brazo_proyeccion/topology_sym.csr: monotonicity check skipped for N=111059956 (> 10000000), trusting writer invariant
+[FourLevelTopologyStore] directional tiers kept: the symmetric sidecar was baked after build(), so no symmetric tier can serve CPU lookups without them
+[ABLATION] MDB_GNN_SYMMETRIC_SEQUENTIAL_READ=true source=default
+[ABLATION] MDB_GNN_TILE_WINDOW_EDGES=67108864 source=default
+[PinnedTopologyView] resident COL_IDX upload: 12912498848 bytes read sequentially from /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras/k_c01/db/projections/brazo_proyeccion/topology_sym.csr (O_DIRECT, 193 reads) in 6692.92 ms
+[OfflineSamplingEngine] sampling backend = GPU_VRAM_COPY (GPU: CSR fits VRAM device-resident (13800978504 + headroom 805306368 <= raw_free_vram 16357982208), directions=FORWARD_ONLY) [GPU kernel active]
+[ABLATION] MDB_GNN_GPU_SERIAL=0 source=default
+[ABLATION] MDB_GNN_SHARED_ACCESS_COUNTS=true source=default
+[ABLATION] MDB_GNN_PARALLEL_WRITE_PREP=0 source=default
+[OfflineSamplingEngine] sample-loop split — workers=16 loopWallMs=492413 expandMsTotal=2717940 waitMsTotal=4635169 inlockMsTotal=489928 effParallelism=6.51458 (inlock/wall=0.994953)
+[OfflineSamplingEngine] do_run phases — initMs=47941 seedPrepMs=9805 workerSetupMs=414 (initMs includes the four-level build split logged above)
+[OfflineSamplingEngine] topology lookups by source: l1_lookups=0 l1_neighbors=0 l2_lookups=0 l2_neighbors=0 l3_lookups=0 l3_neighbors=0 l4_lookups=0 l4_neighbors=0 cache_lookups=0 cache_neighbors=0 csr_lookups=0 csr_neighbors=0 bptree_lookups=0 bptree_neighbors=0 seek_lookups=0 seek_neighbors=0 sweep_lookups=0 sweep_neighbors=0
+[ABLATION] MDB_GNN_EXPAND_PROFILE=0 source=default
+[ABLATION] MDB_GNN_FREEZE_NODE_COUNTS=1 source=env
+[MEMORY] after=gnn_offline_sample rss_anon_mb=10414.3 vm_swap_mb=0.0 heap_arena_mb=13195.0 heap_free_mb=13090.2 heap_mmap_mb=7353.0 cuda_device_reserved_mb=0.0 cuda_device_allocated_mb=0.0 cuda_host_reserved_mb=0.0 cuda_host_allocated_mb=0.0 pools_resident_mb=4096.0 pool_versioned_mb=3072.0 pool_private_mb=0.0 pool_string_static_mb=0.0 pool_string_dynamic_mb=0.0 pool_tensor_static_mb=1024.0 pool_tensor_dynamic_mb=0.0 trim=yes cuda_release=yes rss_anon_after_mb=6108.8 vm_swap_after_mb=0.0 release_ms=5554.2
+
+Worker 1 results: 1
+Parser    : 12.1284 ms
+Optimizer : 0.023462 ms
+Execution : 634944 ms
+[ABLATION] MDB_GNN_AUTO_RESOURCES=0 source=default
+[feature_store_config] autoCache: applied recommended L1=4120MB (measured peak=14818MB reserve=10416MB total_vram=15817MB)
+[ABLATION] MDB_GNN_MMAP_BATCHES_DAT=0 source=default
+[FourLevelStore] T+0.0s build() start
+[ABLATION] MDB_GNN_STORE_FREQUENCY_TIERS=true source=default
+[ABLATION] MDB_GNN_STORE_PHASE_RELEASE=true source=default
+[FourLevelStore] T+48.0s L1 GpuCache::build start (8437760 nodes)
+[ABLATION] MDB_GNN_CACHE_FILL_ROW_ORDER=true source=default
+[ABLATION] MDB_GNN_CACHE_STREAMED_WRITE=true source=default
+[ABLATION] MDB_GNN_CACHE_WORKERS=1 source=default
+[ABLATION] MDB_GNN_SOURCE_SCAN_RELEASE=true source=default
+[FourLevelStore] T+106.7s L1 GpuCache::build done
+[FourLevelStore] T+106.7s L2 CpuCache::build start (8388608 nodes)
+[FourLevelStore] T+166.5s L2 CpuCache::build done
+[FourLevelStore] T+166.5s L3 MinHash build_access_graph start
+[ABLATION] MDB_GNN_MINHASH_SKIP_EDGES=true source=default
+[ABLATION] MDB_GNN_MINHASH_WORKERS=4 source=default
+[ABLATION] MDB_GNN_NO_FADVISE=0 source=default
+[FourLevelStore] T+396.8s L3 MinHash compute_permutation start
+[FourLevelStore] T+402.1s L3 MinHash compute_permutation done
+[FourLevelStore] T+402.1s L3 FeatureMatrix::create_reordered start
+[ABLATION] MDB_GNN_REORDER_STRATEGY=external_sort source=default
+[ABLATION] MDB_FMAT_PAGE_ALIGN= source=default volatile=yes
+[ABLATION] MDB_GNN_REORDER_BUCKET_MB= source=default volatile=yes
+[create_reordered/ext] N=111059956 D=128 bucket_rows=2097152 num_buckets=53 temp_dir=/mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras/k_c01/db/gnn_features/node_features_reordered.fmat.reorder_tmp.2269658
+[ABLATION] MDB_GNN_REORDER_SEQUENTIAL_SOURCE=true source=default
+[create_reordered/ext] pass1 5552997/111059956 (4.1s, seq)
+[create_reordered/ext] pass1 11105994/111059956 (13.0s, seq)
+[create_reordered/ext] pass1 16658991/111059956 (25.6s, seq)
+[create_reordered/ext] pass1 22211988/111059956 (34.2s, seq)
+[create_reordered/ext] pass1 27764985/111059956 (44.7s, seq)
+[create_reordered/ext] pass1 33317982/111059956 (58.1s, seq)
+[create_reordered/ext] pass1 38870979/111059956 (70.2s, seq)
+[create_reordered/ext] pass1 44423976/111059956 (83.1s, seq)
+[create_reordered/ext] pass1 49976973/111059956 (91.6s, seq)
+[create_reordered/ext] pass1 55529970/111059956 (102.4s, seq)
+[create_reordered/ext] pass1 61082967/111059956 (112.0s, seq)
+[create_reordered/ext] pass1 66635964/111059956 (123.7s, seq)
+[create_reordered/ext] pass1 72188961/111059956 (137.7s, seq)
+[create_reordered/ext] pass1 77741958/111059956 (149.5s, seq)
+[create_reordered/ext] pass1 83294955/111059956 (162.2s, seq)
+[create_reordered/ext] pass1 88847952/111059956 (174.1s, seq)
+[create_reordered/ext] pass1 94400949/111059956 (185.2s, seq)
+[create_reordered/ext] pass1 99953946/111059956 (199.4s, seq)
+[create_reordered/ext] pass1 105506943/111059956 (216.1s, seq)
+[create_reordered/ext] pass1 111059940/111059956 (225.2s, seq)
+[create_reordered/ext] pass1 111059956/111059956 (225.2s, seq)
+[create_reordered/ext] pass1 done (234.7s)
+[ABLATION] MDB_GNN_PIPELINE_OVERLAP=0 source=default
+[create_reordered/ext] pass2 bucket 1/53 (238.4s)
+[create_reordered/ext] pass2 bucket 2/53 (245.6s)
+[create_reordered/ext] pass2 bucket 3/53 (248.2s)
+[create_reordered/ext] pass2 bucket 4/53 (252.0s)
+[create_reordered/ext] pass2 bucket 5/53 (255.1s)
+[create_reordered/ext] pass2 bucket 6/53 (257.8s)
+[create_reordered/ext] pass2 bucket 7/53 (260.4s)
+[create_reordered/ext] pass2 bucket 8/53 (265.8s)
+[create_reordered/ext] pass2 bucket 9/53 (270.6s)
+[create_reordered/ext] pass2 bucket 10/53 (274.5s)
+[create_reordered/ext] pass2 bucket 11/53 (278.9s)
+[create_reordered/ext] pass2 bucket 12/53 (284.0s)
+[create_reordered/ext] pass2 bucket 13/53 (291.3s)
+[create_reordered/ext] pass2 bucket 14/53 (294.8s)
+[create_reordered/ext] pass2 bucket 15/53 (298.1s)
+[create_reordered/ext] pass2 bucket 16/53 (303.9s)
+[create_reordered/ext] pass2 bucket 17/53 (311.6s)
+[create_reordered/ext] pass2 bucket 18/53 (314.6s)
+[create_reordered/ext] pass2 bucket 19/53 (317.4s)
+[create_reordered/ext] pass2 bucket 20/53 (320.3s)
+[create_reordered/ext] pass2 bucket 21/53 (325.6s)
+[create_reordered/ext] pass2 bucket 22/53 (327.5s)
+[create_reordered/ext] pass2 bucket 23/53 (329.2s)
+[create_reordered/ext] pass2 bucket 24/53 (331.0s)
+[create_reordered/ext] pass2 bucket 25/53 (337.6s)
+[create_reordered/ext] pass2 bucket 26/53 (340.6s)
+[create_reordered/ext] pass2 bucket 27/53 (342.4s)
+[create_reordered/ext] pass2 bucket 28/53 (344.1s)
+[create_reordered/ext] pass2 bucket 29/53 (354.7s)
+[create_reordered/ext] pass2 bucket 30/53 (356.7s)
+[create_reordered/ext] pass2 bucket 31/53 (358.5s)
+[create_reordered/ext] pass2 bucket 32/53 (360.2s)
+[create_reordered/ext] pass2 bucket 33/53 (364.9s)
+[create_reordered/ext] pass2 bucket 34/53 (368.7s)
+[create_reordered/ext] pass2 bucket 35/53 (373.5s)
+[create_reordered/ext] pass2 bucket 36/53 (375.3s)
+[create_reordered/ext] pass2 bucket 37/53 (380.3s)
+[create_reordered/ext] pass2 bucket 38/53 (386.8s)
+[create_reordered/ext] pass2 bucket 39/53 (389.3s)
+[create_reordered/ext] pass2 bucket 40/53 (391.6s)
+[create_reordered/ext] pass2 bucket 41/53 (395.0s)
+[create_reordered/ext] pass2 bucket 42/53 (398.9s)
+[create_reordered/ext] pass2 bucket 43/53 (406.4s)
+[create_reordered/ext] pass2 bucket 44/53 (410.2s)
+[create_reordered/ext] pass2 bucket 45/53 (412.8s)
+[create_reordered/ext] pass2 bucket 46/53 (418.4s)
+[create_reordered/ext] pass2 bucket 47/53 (426.4s)
+[create_reordered/ext] pass2 bucket 48/53 (431.8s)
+[create_reordered/ext] pass2 bucket 49/53 (433.5s)
+[create_reordered/ext] pass2 bucket 50/53 (435.4s)
+[create_reordered/ext] pass2 bucket 51/53 (438.6s)
+[create_reordered/ext] pass2 bucket 52/53 (443.3s)
+[create_reordered/ext] pass2 bucket 53/53 (445.3s)
+[create_reordered/ext] pass2 done (210.6s)
+[FourLevelStore] T+847.7s L3 FeatureMatrix::create_reordered done
+[FourLevelStore] T+847.7s L3 RowMapping::create start
+[FourLevelStore] T+858.4s L3 RowMapping::create done
+[FourLevelStore] T+858.5s L4 packed_slim start
+[ABLATION] MDB_GNN_L4_WORKERS=4 source=default
+[ABLATION] MDB_GNN_ROWMAP_PREWARM=true source=default
+[ABLATION] MDB_GNN_SLIM_PARTITIONED=1 source=default
+[FourLevelStore] T+861.4s L4 packed_slim: partitioned sequential-scan path
+[ABLATION] MDB_GNN_SLIM_PARTITION_MB=256 source=default
+[ABLATION] MDB_GNN_DEDUP_COLD_ENTRIES=0 source=default
+[Materialize] partitioned packer (B1): 212 partitions × 524288 rows (256 MB each), 1512 batches, format=v2
+[Materialize] phase 0+1 done in 435s — inverted index: 100567248 refs across 212 partitions (1534 MB)
+[Materialize] phase 2 partition 10/212 (4.7%)  elapsed=3s  ETA=59s
+[Materialize] phase 2 partition 20/212 (9.4%)  elapsed=8s  ETA=73s
+[Materialize] phase 2 partition 30/212 (14.2%)  elapsed=19s  ETA=112s
+[Materialize] phase 2 partition 40/212 (18.9%)  elapsed=36s  ETA=153s
+[Materialize] phase 2 partition 50/212 (23.6%)  elapsed=64s  ETA=206s
+[Materialize] phase 2 partition 60/212 (28.3%)  elapsed=94s  ETA=239s
+[Materialize] phase 2 partition 70/212 (33.0%)  elapsed=120s  ETA=243s
+[Materialize] phase 2 partition 80/212 (37.7%)  elapsed=139s  ETA=230s
+[Materialize] phase 2 partition 90/212 (42.5%)  elapsed=157s  ETA=213s
+[Materialize] partitioned packer DONE — total 599s (phase01=435s, phase2=158s, phase3=5s)
+[FourLevelStore] T+1463.7s L4 packed_slim done, fsync_directory next
+[FourLevelStore] T+1463.7s L4 fsync_directory done
+[FourLevelStore] T+1463.7s addr_tables start
+[ABLATION] MDB_GNN_ADDR_TABLE_WORKERS=20 source=default
+[ABLATION] MDB_GNN_ALLOC_FREE_BLOCK_BUILDER=true source=default
+[FourLevelStore] T+1633.5s addr_tables done
+[MEMORY] after=gnn_build_feature_store rss_anon_mb=6853.2 vm_swap_mb=0.0 heap_arena_mb=12454.3 heap_free_mb=12349.3 heap_mmap_mb=7353.0 cuda_device_reserved_mb=0.0 cuda_device_allocated_mb=0.0 cuda_host_reserved_mb=0.0 cuda_host_allocated_mb=0.0 pools_resident_mb=4096.0 pool_versioned_mb=3072.0 pool_private_mb=0.0 pool_string_static_mb=0.0 pool_string_dynamic_mb=0.0 pool_tensor_static_mb=1024.0 pool_tensor_dynamic_mb=0.0 trim=yes cuda_release=yes rss_anon_after_mb=5389.9 vm_swap_after_mb=0.0 release_ms=110.0
+
+Worker 4 results: 1
+Parser    : 6.75935 ms
+Optimizer : 0.009421 ms
+Execution : 1.63933e+06 ms
+[gnn_train] sample cache budget = 2048 MB (explicit, workers=8)
+[ABLATION] MDB_GNN_SKIP_EDGE_IDS=true source=default
+[ABLATION] MDB_GNN_SKIP_INTEGRITY=0 source=default
+[ABLATION] MDB_GNN_XAVIER_INIT=0 source=default
+[ABLATION] MDB_GNN_SHRINKING_ACTIVE_SETS=true source=default
+[ABLATION] MDB_GNN_ADDR_TABLE_GATHER=true source=default
+[ABLATION] MDB_GNN_NO_IO_URING= source=default volatile=yes
+[ABLATION] MDB_GNN_CONSOLIDATED_SLIM=0 source=default
+[ABLATION] MDB_GNN_NESTED_AGG=0 source=default volatile=yes
+[ABLATION] MDB_GNN_NO_BLOCKS=0 source=default volatile=yes
+[ABLATION] MDB_GNN_NO_SELF_CONTAINED=0 source=default volatile=yes
+[ABLATION] MDB_GNN_NO_PACKED_FULL=0 source=default volatile=yes
+[BatchAssembler] feature-load mode: self-contained
+[ABLATION] MDB_GNN_DEFER_LOSS_SYNC=true source=default
+[ABLATION] MDB_GNN_EMPTY_CACHE_EVERY=100 source=default
+[OPTION] gnn_train.model=graphsage source=call
+[OPTION] gnn_train.hiddenDim=256 source=call
+[OPTION] gnn_train.dropout=0.200000003 source=call
+[OPTION] gnn_train.epochs=50 source=call
+[OPTION] gnn_train.lr=0.001000000047 source=call
+[OPTION] gnn_train.weightDecay=0 source=default
+[OPTION] gnn_train.patience=999 source=call
+[OPTION] gnn_train.tolerance=0 source=call
+[OPTION] gnn_train.sampleCacheMb=2048 source=call
+[OPTION] gnn_train.useAsyncPrefetcher=true source=call
+[OPTION] gnn_train.useCudaStreams=false source=default
+[OPTION] gnn_train.prefetchNumWorkers=8 source=call
+[OPTION] gnn_train.prefetchQueueSize=8 source=call
+[OPTION] gnn_train.normalize=false source=call
+[OPTION] gnn_train.randomSeed=42 source=call
+[OPTION] gnn_train.outputDir=brazo_t50 source=call
+[OPTION] gnn_train.exportEmbeddings=false source=call
+[OPTION] gnn_train.writeProperty= source=default
+[OPTION] gnn_train.writeCoverage=all source=default
+[OPTION] gnn_train.inferenceBatchSize=0 source=default
+[OPTION] gnn_train.resumeFrom= source=default
+[OPTION] gnn_train.saveOnBestVal=true source=call
+[OPTION] gnn_train.saveFinal=true source=call
+[OPTION] gnn_train.profileLog= source=default
+[OPTION] gnn_train.readOnlyBench=false source=default
+[OPTION] gnn_train.trackTestAtBestVal=true source=call
+[OPTION] gnn_train.lrSchedule=cosine source=default
+[OPTION] gnn_train.noBlocks=unset source=default
+[OPTION] gnn_train.noSelfContained=unset source=default
+[OPTION] gnn_train.noPackedFull=unset source=default
+[ABLATION] MDB_GNN_L4_O_DIRECT=0 source=default
+[ABLATION] MDB_GNN_FUSED_ASSEMBLER=0 source=default
+[ABLATION] MDB_GNN_DIRECT_PINNED_ASSEMBLY=true source=default
+[ABLATION] MDB_GNN_DEVICE_SCATTER= source=default volatile=yes
+
+========================================================
+[TrainingLoop] STARTING TRAINING
+========================================================
+  device:           CUDA
+  start_epoch:      0
+  total_epochs:     50
+  patience:         999
+  train_batches:    1179
+  val_batches:      123
+  seed_best_val:    0
+  seed_patience:    0
+========================================================
+[TrainingLoop] prefetchNumWorkers=8 on the FourLevelStore path (per-worker DirectIoReader + pinned buffer enabled).
+[TrainingLoop] lr_schedule=cosine epoch=1/50  lr=1.0000e-03
+[TrainingLoop]   test@best_val(epoch 1)=0.5454
+[TrainingLoop] epoch=  1/50  loss=1.5922  val_acc=0.5707  best_val=0.5707  patience=0/999  epoch_t=53.3s  (train=40.3s val=4.7s)  total_t=53s  io_disk=38.60GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=2/50  lr=9.9901e-04
+[TrainingLoop]   test@best_val(epoch 2)=0.5889
+[TrainingLoop] epoch=  2/50  loss=1.2079  val_acc=0.6171  best_val=0.6171  patience=0/999  epoch_t=51.8s  (train=39.3s val=4.4s)  total_t=105s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=3/50  lr=9.9606e-04
+[TrainingLoop]   test@best_val(epoch 3)=0.6034
+[TrainingLoop] epoch=  3/50  loss=1.1371  val_acc=0.6296  best_val=0.6296  patience=0/999  epoch_t=51.8s  (train=39.2s val=4.5s)  total_t=157s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=4/50  lr=9.9114e-04
+[TrainingLoop]   test@best_val(epoch 4)=0.6216
+[TrainingLoop] epoch=  4/50  loss=1.0978  val_acc=0.6498  best_val=0.6498  patience=0/999  epoch_t=51.8s  (train=39.3s val=4.5s)  total_t=209s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=5/50  lr=9.8429e-04
+[TrainingLoop]   test@best_val(epoch 5)=0.6244
+[TrainingLoop] epoch=  5/50  loss=1.0715  val_acc=0.6515  best_val=0.6515  patience=0/999  epoch_t=51.8s  (train=39.3s val=4.5s)  total_t=260s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=6/50  lr=9.7553e-04
+[TrainingLoop]   test@best_val(epoch 6)=0.6287
+[TrainingLoop] epoch=  6/50  loss=1.0517  val_acc=0.6579  best_val=0.6579  patience=0/999  epoch_t=51.9s  (train=39.3s val=4.4s)  total_t=312s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=7/50  lr=9.6489e-04
+[TrainingLoop]   test@best_val(epoch 7)=0.6360
+[TrainingLoop] epoch=  7/50  loss=1.0362  val_acc=0.6660  best_val=0.6660  patience=0/999  epoch_t=51.8s  (train=39.3s val=4.4s)  total_t=364s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=8/50  lr=9.5241e-04
+[TrainingLoop]   test@best_val(epoch 8)=0.6385
+[TrainingLoop] epoch=  8/50  loss=1.0238  val_acc=0.6669  best_val=0.6669  patience=0/999  epoch_t=52.0s  (train=39.5s val=4.4s)  total_t=416s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=9/50  lr=9.3815e-04
+[TrainingLoop]   test@best_val(epoch 9)=0.6386
+[TrainingLoop] epoch=  9/50  loss=1.0122  val_acc=0.6694  best_val=0.6694  patience=0/999  epoch_t=51.8s  (train=39.2s val=4.5s)  total_t=468s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=10/50  lr=9.2216e-04
+[TrainingLoop]   test@best_val(epoch 10)=0.6394
+[TrainingLoop] epoch= 10/50  loss=1.0030  val_acc=0.6704  best_val=0.6704  patience=0/999  epoch_t=51.8s  (train=39.2s val=4.4s)  total_t=520s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=11/50  lr=9.0451e-04
+[TrainingLoop]   test@best_val(epoch 11)=0.6407
+[TrainingLoop] epoch= 11/50  loss=0.9943  val_acc=0.6706  best_val=0.6706  patience=0/999  epoch_t=51.8s  (train=39.3s val=4.4s)  total_t=571s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=12/50  lr=8.8526e-04
+[TrainingLoop]   test@best_val(epoch 12)=0.6437
+[TrainingLoop] epoch= 12/50  loss=0.9868  val_acc=0.6738  best_val=0.6738  patience=0/999  epoch_t=51.8s  (train=39.2s val=4.5s)  total_t=623s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=13/50  lr=8.6448e-04
+[TrainingLoop]   test@best_val(epoch 13)=0.6440
+[TrainingLoop] epoch= 13/50  loss=0.9805  val_acc=0.6749  best_val=0.6749  patience=0/999  epoch_t=51.8s  (train=39.3s val=4.5s)  total_t=675s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=14/50  lr=8.4227e-04
+[TrainingLoop]   test@best_val(epoch 14)=0.6466
+[TrainingLoop] epoch= 14/50  loss=0.9745  val_acc=0.6764  best_val=0.6764  patience=0/999  epoch_t=51.7s  (train=39.1s val=4.4s)  total_t=727s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=15/50  lr=8.1871e-04
+[TrainingLoop]   test@best_val(epoch 15)=0.6473
+[TrainingLoop] epoch= 15/50  loss=0.9685  val_acc=0.6783  best_val=0.6783  patience=0/999  epoch_t=51.8s  (train=39.3s val=4.4s)  total_t=779s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=16/50  lr=7.9389e-04
+[TrainingLoop]   test@best_val(epoch 16)=0.6486
+[TrainingLoop] epoch= 16/50  loss=0.9633  val_acc=0.6784  best_val=0.6784  patience=0/999  epoch_t=51.8s  (train=39.3s val=4.4s)  total_t=830s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=17/50  lr=7.6791e-04
+[TrainingLoop] epoch= 17/50  loss=0.9579  val_acc=0.6761  best_val=0.6784  patience=1/999  epoch_t=43.8s  (train=39.4s val=4.4s)  total_t=874s  io_disk=48.70GB
+[TrainingLoop] lr_schedule=cosine epoch=18/50  lr=7.4088e-04
+[TrainingLoop]   test@best_val(epoch 18)=0.6487
+[TrainingLoop] epoch= 18/50  loss=0.9539  val_acc=0.6799  best_val=0.6799  patience=0/999  epoch_t=51.8s  (train=39.2s val=4.4s)  total_t=926s  io_disk=38.60GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=19/50  lr=7.1289e-04
+[TrainingLoop] epoch= 19/50  loss=0.9492  val_acc=0.6770  best_val=0.6799  patience=1/999  epoch_t=43.6s  (train=39.2s val=4.4s)  total_t=970s  io_disk=48.70GB
+[TrainingLoop] lr_schedule=cosine epoch=20/50  lr=6.8406e-04
+[TrainingLoop]   test@best_val(epoch 20)=0.6485
+[TrainingLoop] epoch= 20/50  loss=0.9442  val_acc=0.6802  best_val=0.6802  patience=0/999  epoch_t=51.8s  (train=39.3s val=4.5s)  total_t=1021s  io_disk=38.60GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=21/50  lr=6.5451e-04
+[TrainingLoop]   test@best_val(epoch 21)=0.6507
+[TrainingLoop] epoch= 21/50  loss=0.9410  val_acc=0.6817  best_val=0.6817  patience=0/999  epoch_t=51.7s  (train=39.2s val=4.4s)  total_t=1073s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=22/50  lr=6.2434e-04
+[TrainingLoop]   test@best_val(epoch 22)=0.6506
+[TrainingLoop] epoch= 22/50  loss=0.9371  val_acc=0.6824  best_val=0.6824  patience=0/999  epoch_t=51.8s  (train=39.2s val=4.4s)  total_t=1125s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=23/50  lr=5.9369e-04
+[TrainingLoop]   test@best_val(epoch 23)=0.6509
+[TrainingLoop] epoch= 23/50  loss=0.9326  val_acc=0.6826  best_val=0.6826  patience=0/999  epoch_t=52.1s  (train=39.4s val=4.5s)  total_t=1177s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=24/50  lr=5.6267e-04
+[TrainingLoop] epoch= 24/50  loss=0.9289  val_acc=0.6803  best_val=0.6826  patience=1/999  epoch_t=43.7s  (train=39.3s val=4.4s)  total_t=1221s  io_disk=48.70GB
+[TrainingLoop] lr_schedule=cosine epoch=25/50  lr=5.3140e-04
+[TrainingLoop]   test@best_val(epoch 25)=0.6520
+[TrainingLoop] epoch= 25/50  loss=0.9260  val_acc=0.6830  best_val=0.6830  patience=0/999  epoch_t=52.0s  (train=39.3s val=4.5s)  total_t=1273s  io_disk=38.60GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=26/50  lr=5.0000e-04
+[TrainingLoop] epoch= 26/50  loss=0.9225  val_acc=0.6816  best_val=0.6830  patience=1/999  epoch_t=43.8s  (train=39.3s val=4.5s)  total_t=1316s  io_disk=48.70GB
+[TrainingLoop] lr_schedule=cosine epoch=27/50  lr=4.6860e-04
+[TrainingLoop] epoch= 27/50  loss=0.9187  val_acc=0.6790  best_val=0.6830  patience=2/999  epoch_t=43.9s  (train=39.4s val=4.4s)  total_t=1360s  io_disk=38.60GB
+[TrainingLoop] lr_schedule=cosine epoch=28/50  lr=4.3733e-04
+[TrainingLoop] epoch= 28/50  loss=0.9156  val_acc=0.6779  best_val=0.6830  patience=3/999  epoch_t=43.8s  (train=39.4s val=4.4s)  total_t=1404s  io_disk=38.60GB
+[TrainingLoop] lr_schedule=cosine epoch=29/50  lr=4.0631e-04
+[TrainingLoop] epoch= 29/50  loss=0.9128  val_acc=0.6790  best_val=0.6830  patience=4/999  epoch_t=43.7s  (train=39.3s val=4.5s)  total_t=1448s  io_disk=38.60GB
+[TrainingLoop] lr_schedule=cosine epoch=30/50  lr=3.7566e-04
+[TrainingLoop] epoch= 30/50  loss=0.9100  val_acc=0.6791  best_val=0.6830  patience=5/999  epoch_t=43.7s  (train=39.2s val=4.5s)  total_t=1492s  io_disk=38.60GB
+[TrainingLoop] lr_schedule=cosine epoch=31/50  lr=3.4549e-04
+[TrainingLoop] epoch= 31/50  loss=0.9066  val_acc=0.6756  best_val=0.6830  patience=6/999  epoch_t=43.6s  (train=39.2s val=4.5s)  total_t=1535s  io_disk=38.60GB
+[TrainingLoop] lr_schedule=cosine epoch=32/50  lr=3.1594e-04
+[TrainingLoop] epoch= 32/50  loss=0.9039  val_acc=0.6761  best_val=0.6830  patience=7/999  epoch_t=43.8s  (train=39.4s val=4.4s)  total_t=1579s  io_disk=38.60GB
+[TrainingLoop] lr_schedule=cosine epoch=33/50  lr=2.8711e-04
+[TrainingLoop] epoch= 33/50  loss=0.9018  val_acc=0.6797  best_val=0.6830  patience=8/999  epoch_t=43.7s  (train=39.3s val=4.4s)  total_t=1623s  io_disk=38.60GB
+[TrainingLoop] lr_schedule=cosine epoch=34/50  lr=2.5912e-04
+[TrainingLoop]   test@best_val(epoch 34)=0.6536
+[TrainingLoop] epoch= 34/50  loss=0.8993  val_acc=0.6831  best_val=0.6831  patience=0/999  epoch_t=51.9s  (train=39.3s val=4.5s)  total_t=1675s  io_disk=38.60GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=35/50  lr=2.3209e-04
+[TrainingLoop] epoch= 35/50  loss=0.8972  val_acc=0.6826  best_val=0.6831  patience=1/999  epoch_t=43.7s  (train=39.3s val=4.4s)  total_t=1718s  io_disk=48.70GB
+[TrainingLoop] lr_schedule=cosine epoch=36/50  lr=2.0611e-04
+[TrainingLoop]   test@best_val(epoch 36)=0.6556
+[TrainingLoop] epoch= 36/50  loss=0.8941  val_acc=0.6868  best_val=0.6868  patience=0/999  epoch_t=51.8s  (train=39.2s val=4.4s)  total_t=1770s  io_disk=38.60GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=37/50  lr=1.8129e-04
+[TrainingLoop]   test@best_val(epoch 37)=0.6562
+[TrainingLoop] epoch= 37/50  loss=0.8930  val_acc=0.6876  best_val=0.6876  patience=0/999  epoch_t=51.8s  (train=39.3s val=4.4s)  total_t=1822s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=38/50  lr=1.5773e-04
+[TrainingLoop]   test@best_val(epoch 38)=0.6583
+[TrainingLoop] epoch= 38/50  loss=0.8904  val_acc=0.6905  best_val=0.6905  patience=0/999  epoch_t=51.8s  (train=39.2s val=4.4s)  total_t=1874s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=39/50  lr=1.3552e-04
+[TrainingLoop] epoch= 39/50  loss=0.8888  val_acc=0.6901  best_val=0.6905  patience=1/999  epoch_t=43.7s  (train=39.3s val=4.4s)  total_t=1917s  io_disk=48.70GB
+[TrainingLoop] lr_schedule=cosine epoch=40/50  lr=1.1474e-04
+[TrainingLoop] epoch= 40/50  loss=0.8871  val_acc=0.6900  best_val=0.6905  patience=2/999  epoch_t=43.7s  (train=39.3s val=4.4s)  total_t=1961s  io_disk=38.60GB
+[TrainingLoop] lr_schedule=cosine epoch=41/50  lr=9.5492e-05
+[TrainingLoop] epoch= 41/50  loss=0.8853  val_acc=0.6891  best_val=0.6905  patience=3/999  epoch_t=43.7s  (train=39.2s val=4.5s)  total_t=2005s  io_disk=38.60GB
+[TrainingLoop] lr_schedule=cosine epoch=42/50  lr=7.7836e-05
+[TrainingLoop] epoch= 42/50  loss=0.8846  val_acc=0.6869  best_val=0.6905  patience=4/999  epoch_t=43.8s  (train=39.3s val=4.5s)  total_t=2049s  io_disk=38.60GB
+[TrainingLoop] lr_schedule=cosine epoch=43/50  lr=6.1847e-05
+[TrainingLoop] epoch= 43/50  loss=0.8830  val_acc=0.6876  best_val=0.6905  patience=5/999  epoch_t=43.7s  (train=39.2s val=4.5s)  total_t=2092s  io_disk=38.60GB
+[TrainingLoop] lr_schedule=cosine epoch=44/50  lr=4.7586e-05
+[TrainingLoop] epoch= 44/50  loss=0.8816  val_acc=0.6888  best_val=0.6905  patience=6/999  epoch_t=43.5s  (train=39.1s val=4.4s)  total_t=2136s  io_disk=38.60GB
+[TrainingLoop] lr_schedule=cosine epoch=45/50  lr=3.5112e-05
+[TrainingLoop] epoch= 45/50  loss=0.8812  val_acc=0.6886  best_val=0.6905  patience=7/999  epoch_t=43.6s  (train=39.2s val=4.4s)  total_t=2180s  io_disk=38.60GB
+[TrainingLoop] lr_schedule=cosine epoch=46/50  lr=2.4472e-05
+[TrainingLoop] epoch= 46/50  loss=0.8802  val_acc=0.6887  best_val=0.6905  patience=8/999  epoch_t=43.7s  (train=39.2s val=4.4s)  total_t=2223s  io_disk=38.60GB
+[TrainingLoop] lr_schedule=cosine epoch=47/50  lr=1.5708e-05
+[TrainingLoop] epoch= 47/50  loss=0.8797  val_acc=0.6895  best_val=0.6905  patience=9/999  epoch_t=43.9s  (train=39.5s val=4.5s)  total_t=2267s  io_disk=38.60GB
+[TrainingLoop] lr_schedule=cosine epoch=48/50  lr=8.8564e-06
+[TrainingLoop] epoch= 48/50  loss=0.8794  val_acc=0.6899  best_val=0.6905  patience=10/999  epoch_t=43.8s  (train=39.3s val=4.4s)  total_t=2311s  io_disk=38.60GB
+[TrainingLoop] lr_schedule=cosine epoch=49/50  lr=3.9426e-06
+[TrainingLoop] epoch= 49/50  loss=0.8783  val_acc=0.6900  best_val=0.6905  patience=11/999  epoch_t=43.8s  (train=39.3s val=4.5s)  total_t=2355s  io_disk=38.60GB
+[TrainingLoop] lr_schedule=cosine epoch=50/50  lr=9.8664e-07
+[TrainingLoop] epoch= 50/50  loss=0.8784  val_acc=0.6898  best_val=0.6905  patience=12/999  epoch_t=43.7s  (train=39.3s val=4.4s)  total_t=2398s  io_disk=38.60GB
+[TrainingLoop] EPOCHS COMPLETED — ran all 50 epochs without early-stop or convergence.
+  best_val_acc reached: 0.6905
+[gnn_train] disk traffic total=2202.75 GB (l3=0.00, l4=2202.75)  l3_amplification=0.000x
+[gnn_train] VRAM calib (measured): peak=13418MB L1=4120MB reserve=9298MB total_vram=15831MB => recommended l1CacheMb=5253
+[MEMORY] after=gnn_train rss_anon_mb=10062.2 vm_swap_mb=0.0 heap_arena_mb=16742.8 heap_free_mb=15730.2 heap_mmap_mb=7418.6 cuda_device_reserved_mb=13692.0 cuda_device_allocated_mb=16.2 cuda_host_reserved_mb=0.0 cuda_host_allocated_mb=0.0 pools_resident_mb=4096.0 pool_versioned_mb=3072.0 pool_private_mb=0.0 pool_string_static_mb=0.0 pool_string_dynamic_mb=0.0 pool_tensor_static_mb=1024.0 pool_tensor_dynamic_mb=0.0 trim=yes cuda_release=yes rss_anon_after_mb=6481.6 vm_swap_after_mb=0.0 release_ms=167.9
+
+Worker 1 results: 1
+Parser    : 19.2482 ms
+Optimizer : 0.019576 ms
+Execution : 2.42507e+06 ms
+Shutting down server...
+
+Server shutdown

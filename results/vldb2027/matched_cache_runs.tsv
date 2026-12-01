@@ -1,0 +1,34 @@
+# Backs: the epoch of the final system with DiskGNN's feature cache (Section 'Comparison to DiskGNN'). One row
+# per call on ogbn-papers100M, each in a fresh server with the page cache dropped, inside a systemd scope with
+# MemoryMax=28G and MemorySwapMax=0, over the sample of the first run.
+# cache:
+#   diskgnn_default_5gb   the feature store is rebuilt with 2 GB on the GPU and 3 GB of host memory (cache_options),
+#                         DiskGNN's default; then two 7-epoch training runs over it
+#   millenniumai_default  two 7-epoch training runs over the store with the default caches of the final system
+#                         (4,120 MiB on the GPU and 4,096 MiB of host memory)
+# Figures: with DiskGNN's cache the training part of epochs 2 to 5 takes 51.01 s (50.98 and 51.05); the seven DiskGNN runs
+# dv_r04 to dv_r10 of diskgnn_runs.tsv (50 epochs, read_bytes_usb = 0) take 53.21 s on the same clock
+# (epoch_mean_2_to_5_s). With its own default caches the final system takes 39.31 s (39.27 and 39.35).
+# Columns:
+#   run: run identifier; log_dir holds its raw logs
+#   stage: feature_store (gnn_build_feature_store) or training (gnn_train)
+#   cache: see above
+#   campaign, binary_sha256, source_commit, memory_max, swap_max, server_env: as in variance_runs.tsv
+#   cache_options: the cache options of the call
+#   call_wall_s: wall time of the call as the client measured it, seconds
+#   build_time_ms, l1_nodes, l2_nodes, gpu_cache_mb, cpu_cache_mb: YIELD of gnn_build_feature_store
+#   epochs, train_seconds: YIELD ranEpochs, trainSeconds of gnn_train
+#   epoch_train_mean_2_to_5_s, epoch_train_mean_2_to_E_s: mean of the train= part of those epochs, without
+#             validation
+#   l1_hit_ratio, l2_hit_ratio, l3_reads, l4_reads, peak_vram_mib_reported: YIELD of gnn_train
+#   peak_rss_anon_mib, peak_swap_mib: largest anonymous resident memory and swap use of the server, MiB
+#   read_bytes_data_disk: bytes read from the NVMe drive that holds the database during the run
+#   read_bytes_usb: bytes read from the two USB drives of the machine
+#   exit_code: 0 when the call ended well
+#   log_dir: folder of this repository with the raw logs of the run
+run	stage	cache	campaign	binary_sha256	source_commit	memory_max	swap_max	server_env	cache_options	call_wall_s	build_time_ms	l1_nodes	l2_nodes	gpu_cache_mb	cpu_cache_mb	epochs	train_seconds	epoch_train_mean_2_to_5_s	epoch_train_mean_2_to_E_s	l1_hit_ratio	l2_hit_ratio	l3_reads	l4_reads	peak_vram_mib_reported	peak_rss_anon_mib	peak_swap_mib	read_bytes_data_disk	read_bytes_usb	exit_code	log_dir
+m5_f	feature_store	diskgnn_default_5gb	2026-10-28-head-mdb5	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	30114e31ea48ba3fb770f78c84d94ed916e140de	28G	0	MDB_BENCHMARK=1,MDB_FORCE_CPU_SORT=1,MDB_GNN_FREEZE_NODE_COUNTS=1	autoCache:false,gpu_budget_mb:1907,cpu_budget_mb:2861	1172.235	1167575	3905536	5859328	1936	2905										9841	0	123023572992	0	0	results/vldb2027/logs/matched_cache/m5_f
+m5_t7a	training	diskgnn_default_5gb	2026-10-28-head-mdb5	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	30114e31ea48ba3fb770f78c84d94ed916e140de	28G	0	MDB_BENCHMARK=1,MDB_FORCE_CPU_SORT=1,MDB_GNN_FREEZE_NODE_COUNTS=1		524.175						7	502.874	50.975	51.017	0.7001	0.1778	0	1635948712	9993	8064	0	1132758691840	0	0	results/vldb2027/logs/matched_cache/m5_t7a
+m5_t7b	training	diskgnn_default_5gb	2026-10-28-head-mdb5	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	30114e31ea48ba3fb770f78c84d94ed916e140de	28G	0	MDB_BENCHMARK=1,MDB_FORCE_CPU_SORT=1,MDB_GNN_FREEZE_NODE_COUNTS=1		525.355						7	503.219	51.050	51.083	0.7001	0.1778	0	1635948712	10076	8306	0	1133413699584	0	0	results/vldb2027/logs/matched_cache/m5_t7b
+r6_t7a	training	millenniumai_default	2026-10-28-head-mdb5	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	30114e31ea48ba3fb770f78c84d94ed916e140de	28G	0	MDB_BENCHMARK=1,MDB_FORCE_CPU_SORT=1,MDB_GNN_FREEZE_NODE_COUNTS=1		389.162						7	363.363	39.275	39.333	0.8545	0.0914	0	724891986	13109	7899	0	14441611264	0	0	results/vldb2027/logs/matched_cache/r6_t7a
+r6_t7b	training	millenniumai_default	2026-10-28-head-mdb5	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	30114e31ea48ba3fb770f78c84d94ed916e140de	28G	0	MDB_BENCHMARK=1,MDB_FORCE_CPU_SORT=1,MDB_GNN_FREEZE_NODE_COUNTS=1		389.966						7	364.092	39.350	39.350	0.8545	0.0914	0	724891986	13389	7807	0	14442295296	0	0	results/vldb2027/logs/matched_cache/r6_t7b

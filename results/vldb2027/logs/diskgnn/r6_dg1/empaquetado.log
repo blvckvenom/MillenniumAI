@@ -1,0 +1,32 @@
+Namespace(device=0, dataset='ogbn-papers100M', batchsize=1024, fanout='10,15,20', store_path='/mnt/data_disk/bfuentes/campana-7jdo/diskgnn/offgs_dataset', feat_cache_size=8615100416.0, ratio=1.0, blowup=-1.0, log='logs/pack_decompose_mapreduce.csv')
+Memory Occupation: 0.4422416687011719 GB
+/home/bfuentes/Desktop/DiskGNN/DiskGNN/examples/batched_packing.py:159: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  node_counts = torch.load(f"{subg_dir}/node_counts.pt").cpu()
+/home/bfuentes/Desktop/DiskGNN/DiskGNN/examples/batched_packing.py:160: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  sorted_idx = torch.load(f"{subg_dir}/meta_node_popularity.pt").cpu()
+/home/bfuentes/miniconda3/envs/pytorch2/lib/python3.11/site-packages/offgs/dataset.py:39: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  return torch.load(self.split_idx_path)
+#Cached Entries: 16826368 / 111059956 Ratio: 0.15150706524681137 Access Cache Ratio: 0.9527857287306362
+Search Time: 0.000 s
+Segment Size: 1179, Disk Cache Num: 0
+Num Segments: 1, Segment Size: 1179
+  0%|                                                                         | 0/1 [00:00<?, ?it/s]/home/bfuentes/Desktop/DiskGNN/DiskGNN/examples/batched_packing.py:232: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  input_nodes_list.append(torch.load(f"{subg_dir}/in-nid-{bid}.pt"))
+100%|█████████████████████████████████████████████████████████████████| 1/1 [00:40<00:00, 40.96s/it]100%|█████████████████████████████████████████████████████████████████| 1/1 [00:40<00:00, 40.97s/it]
+  0%|                                                                         | 0/1 [00:00<?, ?it/s]100%|█████████████████████████████████████████████████████████████████| 1/1 [00:24<00:00, 24.62s/it]100%|█████████████████████████████████████████████████████████████████| 1/1 [00:24<00:00, 24.63s/it]
+partition 0 done, sliced feature num: 8265985
+  0%|                                                                         | 0/1 [00:00<?, ?it/s]100%|█████████████████████████████████████████████████████████████████| 1/1 [00:07<00:00,  7.48s/it]100%|█████████████████████████████████████████████████████████████████| 1/1 [00:07<00:00,  7.48s/it]
+partition 1 done, sliced feature num: 19978515
+  0%|                                                                         | 0/1 [00:00<?, ?it/s]100%|█████████████████████████████████████████████████████████████████| 1/1 [00:09<00:00,  9.41s/it]100%|█████████████████████████████████████████████████████████████████| 1/1 [00:09<00:00,  9.50s/it]
+partition 2 done, sliced feature num: 31987449
+  0%|                                                                         | 0/1 [00:00<?, ?it/s]100%|█████████████████████████████████████████████████████████████████| 1/1 [00:15<00:00, 15.59s/it]100%|█████████████████████████████████████████████████████████████████| 1/1 [00:15<00:00, 15.59s/it]
+partition 3 done, sliced feature num: 44958618
+  0%|                                                                         | 0/1 [00:00<?, ?it/s]100%|█████████████████████████████████████████████████████████████████| 1/1 [00:13<00:00, 13.33s/it]100%|█████████████████████████████████████████████████████████████████| 1/1 [00:13<00:00, 13.33s/it]
+partition 4 done, sliced feature num: 51644325
+  0%|                                                                         | 0/1 [00:00<?, ?it/s]100%|█████████████████████████████████████████████████████████████████| 1/1 [00:07<00:00,  7.30s/it]100%|█████████████████████████████████████████████████████████████████| 1/1 [00:07<00:00,  7.30s/it]
+partition 5 done, sliced feature num: 60048505
+  0%|                                                                         | 0/1 [00:00<?, ?it/s]100%|█████████████████████████████████████████████████████████████████| 1/1 [00:02<00:00,  2.18s/it]100%|█████████████████████████████████████████████████████████████████| 1/1 [00:02<00:00,  2.18s/it]
+partition 6 done, sliced feature num: 62712544
+  0%|                                                                         | 0/1 [00:00<?, ?it/s]100%|█████████████████████████████████████████████████████████████████| 1/1 [00:08<00:00,  8.64s/it]100%|█████████████████████████████████████████████████████████████████| 1/1 [00:08<00:00,  8.65s/it]
+partition 7 done, sliced feature num: 69713744
+end of feature packingInit Cache Time: 56.534	Cal Counts Time: 11.138	Build Disk Cache Time: 0.000	Build Bipartite Graph Time: 0.000	Cal MinHash Time: 0.000	Reorder Time: 0.000	Load Disk Cache Time: 0.000	Save Disk Cache Time: 0.000	Cal Cold Nodes Time: 7.238	Load Packed Feats Time: 67.883	Save Meta Data Time: 24.229	Save Packed Feats Time: 20.583	Total Time: 188.768

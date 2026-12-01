@@ -1,0 +1,18 @@
+[FourLevelStore] T+0.0s build() start
+[FourLevelStore] T+1.5s L1 GpuCache::build start (2449029 nodes)
+[FourLevelStore] T+5.2s L1 GpuCache::build done
+[FourLevelStore] T+5.2s L2 CpuCache::build start (0 nodes)
+[FourLevelStore] T+5.2s L2 CpuCache::build done
+[FourLevelStore] T+5.2s L3 MinHash build_access_graph start
+[FourLevelStore] T+12.5s L3 MinHash compute_permutation start
+[FourLevelStore] T+12.7s L3 MinHash compute_permutation done
+[FourLevelStore] T+12.7s L3 FeatureMatrix::create_reordered start
+[FourLevelStore] T+21.8s L3 FeatureMatrix::create_reordered done
+[FourLevelStore] T+21.8s L3 RowMapping::create start
+[FourLevelStore] T+21.8s L3 RowMapping::create done
+[FourLevelStore] T+21.8s L4 packed_slim start
+[FourLevelStore] T+22.0s L4 packed_slim: partitioned sequential-scan path
+[FourLevelStore] T+53.3s L4 packed_slim done, fsync_directory next
+[FourLevelStore] T+53.4s L4 fsync_directory done
+[FourLevelStore] T+53.4s addr_tables start
+[FourLevelStore] T+70.3s addr_tables done

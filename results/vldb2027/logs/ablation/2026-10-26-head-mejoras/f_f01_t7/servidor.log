@@ -1,0 +1,49 @@
+Initializing GQL Model...
+
+Failed to load HnswIndex "p100m_emb": Could not read index file
+-------------------------------------
+GQL Catalog:
+  Nodes:                111059956
+  Edges:                1615685872
+     Directed:          1615685872
+     Undirected:        0
+  Node Labels:          111059956
+  Edge Labels:          1615685872
+  Node Properties:      334726650
+  Edge Properties:      0
+  Distinct Node Labels: 1
+  Distinct Edge Labels: 1
+  Distinct Node Keys:   4
+  Distinct Edge Keys:   0
+  GNN Features:         1 registered
+    - node_features
+-------------------------------------
+
+Server started
+
+MillenniumDB HTTP/WebSocket server listening on http://localhost:7951
+
+To terminate the server, press Ctrl+C
+[ABLATION] MDB_GQL_LITERAL_SIMPLIFICATION=true source=default
+
+Worker 0 results: 1
+Parser    : 6.23745 ms
+Optimizer : 0.252759 ms
+Execution : 0.436477 ms
+[ABLATION] MDB_PROCEDURE_MEMORY_REPORT=true source=default
+[ABLATION] MDB_PROCEDURE_MALLOC_TRIM=true source=default
+[ABLATION] MDB_PROCEDURE_RELEASE_CUDA_CACHES=true source=default
+[MEMORY] after=gnn_train rss_anon_mb=1825.2 vm_swap_mb=0.0 heap_arena_mb=68.7 heap_free_mb=1.0 heap_mmap_mb=7353.0 cuda_device_reserved_mb=0.0 cuda_device_allocated_mb=0.0 cuda_host_reserved_mb=0.0 cuda_host_allocated_mb=0.0 pools_resident_mb=1024.1 pool_versioned_mb=0.1 pool_private_mb=0.0 pool_string_static_mb=0.0 pool_string_dynamic_mb=0.0 pool_tensor_static_mb=1024.0 pool_tensor_dynamic_mb=0.0 trim=yes cuda_release=yes rss_anon_after_mb=1825.3 vm_swap_after_mb=0.0 release_ms=0.0
+
+Worker 7 Unexpected Exception: gnn_train requires a pre-built FourLevelStore (DiskGNN feature store).
+Store metadata not found at: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras/f_f01/db/gnn_features/node_features_store.meta
+Run: CALL gnn_build_feature_store('dedup_20_15_10', 'node_features', {gpu_budget_mb: <N>, cpu_budget_mb: <M>})
+before calling gnn_train.
+
+Worker 7 Procedure error: gnn_train requires a pre-built FourLevelStore (DiskGNN feature store).
+Store metadata not found at: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras/f_f01/db/gnn_features/node_features_store.meta
+Run: CALL gnn_build_feature_store('dedup_20_15_10', 'node_features', {gpu_budget_mb: <N>, cpu_budget_mb: <M>})
+before calling gnn_train.
+Shutting down server...
+
+Server shutdown

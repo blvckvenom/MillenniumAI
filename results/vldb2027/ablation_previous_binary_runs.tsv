@@ -1,0 +1,288 @@
+# These rows come from the main campaign of 2026-10-19 (campaign 2026-10-19-7jdo-p100m), which ran four binaries.
+# The version column of ablation_previous_binary_runs.tsv says which one each run used:
+#   submission                the binary before the final one,
+#                             SHA-256 04e116697657a6e1fc60f320a8a4c5730e0e4409f7441d59b38095bf5e7b845b
+#   submission (second build) the same code built again,
+#                             SHA-256 e6a8d70b77cbc4a42b36259b30e5c183c2ea4eaa6f9dbce02a35a6fdff91abab
+#   workshop                  the code of the workshop paper,
+#                             SHA-256 9aaab7a364c62f4e16fa7506337b31e1f14f5964ad53db22a3d1c8a01d47f1ea
+#   workshop (second build)   that code built again,
+#                             SHA-256 206b59c7e62829e54a3a8caa5257371f732f94859b7b2bf3aab6281ab12395f1
+# The final binary of the other files is the 'submission' code plus the improvements measured in ablation.tsv, which
+# also measures on the final binary the arms P03, P04, P05, P07, P08, P13, S06, F11, T01, T02, T03a and T03b. In
+# ablation_previous_binary.tsv, 'HEAD' means the earlier 'submission' binary. The scope each run ran in is in the
+# alcance keys of the resumen.txt of its log folder, where the run recorded it.
+# Run identifiers: 59 identifiers of ablation_previous_binary_runs.tsv are also used in ablation_runs.tsv for other
+# runs, made a week or more later with the final binary; 22 of them name runs that started in both files (among them
+# f_b1, f_full, m_s06, p_b01 to p_b06, p_p03_r1, p_p08, t_b1 to t_b3 and t_t03a). A run is identified by its campaign
+# and its identifier together, never by the identifier alone. The logs of the runs of these files are in
+# results/vldb2027/logs/ablation_previous_binary/<run>/ and each one states its binary, except the DiskGNN rows
+# (stage diskgnn), whose logs are in results/vldb2027/logs/diskgnn/<run>/ (d_debug has none), the Cora rehearsal
+# (block I), whose logs are not published, and r3_amw, which left none.
+# When an arm has one run, its interval takes the spread from the bases. Arms that were not viable or failed are
+# kept with their verdict.
+# Table 'tab:ablation', the runs behind it: one row per stage run of the ablation queue, bases included.
+# Block K runs every stage in one server (stage 'chain'), so its metric columns are empty here; its per-stage
+# times and memory are in ablation_chain_runs.tsv.
+# r3_amw and r3_amw_rep: r3_amw, the workshop chain of block R3 in the main campaign, did not start (exit 4, no log).
+# r3_amw_rep is its repeat, run on 2026-10-21 in a campaign of its own (2026-10-19-7jdo-p100m-r3) with the same
+# workshop binary: 50 epochs, test_acc_at_best_val 0.6580, best_val_acc 0.6895 at epoch 37 (zero-based). Its log
+# folder is logs/ablation_previous_binary/r3_amw_rep/; inside it the run is still named r3_amw.
+# Columns:
+#   run: run identifier
+#   block: block of the queue; an arm is compared only with bases of its block
+#   dataset: ogbn-papers100M, or Cora for the rehearsal of the queue
+#   stage: P projection, C sidecars, S sampling, F feature store, T training, W write-back, chain (one server for all stages)
+#   version: submission, submission (second build), workshop or workshop (second build), see the note above; '-' in
+#     the DiskGNN rows (stage diskgnn), which ran DiskGNN and no MillenniumAI binary
+#   switches: what the run changed from the defaults ('-' for a base run)
+#   status: ok, not_run (not launched: a sequential look the stopping rule did not ask for, or i_w04_head, which the
+#     rehearsal of this campaign did not reach), skipped, not_viable, failed
+#   class: valid, not_measured, not_viable_in_memory, not_viable_time_cap (cut at three times its estimate), infrastructure_failure or diskgnn_failed
+#     i_t_head, i_t_amw, i_t_alcance and i_t_memmax (Cora rehearsal) ended well (status ok), but they train two
+#     epochs and the server log prints the training time of the second as 0.0 s, so the metric has no positive
+#     value and the analysis classes them infrastructure_failure. z15_t1 is a one-epoch probe with a 15 GB cache:
+#     it has no epochs 2 to E, so its value_s is empty although it is valid.
+#   metric: stage_s (the stage's own time), epoch_mean_2_to_E_s, call_wall_s or calls_wall_s; call_wall_s and
+#     calls_wall_s are the server time of the call(s), the Parser, Optimizer and Execution times of servidor.log,
+#     0.1 to 0.2 s below the wall time the client measured
+#   value_s: the metric, seconds
+#   peak_rss_anon_mib: largest anonymous resident memory of the server during the run, MiB
+#   test_acc_at_best_val: test accuracy at the epoch with the best validation accuracy (gnn_train YIELD testAccuracyAtBestVal); training runs only
+#   best_val_acc: best validation accuracy over the epochs (YIELD bestValAccuracy); training runs only
+#   best_val_epoch: epoch of the best validation accuracy, ZERO-BASED, as gnn_train reports it in YIELD bestValEpoch (the server log and the checkpoint metadata number epochs from 1, so they show this value + 1); empty when the record does not keep it; training runs only
+run	block	dataset	stage	version	switches	status	class	metric	value_s	peak_rss_anon_mib	test_acc_at_best_val	best_val_acc	best_val_epoch
+i_p_head	I	Cora	P	submission	-	ok	valid	stage_s	0.016	830			
+i_c_head	I	Cora	C	submission	-	ok	valid	calls_wall_s	0.037	830			
+i_s_head	I	Cora	S	submission	-	ok	valid	stage_s	0.267	830			
+i_f_head	I	Cora	F	submission	-	ok	valid	stage_s	0.323	830			
+i_t_head	I	Cora	T	submission	-	ok	infrastructure_failure	epoch_mean_2_to_E_s		1586	0.306	0.364	0
+i_w_head	I	Cora	W	submission	-	ok	valid	call_wall_s	0.65	1450			
+i_w04_head	I	Cora	W	submission	-	not_run	not_measured	call_wall_s					
+i_s_amw	I	Cora	S	workshop	v=amw	ok	valid	stage_s	0.273	830			
+i_f_amw	I	Cora	F	workshop	v=amw	ok	valid	stage_s	0.362	839			
+i_t_amw	I	Cora	T	workshop	v=amw	ok	infrastructure_failure	epoch_mean_2_to_E_s		1610	0.306	0.364	0
+i_t_alcance	I	Cora	T	submission	-	ok	infrastructure_failure	epoch_mean_2_to_E_s		1568	0.306	0.364	0
+i_t_memmax	I	Cora	T	submission	-	ok	infrastructure_failure	epoch_mean_2_to_E_s		1590	0.306	0.364	0
+i_cadena	I	Cora	chain	submission	-	ok	valid			1832			
+i_cadena_amw	I	Cora	chain	workshop	v=amw	ok	valid			1621			
+p_b01	P	ogbn-papers100M	P	submission	-	ok	valid	stage_s	641.975	24372			
+p_amw_a_r1	P	ogbn-papers100M	P	workshop	v=amw	ok	valid	stage_s	1964.681	22854			
+p_apagadas_r1	P	ogbn-papers100M	P	submission	MDB_PROJECTION_GATE_STREAMS=0,MDB_PROJECTION_INDEX_BUILD_THREADS=1,MDB_PROJECTION_MERGE_TREE=heap,MDB_PROJECTION_NODE_MEMBERSHIP=binary,MDB_PROJECTION_SORTED_SPILL=0	ok	valid	stage_s	1993.507	24175			
+p_b02	P	ogbn-papers100M	P	submission	-	ok	valid	stage_s	660.909	24351			
+p_p04_r1	P	ogbn-papers100M	P	submission	MDB_PROJECTION_SORTED_SPILL=0	ok	valid	stage_s	1146.877	24338			
+p_p07_r1	P	ogbn-papers100M	P	submission	MDB_PROJECTION_NODE_MEMBERSHIP=binary	ok	valid	stage_s	1314.982	24407			
+p_b03	P	ogbn-papers100M	P	submission	-	ok	valid	stage_s	669.673	24501			
+p_p03_r1	P	ogbn-papers100M	P	submission	MDB_PROJECTION_GATE_STREAMS=0	ok	valid	stage_s	690.654	24179			
+p_p05_r1	P	ogbn-papers100M	P	submission	MDB_PROJECTION_INDEX_BUILD_THREADS=1	ok	valid	stage_s	773.312	24248			
+p_b04	P	ogbn-papers100M	P	submission	-	ok	valid	stage_s	641.85	24231			
+p_p06_r1	P	ogbn-papers100M	P	submission	MDB_PROJECTION_MERGE_TREE=heap	ok	valid	stage_s	663.482	24412			
+p_p08	P	ogbn-papers100M	P	submission	MDB_PROJECTION_NO_LEAF_COMPRESSION=1	ok	valid	stage_s	848.694	24651			
+p_p08_c	P	ogbn-papers100M	C	submission	MDB_PROJECTION_NO_LEAF_COMPRESSION=1	ok	valid	calls_wall_s	1041.454	11422			
+p_b05	P	ogbn-papers100M	P	submission	-	ok	valid	stage_s	666.295	23052			
+p_p13	P	ogbn-papers100M	P	submission	indexSet:'ALL'	ok	valid	stage_s	1075.46	23244			
+p_head_b2	P	ogbn-papers100M	P	submission (second build)	v=head_b2	ok	valid	stage_s	669.858	24361			
+p_b06	P	ogbn-papers100M	P	submission	-	ok	valid	stage_s	675.33	24497			
+p_amw_b2	P	ogbn-papers100M	P	workshop (second build)	v=amw_b2	ok	valid	stage_s	1963.74	24038			
+p_amw_a_r2	P	ogbn-papers100M	P	workshop	v=amw	ok	valid	stage_s	1992.159	24044			
+p_b07	P	ogbn-papers100M	P	submission	-	ok	valid	stage_s	649.009	24494			
+p_apagadas_r2	P	ogbn-papers100M	P	submission	MDB_PROJECTION_GATE_STREAMS=0,MDB_PROJECTION_INDEX_BUILD_THREADS=1,MDB_PROJECTION_MERGE_TREE=heap,MDB_PROJECTION_NODE_MEMBERSHIP=binary,MDB_PROJECTION_SORTED_SPILL=0	ok	valid	stage_s	1928.118	24186			
+p_p04_r2	P	ogbn-papers100M	P	submission	MDB_PROJECTION_SORTED_SPILL=0	ok	valid	stage_s	1109.528	24321			
+p_b08	P	ogbn-papers100M	P	submission	-	ok	valid	stage_s	626.763	24265			
+p_p07_r2	P	ogbn-papers100M	P	submission	MDB_PROJECTION_NODE_MEMBERSHIP=binary	ok	valid	stage_s	1317.372	24443			
+p_p03_r2	P	ogbn-papers100M	P	submission	MDB_PROJECTION_GATE_STREAMS=0	ok	valid	stage_s	675.634	24591			
+p_b09	P	ogbn-papers100M	P	submission	-	ok	valid	stage_s	662.985	24428			
+p_p05_r2	P	ogbn-papers100M	P	submission	MDB_PROJECTION_INDEX_BUILD_THREADS=1	ok	valid	stage_s	743.082	24166			
+p_p06_r2	P	ogbn-papers100M	P	submission	MDB_PROJECTION_MERGE_TREE=heap	ok	valid	stage_s	677.324	24426			
+p_b10	P	ogbn-papers100M	P	submission	-	ok	valid	stage_s	680.697	23398			
+p_bench0	P	ogbn-papers100M	P	submission	MDB_BENCHMARK=0	ok	valid	stage_s	666.969	24426			
+p_b11	P	ogbn-papers100M	P	submission	-	ok	valid	stage_s	674.185	24450			
+p_amw_a_m3	P	ogbn-papers100M	P	workshop	v=amw	not_run	not_measured	stage_s					
+p_amw_a_m3_b	P	ogbn-papers100M	P	submission	-	not_run	not_measured	stage_s					
+p_apagadas_m3	P	ogbn-papers100M	P	submission	MDB_PROJECTION_GATE_STREAMS=0,MDB_PROJECTION_INDEX_BUILD_THREADS=1,MDB_PROJECTION_MERGE_TREE=heap,MDB_PROJECTION_NODE_MEMBERSHIP=binary,MDB_PROJECTION_SORTED_SPILL=0	not_run	not_measured	stage_s					
+p_apagadas_m3_b	P	ogbn-papers100M	P	submission	-	not_run	not_measured	stage_s					
+p_p04_m3	P	ogbn-papers100M	P	submission	MDB_PROJECTION_SORTED_SPILL=0	not_run	not_measured	stage_s					
+p_p04_m3_b	P	ogbn-papers100M	P	submission	-	not_run	not_measured	stage_s					
+p_p07_m3	P	ogbn-papers100M	P	submission	MDB_PROJECTION_NODE_MEMBERSHIP=binary	not_run	not_measured	stage_s					
+p_p07_m3_b	P	ogbn-papers100M	P	submission	-	not_run	not_measured	stage_s					
+p_p03_m3	P	ogbn-papers100M	P	submission	MDB_PROJECTION_GATE_STREAMS=0	ok	valid	stage_s	716.832	24061			
+p_p03_m3_b	P	ogbn-papers100M	P	submission	-	ok	valid	stage_s	668.739	24287			
+p_p05_m3	P	ogbn-papers100M	P	submission	MDB_PROJECTION_INDEX_BUILD_THREADS=1	not_run	not_measured	stage_s					
+p_p05_m3_b	P	ogbn-papers100M	P	submission	-	not_run	not_measured	stage_s					
+p_p06_m3	P	ogbn-papers100M	P	submission	MDB_PROJECTION_MERGE_TREE=heap	ok	valid	stage_s	678.067	24358			
+p_p06_m3_b	P	ogbn-papers100M	P	submission	-	ok	valid	stage_s	671.32	24429			
+p_p08_m2	P	ogbn-papers100M	P	submission	MDB_PROJECTION_NO_LEAF_COMPRESSION=1	not_run	not_measured	stage_s					
+p_p08_m2_b	P	ogbn-papers100M	P	submission	-	not_run	not_measured	stage_s					
+p_p13_m2	P	ogbn-papers100M	P	submission	indexSet:'ALL'	not_run	not_measured	stage_s					
+p_p13_m2_b	P	ogbn-papers100M	P	submission	-	not_run	not_measured	stage_s					
+p_head_b2_m2	P	ogbn-papers100M	P	submission (second build)	v=head_b2	ok	valid	stage_s	661.013	24448			
+p_head_b2_m2_b	P	ogbn-papers100M	P	submission	-	ok	valid	stage_s	664.993	24433			
+p_amw_b2_m2	P	ogbn-papers100M	P	workshop (second build)	v=amw_b2	ok	valid	stage_s	2001.595	22170			
+p_amw_b2_m2_b	P	ogbn-papers100M	P	submission	-	ok	valid	stage_s	669.127	24428			
+p_bench0_m2	P	ogbn-papers100M	P	submission	MDB_BENCHMARK=0	ok	valid	stage_s	659.077	22904			
+p_bench0_m2_b	P	ogbn-papers100M	P	submission	-	ok	valid	stage_s	678.079	22817			
+p_p08_m3	P	ogbn-papers100M	P	submission	MDB_PROJECTION_NO_LEAF_COMPRESSION=1	not_run	not_measured	stage_s					
+p_p08_m3_b	P	ogbn-papers100M	P	submission	-	not_run	not_measured	stage_s					
+p_p13_m3	P	ogbn-papers100M	P	submission	indexSet:'ALL'	not_run	not_measured	stage_s					
+p_p13_m3_b	P	ogbn-papers100M	P	submission	-	not_run	not_measured	stage_s					
+p_head_b2_m3	P	ogbn-papers100M	P	submission (second build)	v=head_b2	ok	valid	stage_s	672.295	24502			
+p_head_b2_m3_b	P	ogbn-papers100M	P	submission	-	ok	valid	stage_s	646.451	24406			
+p_amw_b2_m3	P	ogbn-papers100M	P	workshop (second build)	v=amw_b2	ok	valid	stage_s	1997.629	22912			
+p_amw_b2_m3_b	P	ogbn-papers100M	P	submission	-	ok	valid	stage_s	658.575	24340			
+p_bench0_m3	P	ogbn-papers100M	P	submission	MDB_BENCHMARK=0	ok	valid	stage_s	655.358	24348			
+p_bench0_m3_b	P	ogbn-papers100M	P	submission	-	ok	valid	stage_s	670.846	23338			
+c_head	C	ogbn-papers100M	C	submission	-	ok	valid	calls_wall_s	732.857	11566			
+c_amw	C	ogbn-papers100M	C	workshop	v=amw	ok	valid	calls_wall_s	680.418	11193			
+z5_f	Z	ogbn-papers100M	F	submission	-	ok	valid	stage_s	1533.843	6978			
+z5_t7a	Z	ogbn-papers100M	T	submission	-	ok	valid	epoch_mean_2_to_E_s	52.98333	7976	0.6353236	0.6626672	6
+z5_t7b	Z	ogbn-papers100M	T	submission	-	ok	valid	epoch_mean_2_to_E_s	53.1	8297	0.6356036	0.6623638	6
+z15_f	Z	ogbn-papers100M	F	submission	-	ok	valid	stage_s	827.705	13172			
+z15_t1	Z	ogbn-papers100M	T	submission	-	ok	valid	epoch_mean_2_to_E_s		8391	0.5465853	0.5715962	0
+k_head	K	ogbn-papers100M	chain	submission	-	ok	valid			23483			
+e_pred	E	ogbn-papers100M	W	submission	-	ok	valid	call_wall_s	470.697	7000			
+e_w03	E	ogbn-papers100M	W	submission	MDB_GNN_WRITER_LAZY_TOPOLOGY=0	ok	valid	call_wall_s	456.395	7690			
+e_w04	E	ogbn-papers100M	W	submission	-	ok	valid	call_wall_s	0.129	3729			
+s1_h42_s	S1	ogbn-papers100M	S	submission	-	ok	valid	stage_s	639.778	10942			
+s1_h42_f	S1	ogbn-papers100M	F	submission	-	ok	valid	stage_s	1887.913	9660			
+s1_h42_t50	S1	ogbn-papers100M	T	submission	-	ok	valid	epoch_mean_2_to_E_s	39.39796	7716	0.656939	0.6896579	38
+s1_h42_t17	S1	ogbn-papers100M	T	submission	lrSchedule:''	ok	valid	epoch_mean_2_to_E_s	39.37959	8037	0.6528707	0.6840458	36
+s1_a42_s	S1	ogbn-papers100M	S	workshop	v=amw	ok	valid	stage_s	658.856	11005			
+s1_a42_f	S1	ogbn-papers100M	F	workshop	v=amw	ok	valid	stage_s	1783.206	10391			
+s1_a42_t50	S1	ogbn-papers100M	T	workshop	v=amw	ok	valid	epoch_mean_2_to_E_s	39.43265	10321	0.6567104	0.6894424	38
+s2_a7_s	S2	ogbn-papers100M	S	workshop	v=amw	ok	valid	stage_s	644.089	10778			
+s2_a7_f	S2	ogbn-papers100M	F	workshop	v=amw	ok	valid	stage_s	1894.372	10391			
+s2_a7_t50	S2	ogbn-papers100M	T	workshop	v=amw	ok	valid	epoch_mean_2_to_E_s	39.26122	10754	0.6588612	0.6920209	35
+s2_h7_s	S2	ogbn-papers100M	S	submission	-	ok	valid	stage_s	640.201	10883			
+s2_h7_f	S2	ogbn-papers100M	F	submission	-	ok	valid	stage_s	2145.118	9659			
+s2_h7_t50	S2	ogbn-papers100M	T	submission	-	ok	valid	epoch_mean_2_to_E_s	39.42449	7618	0.6590525	0.6915339	34
+s2_h7_t17	S2	ogbn-papers100M	T	submission	lrSchedule:''	ok	valid	epoch_mean_2_to_E_s	39.52857	8041	0.6463343	0.6800782	49
+s3_h133_s	S3	ogbn-papers100M	S	submission	-	ok	valid	stage_s	643.629	10951			
+s3_h133_f	S3	ogbn-papers100M	F	submission	-	ok	valid	stage_s	2162.021	9659			
+s3_h133_t50	S3	ogbn-papers100M	T	submission	-	ok	valid	epoch_mean_2_to_E_s	39.4449	7827	0.6582921	0.6895621	48
+s3_h133_t17	S3	ogbn-papers100M	T	submission	lrSchedule:''	ok	valid	epoch_mean_2_to_E_s	39.57755	7818	0.6516297	0.6858979	34
+s3_a133_s	S3	ogbn-papers100M	S	workshop	v=amw	ok	valid	stage_s	644.616	10965			
+s3_a133_f	S3	ogbn-papers100M	F	workshop	v=amw	ok	valid	stage_s	2308.69	10391			
+s3_a133_t50	S3	ogbn-papers100M	T	workshop	v=amw	ok	valid	epoch_mean_2_to_E_s	39.31224	10697	0.6590899	0.6913823	38
+s4_a123_s	S4	ogbn-papers100M	S	workshop	v=amw	ok	valid	stage_s	648.043	9799			
+s4_a123_f	S4	ogbn-papers100M	F	workshop	v=amw	ok	valid	stage_s	1894.632	10391			
+s4_a123_t50	S4	ogbn-papers100M	T	workshop	v=amw	ok	valid	epoch_mean_2_to_E_s	39.35306	10736	0.6586933	0.6910789	43
+s4_h123_s	S4	ogbn-papers100M	S	submission	-	ok	valid	stage_s	658.954	10941			
+s4_h123_f	S4	ogbn-papers100M	F	submission	-	ok	valid	stage_s	1880.939	9659			
+s4_h123_t50	S4	ogbn-papers100M	T	submission	-	ok	valid	epoch_mean_2_to_E_s	39.21429	7540	0.6587446	0.6894504	33
+s4_h123_t17	S4	ogbn-papers100M	T	submission	lrSchedule:''	ok	valid	epoch_mean_2_to_E_s	39.44694	7927	0.6514291	0.6821219	43
+m_b1	M	ogbn-papers100M	S	submission	-	ok	valid	stage_s	641.552	10978			
+m_s06	M	ogbn-papers100M	S	submission	MDB_GNN_GPU_SERIAL=1	ok	valid	stage_s	2243.589	8145			
+m_s01	M	ogbn-papers100M	S	submission	samplingBackend:'cpu'	not_viable	not_viable_in_memory	stage_s		28805			
+m_b2	M	ogbn-papers100M	S	submission	-	ok	valid	stage_s	657.931	8354			
+m_s03	M	ogbn-papers100M	S	submission	MDB_GNN_SAMPLING_BACKEND=cpu,useSymmetricTopology:'off'	ok	valid	stage_s	1177.861	26490			
+m_s06_m2	M	ogbn-papers100M	S	submission	MDB_GNN_GPU_SERIAL=1	not_run	not_measured	stage_s					
+m_s06_m2_b	M	ogbn-papers100M	S	submission	-	not_run	not_measured	stage_s					
+m_s01_m2	M	ogbn-papers100M	S	submission	samplingBackend:'cpu'	not_run	not_measured	stage_s					
+m_s01_m2_b	M	ogbn-papers100M	S	submission	-	not_run	not_measured	stage_s					
+m_s03_m2	M	ogbn-papers100M	S	submission	MDB_GNN_SAMPLING_BACKEND=cpu,useSymmetricTopology:'off'	not_run	not_measured	stage_s					
+m_s03_m2_b	M	ogbn-papers100M	S	submission	-	not_run	not_measured	stage_s					
+m_s06_m3	M	ogbn-papers100M	S	submission	MDB_GNN_GPU_SERIAL=1	not_run	not_measured	stage_s					
+m_s06_m3_b	M	ogbn-papers100M	S	submission	-	not_run	not_measured	stage_s					
+m_s01_m3	M	ogbn-papers100M	S	submission	samplingBackend:'cpu'	not_run	not_measured	stage_s					
+m_s01_m3_b	M	ogbn-papers100M	S	submission	-	not_run	not_measured	stage_s					
+m_s03_m3	M	ogbn-papers100M	S	submission	MDB_GNN_SAMPLING_BACKEND=cpu,useSymmetricTopology:'off'	not_run	not_measured	stage_s					
+m_s03_m3_b	M	ogbn-papers100M	S	submission	-	not_run	not_measured	stage_s					
+f_full	F	ogbn-papers100M	F	submission	-	ok	valid	stage_s	1791.56	9659			
+f_f02	F	ogbn-papers100M	F	submission	reorder:false	ok	valid	stage_s	1143.877	9659			
+f_b1	F	ogbn-papers100M	F	submission	-	ok	valid	stage_s	1195.511	9659			
+f_b1_t7	F	ogbn-papers100M	T	submission	-	ok	valid	epoch_mean_2_to_E_s	39.61667	7767	0.6356549	0.6624995	6
+f_f01	F	ogbn-papers100M	F	submission	autoCache:false,cpuBudgetMb:1,gpuBudgetMb:1	not_viable	not_viable_in_memory	stage_s		28008			
+f_f01_t7	F	ogbn-papers100M	T	submission	autoCache:false,cpuBudgetMb:1,gpuBudgetMb:1	skipped	infrastructure_failure	epoch_mean_2_to_E_s					
+f_f11	F	ogbn-papers100M	F	submission	autoCache:false	skipped	infrastructure_failure	stage_s					
+f_f11_t7	F	ogbn-papers100M	T	submission	autoCache:false	skipped	infrastructure_failure	epoch_mean_2_to_E_s					
+f_b2	F	ogbn-papers100M	F	submission	-	skipped	infrastructure_failure	stage_s					
+f_b2_t7	F	ogbn-papers100M	T	submission	-	skipped	infrastructure_failure	epoch_mean_2_to_E_s					
+f_x02	F	ogbn-papers100M	F	submission	MDB_GNN_NO_FADVISE=1	skipped	infrastructure_failure	stage_s					
+f_x02_t7a	F	ogbn-papers100M	T	submission	MDB_GNN_NO_FADVISE=1	skipped	infrastructure_failure	epoch_mean_2_to_E_s					
+f_x02_t7b	F	ogbn-papers100M	T	submission	MDB_GNN_NO_FADVISE=1	skipped	infrastructure_failure	epoch_mean_2_to_E_s					
+f_f02_m2	F	ogbn-papers100M	F	submission	reorder:false	not_run	not_measured	stage_s					
+f_f02_m2_b	F	ogbn-papers100M	F	submission	-	not_run	not_measured	stage_s					
+f_f01_m2	F	ogbn-papers100M	F	submission	autoCache:false,cpuBudgetMb:1,gpuBudgetMb:1	not_run	not_measured	stage_s					
+f_f01_m2_t7	F	ogbn-papers100M	T	submission	autoCache:false,cpuBudgetMb:1,gpuBudgetMb:1	not_run	not_measured	epoch_mean_2_to_E_s					
+f_f01_m2_b	F	ogbn-papers100M	F	submission	-	not_run	not_measured	stage_s					
+f_f01_m2_b_t7	F	ogbn-papers100M	T	submission	-	not_run	not_measured	epoch_mean_2_to_E_s					
+f_f11_m2	F	ogbn-papers100M	F	submission	autoCache:false	not_run	not_measured	stage_s					
+f_f11_m2_t7	F	ogbn-papers100M	T	submission	autoCache:false	not_run	not_measured	epoch_mean_2_to_E_s					
+f_f11_m2_b	F	ogbn-papers100M	F	submission	-	not_run	not_measured	stage_s					
+f_f11_m2_b_t7	F	ogbn-papers100M	T	submission	-	not_run	not_measured	epoch_mean_2_to_E_s					
+f_x02_m2	F	ogbn-papers100M	F	submission	MDB_GNN_NO_FADVISE=1	not_run	not_measured	stage_s					
+f_x02_m2_t7	F	ogbn-papers100M	T	submission	MDB_GNN_NO_FADVISE=1	not_run	not_measured	epoch_mean_2_to_E_s					
+f_x02_m2_b	F	ogbn-papers100M	F	submission	-	not_run	not_measured	stage_s					
+f_x02_m2_b_t7	F	ogbn-papers100M	T	submission	-	not_run	not_measured	epoch_mean_2_to_E_s					
+f_f02_m3	F	ogbn-papers100M	F	submission	reorder:false	not_run	not_measured	stage_s					
+f_f02_m3_b	F	ogbn-papers100M	F	submission	-	not_run	not_measured	stage_s					
+f_f01_m3	F	ogbn-papers100M	F	submission	autoCache:false,cpuBudgetMb:1,gpuBudgetMb:1	not_run	not_measured	stage_s					
+f_f01_m3_t7	F	ogbn-papers100M	T	submission	autoCache:false,cpuBudgetMb:1,gpuBudgetMb:1	not_run	not_measured	epoch_mean_2_to_E_s					
+f_f01_m3_b	F	ogbn-papers100M	F	submission	-	not_run	not_measured	stage_s					
+f_f01_m3_b_t7	F	ogbn-papers100M	T	submission	-	not_run	not_measured	epoch_mean_2_to_E_s					
+f_f11_m3	F	ogbn-papers100M	F	submission	autoCache:false	not_run	not_measured	stage_s					
+f_f11_m3_t7	F	ogbn-papers100M	T	submission	autoCache:false	not_run	not_measured	epoch_mean_2_to_E_s					
+f_f11_m3_b	F	ogbn-papers100M	F	submission	-	not_run	not_measured	stage_s					
+f_f11_m3_b_t7	F	ogbn-papers100M	T	submission	-	not_run	not_measured	epoch_mean_2_to_E_s					
+f_x02_m3	F	ogbn-papers100M	F	submission	MDB_GNN_NO_FADVISE=1	not_run	not_measured	stage_s					
+f_x02_m3_b	F	ogbn-papers100M	F	submission	-	not_run	not_measured	stage_s					
+t_b1	T	ogbn-papers100M	T	submission	-	ok	valid	epoch_mean_2_to_E_s	39.01667	7953	0.635025	0.6628029	6
+t_t01	T	ogbn-papers100M	T	submission	useAsyncPrefetcher:false	ok	valid	epoch_mean_2_to_E_s	109.55	7498	0.6347311	0.661805	6
+t_t02	T	ogbn-papers100M	T	submission	prefetchNumWorkers:1,prefetchQueueSize:8	ok	valid	epoch_mean_2_to_E_s	92.76667	6336	0.635291	0.6623319	6
+t_b2	T	ogbn-papers100M	T	submission	-	ok	valid	epoch_mean_2_to_E_s	39.45	7836	0.635305	0.662252	6
+t_t03a	T	ogbn-papers100M	T	submission	noSelfContained:true	ok	valid	epoch_mean_2_to_E_s	56.5	10347	0.6355196	0.6630104	6
+t_t03b	T	ogbn-papers100M	T	submission	noBlocks:true	ok	valid	epoch_mean_2_to_E_s	90.73333	10789	0.6355569	0.662228	6
+t_b3	T	ogbn-papers100M	T	submission	-	ok	valid	epoch_mean_2_to_E_s	39.25	7833	0.6354263	0.662747	6
+t_t01_m2	T	ogbn-papers100M	T	submission	useAsyncPrefetcher:false	not_run	not_measured	epoch_mean_2_to_E_s					
+t_t01_m2_b	T	ogbn-papers100M	T	submission	-	not_run	not_measured	epoch_mean_2_to_E_s					
+t_t02_m2	T	ogbn-papers100M	T	submission	prefetchNumWorkers:1,prefetchQueueSize:8	not_run	not_measured	epoch_mean_2_to_E_s					
+t_t02_m2_b	T	ogbn-papers100M	T	submission	-	not_run	not_measured	epoch_mean_2_to_E_s					
+t_t03a_m2	T	ogbn-papers100M	T	submission	noSelfContained:true	not_run	not_measured	epoch_mean_2_to_E_s					
+t_t03a_m2_b	T	ogbn-papers100M	T	submission	-	not_run	not_measured	epoch_mean_2_to_E_s					
+t_t03b_m2	T	ogbn-papers100M	T	submission	noBlocks:true	not_run	not_measured	epoch_mean_2_to_E_s					
+t_t03b_m2_b	T	ogbn-papers100M	T	submission	-	not_run	not_measured	epoch_mean_2_to_E_s					
+t_t01_m3	T	ogbn-papers100M	T	submission	useAsyncPrefetcher:false	not_run	not_measured	epoch_mean_2_to_E_s					
+t_t01_m3_b	T	ogbn-papers100M	T	submission	-	not_run	not_measured	epoch_mean_2_to_E_s					
+t_t02_m3	T	ogbn-papers100M	T	submission	prefetchNumWorkers:1,prefetchQueueSize:8	not_run	not_measured	epoch_mean_2_to_E_s					
+t_t02_m3_b	T	ogbn-papers100M	T	submission	-	not_run	not_measured	epoch_mean_2_to_E_s					
+t_t03a_m3	T	ogbn-papers100M	T	submission	noSelfContained:true	not_run	not_measured	epoch_mean_2_to_E_s					
+t_t03a_m3_b	T	ogbn-papers100M	T	submission	-	not_run	not_measured	epoch_mean_2_to_E_s					
+t_t03b_m3	T	ogbn-papers100M	T	submission	noBlocks:true	not_run	not_measured	epoch_mean_2_to_E_s					
+t_t03b_m3_b	T	ogbn-papers100M	T	submission	-	not_run	not_measured	epoch_mean_2_to_E_s					
+r3_amw	R3	ogbn-papers100M	chain	workshop	v=amw	failed	infrastructure_failure						
+r3_amw_rep	R3	ogbn-papers100M	chain	workshop	v=amw	ok	valid			24032			
+dg_m5_f	D	ogbn-papers100M	F	submission	-	ok	valid	stage_s	1600.032	6978			
+d5_r1	D	ogbn-papers100M	diskgnn	-	-	ok	valid						
+dg_m5_t7a	D	ogbn-papers100M	T	submission	-	ok	valid	epoch_mean_2_to_E_s	53.1	8218	0.6347824	0.6624755	6
+d5_r2	D	ogbn-papers100M	diskgnn	-	-	ok	valid						
+dg_m5_t7b	D	ogbn-papers100M	T	submission	-	ok	valid	epoch_mean_2_to_E_s	52.96667	8156	0.6354683	0.6618209	6
+d5_r3	D	ogbn-papers100M	diskgnn	-	-	ok	valid						
+dg_mm_m	DM	ogbn-papers100M	T	submission	-	ok	valid	epoch_mean_2_to_E_s	54.6	7932	0.6352537	0.6629146	6
+d_mm	DM	ogbn-papers100M	diskgnn	-	-	failed	diskgnn_failed						
+dg_m15_f	DA	ogbn-papers100M	F	submission	-	ok	valid	stage_s	972.098	13309			
+d15_a	DA	ogbn-papers100M	diskgnn	-	-	ok	valid						
+dg_m15_t7a	DA	ogbn-papers100M	T	submission	-	ok	valid	epoch_mean_2_to_E_s	42	8714	0.635277	0.662244	6
+d15_b	DA	ogbn-papers100M	diskgnn	-	-	ok	valid						
+dg_m15_t7b	DA	ogbn-papers100M	T	submission	-	ok	valid	epoch_mean_2_to_E_s	42.73333	8397	0.635123	0.662236	6
+d_debug	DE	ogbn-papers100M	diskgnn	-	-	failed	diskgnn_failed						
+d5_r4	R2	ogbn-papers100M	diskgnn	-	-	not_run	not_measured						
+d5_r5	R2	ogbn-papers100M	diskgnn	-	-	not_run	not_measured						
+d5_r6	R2	ogbn-papers100M	diskgnn	-	-	not_run	not_measured						
+dg_m10_f	R6	ogbn-papers100M	F	submission	-	not_run	not_measured	stage_s					
+d10_a	R6	ogbn-papers100M	diskgnn	-	-	not_run	not_measured						
+dg_m10_t7a	R6	ogbn-papers100M	T	submission	-	not_run	not_measured	epoch_mean_2_to_E_s					
+d10_b	R6	ogbn-papers100M	diskgnn	-	-	not_run	not_measured						
+dg_m10_t7b	R6	ogbn-papers100M	T	submission	-	not_run	not_measured	epoch_mean_2_to_E_s					
+v1_b1	V1	ogbn-papers100M	F	submission	-	ok	valid	stage_s	1244.685	9659			
+v1_b1_t7	V1	ogbn-papers100M	T	submission	-	ok	valid	epoch_mean_2_to_E_s	39.51667	7792	0.6350997	0.6618768	6
+v1_f_f11	V1	ogbn-papers100M	F	submission	autoCache:false	ok	valid	stage_s	1416.053	7328			
+v1_f_f11_t7	V1	ogbn-papers100M	T	submission	autoCache:false	ok	valid	epoch_mean_2_to_E_s	46.08333	7866	0.6355103	0.6624117	6
+v1_b2	V1	ogbn-papers100M	F	submission	-	ok	valid	stage_s	1306.965	9659			
+v1_b2_t7	V1	ogbn-papers100M	T	submission	-	ok	valid	epoch_mean_2_to_E_s	39.36667	7683	0.635319	0.6625075	6
+v2_b1	V2	ogbn-papers100M	F	submission	-	ok	valid	stage_s	1289.241	9659			
+v2_b1_t7	V2	ogbn-papers100M	T	submission	-	ok	valid	epoch_mean_2_to_E_s	39.3	7627	0.6350624	0.6622999	6
+v2_f_x02	V2	ogbn-papers100M	F	submission	MDB_GNN_NO_FADVISE=1	ok	valid	stage_s	1247.694	9659			
+v2_f_x02_t7a	V2	ogbn-papers100M	T	submission	MDB_GNN_NO_FADVISE=1	ok	valid	epoch_mean_2_to_E_s	39.41667	7728	0.6352583	0.6626751	6
+v2_f_x02_t7b	V2	ogbn-papers100M	T	submission	MDB_GNN_NO_FADVISE=1	ok	valid	epoch_mean_2_to_E_s	39.4	7572	0.6350344	0.6622919	6
+v2_b2	V2	ogbn-papers100M	F	submission	-	ok	valid	stage_s	1316.96	9659			
+v2_b2_t7	V2	ogbn-papers100M	T	submission	-	ok	valid	epoch_mean_2_to_E_s	39.2	7617	0.6352723	0.6615256	6

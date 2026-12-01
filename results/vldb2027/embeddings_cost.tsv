@@ -1,0 +1,28 @@
+# Backs: what it costs to write the learned embeddings back into MillenniumDB and to index them (Section
+# 'Using the Embeddings in the Database'). One row: one server on ogbn-papers100M, with the binary of
+# first_run.tsv, inside a systemd scope with MemoryMax=28G and MemorySwapMax=0. The first call is gnn_predict
+# with writeProperty and writeCoverage 'seeds'; the second is gnn_hnsw_create_property over the written property
+# (metric cosine, seed 42).
+# Checkpoint: the best checkpoint of run t01_s42 of results/amw2026/papers100m_training_runs.tsv, a run of the
+# workshop campaign (output folder var_t01_s42, saved on 2026-07-03, validation accuracy 0.69094 at epoch 38
+# one-based, 37 zero-based in that file); the write-back and the index ran with the final binary. The exact path
+# is in the first call of consultas.log.gz. The other calls of the server are the queries of hybrid_queries.tsv
+# and index lookups.
+# The labelled nodes (train, validation and test seeds) are written.
+# Columns:
+#   run, campaign, binary_sha256, source_commit, memory_max, swap_max: as in variance_runs.tsv
+#   checkpoint_epoch, checkpoint_val_acc: YIELD checkpointEpoch, checkpointValAccuracy of gnn_predict
+#   seed_nodes, embedding_dim, write_coverage, nodes_written: YIELD numSeedNodes, embeddingDim, writeCoverage,
+#             nodesWritten
+#   write_back_wall_s: wall time of the gnn_predict call as the client measured it, seconds
+#   inference_ms, write_ms: YIELD inferenceMillis, writeMillis
+#   property_bytes_added: bytes the write added to the tensor store of the database
+#   index_metric: metric of the HNSW index
+#   index_build_wall_s: wall time of the gnn_hnsw_create_property call, seconds
+#   index_file_bytes: size of the index file
+#   calls: calls the server answered in the run
+#   peak_rss_anon_mib, peak_swap_mib: largest anonymous resident memory and swap use of the server, MiB
+#   read_bytes_usb: bytes read from the two USB drives of the machine during the run
+#   log_dir: folder of this repository with the raw logs of the run
+run	campaign	binary_sha256	source_commit	memory_max	swap_max	checkpoint_epoch	checkpoint_val_acc	seed_nodes	embedding_dim	write_coverage	nodes_written	write_back_wall_s	inference_ms	write_ms	property_bytes_added	index_metric	index_build_wall_s	index_file_bytes	calls	peak_rss_anon_mib	peak_swap_mib	read_bytes_usb	log_dir
+h_015	2026-10-27-head-hibridas	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	30114e31ea48ba3fb770f78c84d94ed916e140de	28G	0	38	0.69094	1546782	256	seeds+extra	1546783	479.470	20977	6305	1585880912	cosine	564.593	459681585	1912	7688	0	0	results/vldb2027/logs/embeddings/h_015

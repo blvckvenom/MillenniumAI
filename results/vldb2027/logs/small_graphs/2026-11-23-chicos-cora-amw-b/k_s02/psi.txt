@@ -1,0 +1,35 @@
+# 1795465985
+cpu some avg10=0.01 avg60=0.11 avg300=0.24 total=23100911708
+cpu full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+io some avg10=5.31 avg60=3.11 avg300=2.00 total=292477729776
+io full avg10=5.31 avg60=3.10 avg300=1.99 total=289696454658
+memory some avg10=0.00 avg60=0.00 avg300=0.00 total=12701186503
+memory full avg10=0.00 avg60=0.00 avg300=0.00 total=12657239692
+# 1795465986
+cpu some avg10=0.01 avg60=0.11 avg300=0.24 total=23100913004
+cpu full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+io some avg10=5.31 avg60=3.11 avg300=2.00 total=292477886306
+io full avg10=5.31 avg60=3.10 avg300=1.99 total=289696611106
+memory some avg10=0.00 avg60=0.00 avg300=0.00 total=12701186503
+memory full avg10=0.00 avg60=0.00 avg300=0.00 total=12657239692
+# 1795465987
+cpu some avg10=0.01 avg60=0.11 avg300=0.24 total=23100914321
+cpu full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+io some avg10=5.80 avg60=3.27 avg300=2.04 total=292478074006
+io full avg10=5.80 avg60=3.26 avg300=2.03 total=289696798699
+memory some avg10=0.00 avg60=0.00 avg300=0.00 total=12701186503
+memory full avg10=0.00 avg60=0.00 avg300=0.00 total=12657239692
+# 1795465988
+cpu some avg10=0.01 avg60=0.11 avg300=0.24 total=23100915930
+cpu full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+io some avg10=5.80 avg60=3.27 avg300=2.04 total=292478080863
+io full avg10=5.80 avg60=3.26 avg300=2.03 total=289696805556
+memory some avg10=0.00 avg60=0.00 avg300=0.00 total=12701186503
+memory full avg10=0.00 avg60=0.00 avg300=0.00 total=12657239692
+# 1795465989
+cpu some avg10=0.01 avg60=0.10 avg300=0.23 total=23100917348
+cpu full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+io some avg10=6.38 avg60=3.46 avg300=2.09 total=292478085229
+io full avg10=6.38 avg60=3.45 avg300=2.08 total=289696809824
+memory some avg10=0.00 avg60=0.00 avg300=0.00 total=12701186503
+memory full avg10=0.00 avg60=0.00 avg300=0.00 total=12657239692

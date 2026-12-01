@@ -1,0 +1,53 @@
+# Backs: the MillenniumAI row of Table 'tab:runtime' for ogbn-papers100M (preparation, training, first run) and the
+# paragraph of Section 'Cost Breakdown': one row per first run, that is, the four calls of
+# reproducibility/vldb2027/ (1_graph_project.gql to 4_gnn_train.gql) sent in order to one server started on the
+# imported database. The measured calls are those files option for option; only three names differ (the projection
+# was 'brazo_proyeccion', the sample 'brazo_muestra' and the output folder 'brazo_t50'). The raw logs of the run are
+# in logs/ablation/2026-10-26-head-mejoras/k_c01/: consultas.log holds the text of the four calls, etapas.tsv the
+# four *_wall_s values, llamada1.txt to llamada4.txt the answer of each call, llamadas.tsv the start and end of each
+# call, and rss.tsv and gpu.csv the memory of the server and of the GPU sampled about once per second.
+# The paper's figures: preparation = (projection_wall_s + sampling_wall_s + feature_store_wall_s) / 60 = 49.2 min,
+# training = training_wall_s / 60 = 40.4 min, first run = first_run_wall_s / 60 = 89.6 min; projection 11.3,
+# sampling 10.6 and feature store 27.3 min; the feature cache is gpu_cache_mb + cpu_cache_mb.
+# The run started a fresh server with the page cache dropped, inside a systemd scope with MemoryMax=28G and
+# MemorySwapMax=0, with the environment of server_env (plus the defaults the server sets for itself).
+# Columns:
+#   run: run identifier
+#   version: submission (the code of this submission)
+#   source_commit: commit of the development history the binary was built from; it is not in the history of this
+#             repository (reproducibility/README.md, section "Code", says which published code it corresponds to)
+#   binary_sha256: SHA-256 of the mdb binary that ran
+#   memory_max_gib, swap_max: limits of the systemd scope of the server
+#   server_env: environment variables set for the server, comma-separated (reproducibility/vldb2027/server.env); the
+#             server declared the first three on its [ABLATION] lines and did not reach the code that reads the fourth.
+#             MDB_GNN_FREEZE_NODE_COUNTS=1 came from the environment of the measurement harness, so the run's
+#             resumen.txt (entorno_pedido) lists only the other three; the server declared it as source=env in
+#             ablation.txt
+#   *_wall_s: wall time of each call as the client measured it, seconds; preparation = projection + sampling +
+#             feature store; first_run = preparation + training
+#   project_millis, sample_compute_millis, build_time_ms, train_seconds: the time each procedure reports itself
+#             (YIELD projectMillis, computeMillis, buildTimeMs, trainSeconds)
+#   node_count, relationship_count: YIELD of graph_project
+#   symmetric_slice_bytes: YIELD topologySnapshotBytes, the undirected topology graph_project writes
+#   total_batches, unique_nodes, sample_fingerprint, sampling_backend: YIELD of gnn_offline_sample; equal fingerprints
+#             mean byte-identical sampled mini-batches
+#   l1_nodes, l2_nodes, gpu_cache_mb, cpu_cache_mb, store_total_disk_mb, blocks_mb: YIELD of gnn_build_feature_store
+#   epochs: epochs trained
+#   epoch_train_mean_2_to_E_s: mean of the train= part of epochs 2 to 50 printed by gnn_train
+#   test_acc_at_best_val: test accuracy at the epoch with the best validation accuracy (YIELD testAccuracyAtBestVal)
+#   best_val_acc: best validation accuracy (YIELD bestValAccuracy)
+#   best_val_epoch_0based: YIELD bestValEpoch, zero-based; the server log numbers epochs from 1 (this value + 1)
+#   final_test_acc: test accuracy after the last epoch (YIELD testAccuracy)
+#   l1_hit_ratio, l2_hit_ratio, l3_reads, l4_reads: feature-store tier statistics of gnn_train
+#   peak_vram_mib_reported: YIELD peakVramMb, the memory LibTorch allocated during gnn_train
+#   gpu_mem_peak_mib_sampling, gpu_mem_peak_mib_training: largest GPU memory in use during the sampling and the
+#             training call, as nvidia-smi reports it about once per second for the whole device: the largest
+#             memory.used of gpu.csv (in the run's log folder, local time UTC-3) between inicio_epoch and fin_epoch
+#             of that call in llamadas.tsv. The training peak, 14,448 MiB (14.1 GiB), is the one resumen.txt gives
+#             as gpu_mem_pico_mib for the whole run
+#   peak_rss_anon_mib_<stage>: largest anonymous resident memory of the server during that call, MiB, sampled about
+#             once per second
+#   peak_swap_mib: largest swap use of the server, MiB
+#   feature_load_mode: how training read the features ('self-contained' = from the batches baked by the store)
+run	version	source_commit	binary_sha256	memory_max_gib	swap_max	server_env	projection_wall_s	sampling_wall_s	feature_store_wall_s	training_wall_s	preparation_wall_s	first_run_wall_s	project_millis	sample_compute_millis	build_time_ms	train_seconds	node_count	relationship_count	symmetric_slice_bytes	total_batches	unique_nodes	sample_fingerprint	sampling_backend	l1_nodes	l2_nodes	gpu_cache_mb	cpu_cache_mb	store_total_disk_mb	blocks_mb	epochs	epoch_train_mean_2_to_E_s	test_acc_at_best_val	best_val_acc	best_val_epoch_0based	final_test_acc	l1_hit_ratio	l2_hit_ratio	l3_reads	l4_reads	peak_vram_mib_reported	gpu_mem_peak_mib_sampling	gpu_mem_peak_mib_training	peak_rss_anon_mib_projection	peak_rss_anon_mib_sampling	peak_rss_anon_mib_feature_store	peak_rss_anon_mib_training	peak_swap_mib	feature_load_mode
+k_c01	submission	2a26fe42311802fc275a4edc9b8f2f4c65c44efa	73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de	28	0	MDB_BENCHMARK=1,MDB_FORCE_CPU_SORT=1,MDB_GNN_FREEZE_NODE_COUNTS=1,MDB_GNN_TOPOLOGY_UINT32=1	675.812	635.195	1639.452	2425.221	2950.459	5375.680	675246	616456	1634535	2398.423	111059956	1615685872	13800978568	1512	47954438	0eef60ad3e207de5	GPU_VRAM_COPY	8437760	8388608	4184	4160	112445	23603	50	39.278	0.65825	0.69054	37	0.65635	0.8589	0.0890	0	4548432738	13418	13408	14448	24193	14297	13506	11581	0	self-contained

@@ -1,0 +1,134 @@
+Initializing GQL Model...
+
+Failed to load HnswIndex "p100m_emb": Could not read index file
+-------------------------------------
+GQL Catalog:
+  Nodes:                111059956
+  Edges:                1615685872
+     Directed:          1615685872
+     Undirected:        0
+  Node Labels:          111059956
+  Edge Labels:          1615685872
+  Node Properties:      334726650
+  Edge Properties:      0
+  Distinct Node Labels: 1
+  Distinct Edge Labels: 1
+  Distinct Node Keys:   4
+  Distinct Edge Keys:   0
+  GNN Features:         1 registered
+    - node_features
+-------------------------------------
+
+Server started
+
+MillenniumDB HTTP/WebSocket server listening on http://localhost:7951
+
+To terminate the server, press Ctrl+C
+[ABLATION] MDB_GQL_LITERAL_SIMPLIFICATION=true source=default
+
+Worker 3 results: 1
+Parser    : 6.99083 ms
+Optimizer : 0.263058 ms
+Execution : 0.406249 ms
+[ABLATION] MDB_GNN_MMAP_BATCHES_DAT=0 source=default
+[gnn_train] sample cache budget = 2048 MB (explicit, workers=8)
+[ABLATION] MDB_GNN_SKIP_EDGE_IDS=true source=default
+[ABLATION] MDB_GNN_SKIP_INTEGRITY=0 source=default
+[ABLATION] MDB_GNN_XAVIER_INIT=0 source=default
+[ABLATION] MDB_GNN_SHRINKING_ACTIVE_SETS=true source=default
+[ABLATION] MDB_GNN_ADDR_TABLE_GATHER=true source=default
+[ABLATION] MDB_GNN_NO_IO_URING= source=default volatile=yes
+[ABLATION] MDB_GNN_CONSOLIDATED_SLIM=0 source=default
+[ABLATION] MDB_GNN_NESTED_AGG=0 source=default volatile=yes
+[ABLATION] MDB_GNN_NO_BLOCKS=0 source=default volatile=yes
+[ABLATION] MDB_GNN_NO_SELF_CONTAINED=0 source=default volatile=yes
+[ABLATION] MDB_GNN_NO_PACKED_FULL=0 source=default volatile=yes
+[BatchAssembler] feature-load mode: self-contained
+[ABLATION] MDB_GNN_DEFER_LOSS_SYNC=true source=default
+[ABLATION] MDB_GNN_EMPTY_CACHE_EVERY=100 source=default
+[OPTION] gnn_train.model=graphsage source=call
+[OPTION] gnn_train.hiddenDim=256 source=call
+[OPTION] gnn_train.dropout=0.200000003 source=call
+[OPTION] gnn_train.epochs=7 source=call
+[OPTION] gnn_train.lr=0.001000000047 source=call
+[OPTION] gnn_train.weightDecay=0 source=default
+[OPTION] gnn_train.patience=999 source=call
+[OPTION] gnn_train.tolerance=0 source=call
+[OPTION] gnn_train.sampleCacheMb=2048 source=call
+[OPTION] gnn_train.useAsyncPrefetcher=true source=call
+[OPTION] gnn_train.useCudaStreams=false source=default
+[OPTION] gnn_train.prefetchNumWorkers=8 source=call
+[OPTION] gnn_train.prefetchQueueSize=8 source=call
+[OPTION] gnn_train.normalize=false source=call
+[OPTION] gnn_train.randomSeed=42 source=call
+[OPTION] gnn_train.outputDir=brazo_h16b source=call
+[OPTION] gnn_train.exportEmbeddings=false source=call
+[OPTION] gnn_train.writeProperty= source=default
+[OPTION] gnn_train.writeCoverage=all source=default
+[OPTION] gnn_train.inferenceBatchSize=0 source=default
+[OPTION] gnn_train.resumeFrom= source=default
+[OPTION] gnn_train.saveOnBestVal=true source=call
+[OPTION] gnn_train.saveFinal=true source=call
+[OPTION] gnn_train.profileLog= source=default
+[OPTION] gnn_train.readOnlyBench=false source=default
+[OPTION] gnn_train.trackTestAtBestVal=true source=call
+[OPTION] gnn_train.lrSchedule=cosine source=default
+[OPTION] gnn_train.noBlocks=unset source=default
+[OPTION] gnn_train.noSelfContained=unset source=default
+[OPTION] gnn_train.noPackedFull=unset source=default
+[ABLATION] MDB_GNN_L4_O_DIRECT=0 source=default
+[ABLATION] MDB_GNN_NO_FADVISE=0 source=default
+[ABLATION] MDB_GNN_FUSED_ASSEMBLER=0 source=default
+[ABLATION] MDB_GNN_DIRECT_PINNED_ASSEMBLY=true source=default
+[ABLATION] MDB_GNN_DEVICE_SCATTER= source=default volatile=yes
+
+========================================================
+[TrainingLoop] STARTING TRAINING
+========================================================
+  device:           CUDA
+  start_epoch:      0
+  total_epochs:     7
+  patience:         999
+  train_batches:    1179
+  val_batches:      123
+  seed_best_val:    0
+  seed_patience:    0
+========================================================
+[TrainingLoop] prefetchNumWorkers=8 on the FourLevelStore path (per-worker DirectIoReader + pinned buffer enabled).
+[TrainingLoop] lr_schedule=cosine epoch=1/7  lr=1.0000e-03
+[TrainingLoop]   test@best_val(epoch 1)=0.5462
+[TrainingLoop] epoch=  1/7  loss=1.5905  val_acc=0.5711  best_val=0.5711  patience=0/999  epoch_t=52.9s  (train=40.1s val=4.8s)  total_t=53s  io_disk=38.60GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=2/7  lr=9.5048e-04
+[TrainingLoop]   test@best_val(epoch 2)=0.5872
+[TrainingLoop] epoch=  2/7  loss=1.2081  val_acc=0.6157  best_val=0.6157  patience=0/999  epoch_t=51.1s  (train=39.0s val=4.3s)  total_t=104s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=3/7  lr=8.1174e-04
+[TrainingLoop]   test@best_val(epoch 3)=0.6018
+[TrainingLoop] epoch=  3/7  loss=1.1379  val_acc=0.6283  best_val=0.6283  patience=0/999  epoch_t=50.8s  (train=38.9s val=4.2s)  total_t=155s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=4/7  lr=6.1126e-04
+[TrainingLoop]   test@best_val(epoch 4)=0.6179
+[TrainingLoop] epoch=  4/7  loss=1.0970  val_acc=0.6470  best_val=0.6470  patience=0/999  epoch_t=50.8s  (train=38.9s val=4.2s)  total_t=206s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=5/7  lr=3.8874e-04
+[TrainingLoop]   test@best_val(epoch 5)=0.6294
+[TrainingLoop] epoch=  5/7  loss=1.0696  val_acc=0.6581  best_val=0.6581  patience=0/999  epoch_t=50.9s  (train=38.9s val=4.3s)  total_t=257s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=6/7  lr=1.8826e-04
+[TrainingLoop]   test@best_val(epoch 6)=0.6333
+[TrainingLoop] epoch=  6/7  loss=1.0502  val_acc=0.6608  best_val=0.6608  patience=0/999  epoch_t=50.9s  (train=38.9s val=4.2s)  total_t=307s  io_disk=48.70GB  ★
+[TrainingLoop] lr_schedule=cosine epoch=7/7  lr=4.9516e-05
+[TrainingLoop]   test@best_val(epoch 7)=0.6353
+[TrainingLoop] epoch=  7/7  loss=1.0390  val_acc=0.6621  best_val=0.6621  patience=0/999  epoch_t=50.9s  (train=38.9s val=4.3s)  total_t=358s  io_disk=48.70GB  ★
+[TrainingLoop] EPOCHS COMPLETED — ran all 7 epochs without early-stop or convergence.
+  best_val_acc reached: 0.6621
+[gnn_train] disk traffic total=351.06 GB (l3=0.00, l4=351.06)  l3_amplification=0.000x
+[gnn_train] VRAM calib (measured): peak=13021MB L1=4120MB reserve=8901MB total_vram=15831MB => recommended l1CacheMb=5650
+[ABLATION] MDB_PROCEDURE_MEMORY_REPORT=true source=default
+[ABLATION] MDB_PROCEDURE_MALLOC_TRIM=true source=default
+[ABLATION] MDB_PROCEDURE_RELEASE_CUDA_CACHES=true source=default
+[MEMORY] after=gnn_train rss_anon_mb=6522.1 vm_swap_mb=0.0 heap_arena_mb=4915.7 heap_free_mb=3901.6 heap_mmap_mb=7429.0 cuda_device_reserved_mb=13772.0 cuda_device_allocated_mb=16.2 cuda_host_reserved_mb=0.0 cuda_host_allocated_mb=0.0 pools_resident_mb=1024.1 pool_versioned_mb=0.1 pool_private_mb=0.0 pool_string_static_mb=0.0 pool_string_dynamic_mb=0.0 pool_tensor_static_mb=1024.0 pool_tensor_dynamic_mb=0.0 trim=yes cuda_release=yes rss_anon_after_mb=2723.4 vm_swap_after_mb=0.0 release_ms=133.8
+
+Worker 7 results: 1
+Parser    : 11.0036 ms
+Optimizer : 0.018157 ms
+Execution : 384569 ms
+Shutting down server...
+
+Server shutdown

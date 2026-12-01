@@ -1,0 +1,19 @@
+# Backs: the import time of each small graph with the final binary. One row per measured import: the graph
+# imported into a scratch base inside a systemd scope with MemoryMax=28G and MemorySwapMax=0, with the page
+# cache dropped before it. ogbn-products was measured on 2026-10-28, Cora and ogbn-arxiv on 2026-11-23.
+# Binary: the import record names it by its path only; the binary at that path has SHA-256
+# 73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de, the binary_sha256 of small_graphs_runs.tsv,
+# and was last written on 2026-10-26, before both dates.
+# Columns: dataset; date (end of the import); i (order within its series); wall_s (wall time of the import
+# command); peak_rss_kib (its peak resident memory, as /usr/bin/time -v reports it); page_cache
+# (dropped = the page cache was dropped before the import); memory_max (limit of the scope).
+dataset	date	i	wall_s	peak_rss_kib	page_cache	memory_max
+Cora	2026-11-23T18:07:53-03:00	1	1.977	992608	dropped	28G
+Cora	2026-11-23T18:07:55-03:00	2	1.981	992556	dropped	28G
+Cora	2026-11-23T18:07:57-03:00	3	1.976	992396	dropped	28G
+ogbn-arxiv	2026-11-23T18:07:45-03:00	1	2.556	1048352	dropped	28G
+ogbn-arxiv	2026-11-23T18:07:47-03:00	2	2.582	1048256	dropped	28G
+ogbn-arxiv	2026-11-23T18:07:50-03:00	3	2.608	1048412	dropped	28G
+ogbn-products	2026-10-28T16:01:50-03:00	1	45.196	3954488	dropped	28G
+ogbn-products	2026-10-28T16:02:36-03:00	2	44.212	3954468	dropped	28G
+ogbn-products	2026-10-28T16:03:21-03:00	3	44.142	3954728	dropped	28G

@@ -1,0 +1,4 @@
+gnn_train requires a pre-built FourLevelStore (DiskGNN feature store).
+Store metadata not found at: /mnt/data_disk/graphdata/campaigns/2026-10-26-head-mejoras/f_f01/db/gnn_features/node_features_store.meta
+Run: CALL gnn_build_feature_store('dedup_20_15_10', 'node_features', {gpu_budget_mb: <N>, cpu_budget_mb: <M>})
+before calling gnn_train.

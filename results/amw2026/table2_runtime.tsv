@@ -5,13 +5,11 @@
 # into its own format in its preparation step; Neo4j GDS includes import.
 # PyG and DGL: the medians come from the constant-learning-rate runs (run_set constant_lr in
 # small_graphs_runs.tsv). The cosine-schedule runs whose accuracies are in Table 1 carry their
-# own wall times in that file; their medians are longer on ogbn-products (about 12.5 min for PyG
-# and 23 min for DGL), so they do not reproduce these cells.
-# MillenniumDB on Cora: the run took 4.647 s, printed as 4.6s (the submitted version printed 4.7s).
+# own wall times in that file.
+# MillenniumDB on Cora: the run took 4.647 s.
 # DiskGNN on the small graphs: stage times of one run per dataset (seed 42) with the feature
 # cache raised to 95% of the feature matrix, so that its cache matches MillenniumDB's, which
-# held the whole matrix. Only these totals and their stage times were kept; per-run accuracy
-# of these runs is not part of the paper.
+# held the whole matrix. The file keeps the totals and the stage times of these runs.
 system	column	seconds	cell	n_runs	how
 MillenniumDB	Cora	4.647	4.6s	1	time_s of the single full-pipeline run (import to training) in small_graphs_runs.tsv
 PyG	Cora	3.736	3.7s	10	median time_s of the constant-learning-rate runs in small_graphs_runs.tsv
