@@ -131,13 +131,17 @@ public:
     std::vector<int>      seen;
 };
 
-// Every layer over the whole graph, rows in feature-row order.
+// Every layer over the whole graph, rows in feature-row order. As in training,
+// a node's own input to layer k is its representation without neighbours,
+// S_{k+1} (S_K = x, S_k = layer_k(S_{k+1}, 0)), and its neighbours contribute
+// their representation with neighbours, H_{k+1}.
 torch::Tensor dense_reference(GraphSAGEModel& model, const TestGraph& g, const RowMapping& rm,
                               GQL::ProjectionStorage& storage, EdgeOrientation orientation,
                               const std::vector<uint64_t>& fanouts, uint64_t seed)
 {
     torch::NoGradGuard no_grad;
     auto h = g.features.clone();
+    auto s = g.features.clone();
     std::vector<EmbeddingWriter::AdjEntry> adj;
     std::vector<uint64_t> picks;
     for (int64_t k = model.config().num_layers - 1; k >= 0; --k) {
@@ -154,7 +158,9 @@ torch::Tensor dense_reference(GraphSAGEModel& model, const TestGraph& g, const R
             }
             acc /= static_cast<double>(picks.size());
         }
-        h = model.apply_layer(k, h, mean);
+        auto h_next = model.apply_layer(k, s, mean);
+        s = model.apply_layer(k, s, torch::zeros_like(s));
+        h = h_next;
     }
     return h;
 }

@@ -239,14 +239,16 @@ struct Chunk {
     std::future<void>     gathered;
 };
 
-// Fills a chunk's self rows and neighbour means. Each node's mean is summed
-// in draw order by one thread, which keeps it independent of the threads.
-void gather(Chunk& c, const LayerInput& in, const RowMapping& rows) {
+// Fills a chunk's self rows, read from self_in (the node's input features),
+// and its neighbour means over in (the neighbours' previous layer). Each
+// node's mean is summed in draw order by one thread, which keeps it
+// independent of the threads.
+void gather(Chunk& c, const LayerInput& self_in, const LayerInput& in, const RowMapping& rows) {
     const auto start = Clock::now();
     float* self = c.self.data_ptr<float>();
     float* mean = c.mean.data_ptr<float>();
     for (uint64_t i = 0; i < c.count; ++i) {
-        in.copy_row(c.self_rows[i], self + i * in.cols);
+        self_in.copy_row(c.self_rows[i], self + i * self_in.cols);
         float* acc = mean + i * in.cols;
         const uint64_t first = c.offsets[i];
         const uint64_t last  = c.offsets[i + 1];
@@ -403,6 +405,19 @@ LayerwiseInference::Result LayerwiseInference::run(Sink& sink) {
     const bool half = config_.scratch_precision == ScratchPrecision::FLOAT16;
     uint64_t live_scratch = 0;
 
+    // A node's own input to layer k is not its H_{k+1} but its representation
+    // without neighbours, as the offline sampler builds the training batches:
+    // it draws neighbours only for the frontier of each hop, so in layer k a
+    // node closer to the seed than hop k aggregates nothing. That chain is
+    // S_K = x, S_j = layer_j(S_{j+1}, 0), and it depends on the node's own
+    // features only, so each chunk recomputes S_{k+1} from x instead of
+    // keeping it in scratch. The neighbours contribute H_{k+1}, and the
+    // embedding of v is H_0(v) = layer_0(S_1(v), mean_u H_1(u)), the seed's
+    // representation in training.
+    LayerInput self_in;
+    self_in.features = &features_;
+    self_in.cols     = features_.num_cols();
+
     std::unique_ptr<ScratchMatrix> input_scratch;  // H_{k+1}, once k+1 < K
     std::vector<uint64_t> list;
     std::vector<uint64_t> picks;
@@ -466,12 +481,14 @@ LayerwiseInference::Result LayerwiseInference::run(Sink& sink) {
                 next += c.count;
                 const auto n = static_cast<int64_t>(c.count);
                 const auto d = static_cast<int64_t>(in.cols);
-                c.self = torch::empty({n, d}, torch::kFloat32);
+                c.self = torch::empty({n, static_cast<int64_t>(self_in.cols)}, torch::kFloat32);
                 c.mean = torch::zeros({n, d}, torch::kFloat32);
                 result.scan_ms += ms_since(scan_start);
 
                 Chunk* chunk = &c;  // deque::emplace_back keeps references valid
-                c.gathered = pool.submit([chunk, &in, this] { gather(*chunk, in, rows_); });
+                c.gathered = pool.submit([chunk, &self_in, &in, this] {
+                    gather(*chunk, self_in, in, rows_);
+                });
             }
 
             Chunk& c = window.front();
@@ -479,7 +496,11 @@ LayerwiseInference::Result LayerwiseInference::run(Sink& sink) {
             result.gather_ms += c.gather_ms;
 
             const auto compute_start = Clock::now();
-            auto out = model_.apply_layer(k, c.self.to(device), c.mean.to(device))
+            auto self_dev = c.self.to(device);
+            for (int64_t j = static_cast<int64_t>(K) - 1; j > k; --j) {
+                self_dev = model_.apply_layer(j, self_dev, torch::zeros_like(self_dev));
+            }
+            auto out = model_.apply_layer(k, self_dev, c.mean.to(device))
                            .to(torch::kCPU, torch::kFloat32)
                            .contiguous();
             result.compute_ms += ms_since(compute_start);
