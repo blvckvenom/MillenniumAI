@@ -145,6 +145,11 @@ public:
         ::madvise(data_, bytes_, MADV_RANDOM);
     }
 
+    const char* row_address(uint64_t row) const {
+        return data_ + row * cols_ * (half_ ? sizeof(c10::Half) : sizeof(float));
+    }
+    uint64_t row_bytes() const { return cols_ * (half_ ? sizeof(c10::Half) : sizeof(float)); }
+
     void write_row(uint64_t row, const float* src) {
         if (half_) {
             auto* dst = reinterpret_cast<c10::Half*>(data_) + row * cols_;
@@ -209,6 +214,27 @@ struct LayerInput {
         }
     }
 
+    // Asks the kernel to start reading the pages of a row, without waiting.
+    // Each gather thread reads its neighbours' rows one page fault at a time
+    // on a random-access mapping, which keeps few reads in flight; issuing
+    // the whole chunk's rows first lets the disk serve them concurrently.
+    // Only a hint: the rows read afterwards, and so the results, are the same.
+    void prefetch_row(uint64_t row) const {
+        const char* addr;
+        uint64_t    len;
+        if (scratch != nullptr) {
+            addr = scratch->row_address(row);
+            len  = scratch->row_bytes();
+        } else {
+            addr = static_cast<const char*>(features->row(row));
+            len  = cols * (features->dtype() == GnnDtype::FLOAT32 ? sizeof(float) : sizeof(double));
+        }
+        static const uintptr_t page = static_cast<uintptr_t>(::sysconf(_SC_PAGESIZE));
+        const uintptr_t first = reinterpret_cast<uintptr_t>(addr) & ~(page - 1);
+        const uintptr_t last  = reinterpret_cast<uintptr_t>(addr) + len;
+        ::madvise(reinterpret_cast<void*>(first), last - first, MADV_WILLNEED);
+    }
+
     void add_row(uint64_t row, float* acc) const {
         if (scratch != nullptr) {
             scratch->add_row(row, acc);
@@ -247,20 +273,35 @@ void gather(Chunk& c, const LayerInput& self_in, const LayerInput& in, const Row
     const auto start = Clock::now();
     float* self = c.self.data_ptr<float>();
     float* mean = c.mean.data_ptr<float>();
+    // Resolve every neighbour's row first; the sums below then hint the pages
+    // of the rows a fixed distance ahead, so that many reads are in flight
+    // per thread without pulling in more than the cache can hold.
+    std::vector<uint64_t> nbr_rows(c.neighbor_ids.size());
+    for (uint64_t j = 0; j < c.neighbor_ids.size(); ++j) {
+        const auto row = rows.find(ObjectId(c.neighbor_ids[j]));
+        if (!row) {
+            uint64_t i = 0;
+            while (c.offsets[i + 1] <= j) ++i;
+            throw std::runtime_error(
+                "LayerwiseInference: neighbour " + std::to_string(c.neighbor_ids[j])
+                + " of node " + std::to_string(c.node_ids[i])
+                + " has no row in the feature matrix");
+        }
+        nbr_rows[j] = *row;
+    }
+    constexpr uint64_t kLookahead = 256;  // rows hinted ahead of the sums, per thread
+    uint64_t hinted = 0;
+    const uint64_t total = nbr_rows.size();
     for (uint64_t i = 0; i < c.count; ++i) {
         self_in.copy_row(c.self_rows[i], self + i * self_in.cols);
         float* acc = mean + i * in.cols;
         const uint64_t first = c.offsets[i];
         const uint64_t last  = c.offsets[i + 1];
         for (uint64_t j = first; j < last; ++j) {
-            const auto row = rows.find(ObjectId(c.neighbor_ids[j]));
-            if (!row) {
-                throw std::runtime_error(
-                    "LayerwiseInference: neighbour " + std::to_string(c.neighbor_ids[j])
-                    + " of node " + std::to_string(c.node_ids[i])
-                    + " has no row in the feature matrix");
+            for (const uint64_t limit = std::min(total, j + kLookahead); hinted < limit; ++hinted) {
+                in.prefetch_row(nbr_rows[hinted]);
             }
-            in.add_row(*row, acc);
+            in.add_row(nbr_rows[j], acc);
         }
         if (last > first) {
             const float degree = static_cast<float>(last - first);
