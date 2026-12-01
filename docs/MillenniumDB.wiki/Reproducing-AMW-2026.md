@@ -93,12 +93,22 @@ training. CMake finds CUDA by itself and builds the GPU part. The general setup 
 
 ## 5. Prepare the database
 
-1. **Download the dataset** from the Open Graph Benchmark (ogbn-papers100M, about 50 GB compressed), with
-   `python scripts/gnn_datasets/download_ogb.py` or directly from the OGB site.
-2. **Convert it to the MillenniumDB format.** The converter reads the OGB archive in chunks, so its memory stays around
-   500 MB:
+1. **Download the dataset** from the Open Graph Benchmark (ogbn-papers100M, about 50 GB compressed). The script needs
+   only wget and unzip and leaves the dataset in `ogb_data/ogbn_papers100M/`:
 
    ```bash
+   scripts/download-dataset.sh papers100M
+   ```
+
+   `scripts/gnn_datasets/download_ogb.py` is not suited to this graph: it needs the `ogb` package and loads the whole
+   dataset into memory.
+2. **Convert it to the MillenniumDB format.** The converter needs numpy, installed here in a virtual environment
+   (package `python3-venv`; Ubuntu 24.04 refuses `pip install` outside one). It reads the OGB archive in chunks, so
+   its memory stays around 500 MB:
+
+   ```bash
+   python3 -m venv .venv && . .venv/bin/activate
+   pip install -r scripts/gnn_datasets/requirements.txt
    python scripts/gnn_datasets/stream_convert_ogb.py \
        --raw-dir ogb_data/ogbn_papers100M/raw/ \
        --split-dir ogb_data/ogbn_papers100M/split/time/ \
