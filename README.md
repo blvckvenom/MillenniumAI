@@ -31,6 +31,13 @@ scripts/onboard.sh                # driver, CUDA, LibTorch, Boost, build, tests
 scripts/gnn_benchmark.sh cora     # download, import, project, sample, train
 ```
 
+The Cora archive comes from linqs-data.soe.ucsc.edu, whose server does not send its
+intermediate certificate, so the download can stop with a certificate error. In that
+case download https://linqs-data.soe.ucsc.edu/public/lbc/cora.tgz with a browser,
+check that its MD5 is `2fc040bee8ce3d920e4204effd1e9214`, and unpack it with
+`mkdir -p data/example/gql/.cache/cora && tar xzf cora.tgz -C data/example/gql/.cache/cora`
+from the root of the repository; the download script then uses that copy.
+
 Four benchmark graphs are supported out of the box (the script's argument in
 brackets): Cora (`cora`), ogbn-arxiv (`arxiv`), ogbn-products (`products`) and
 ogbn-papers100M (`papers100M`). See
