@@ -1,6 +1,7 @@
 # Kernel and service-manager log lines behind the memory statements of papers100m_baselines.tsv and
 # small_graphs_runs.tsv. Copied from the system journal of the measurement machine (journalctl) on 2026-11-23,
-# unedited except that the host name was removed. Times are local (UTC-4 in June and July 2026).
+# unedited except that the host-name field of each journal line was dropped. Times are local (UTC-4 in June and
+# July 2026).
 #
 # How to read them: 'constraint=CONSTRAINT_NONE ... global_oom' means the kernel killed the process because the whole
 # machine ran out of memory, so the process had no memory limit of its own. 'constraint=CONSTRAINT_MEMCG' means the
