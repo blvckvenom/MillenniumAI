@@ -21,6 +21,11 @@ The work has four stages, each one a query to the server:
    disk, according to how often each node appears in the samples.
 4. **Training** (`gnn_train`). Trains the model for 50 epochs and measures the accuracy on the test set.
 
+The per-run results of every table and figure of the paper are in `results/amw2026/`, described in
+`results/README.md`. Only the ogbn-papers100M procedure is given here as runnable queries: the scripts that ran the
+baselines (PyG, DGL, DiskGNN, Neo4j GDS) and the runs on the smaller graphs are not included, and the configuration of
+each of those runs is in the header and columns of its file.
+
 ## 2. Which code to use
 
 The same code runs these queries in two forms:
@@ -34,8 +39,20 @@ The same code runs these queries in two forms:
 - **The `main` branch**, which holds the same code.
 
 Both read the list of fanouts in the order of DGL and DiskGNN, as the paper writes it: `[10,15,20]`, with the hop next
-to the seeds last. The paper's queries run on either as printed. The paper's runs were made on commit
-`1ff6b6602bbd48faa1057c222ff68a55b4390ef7`, an earlier state of this code that read the list from the seeds outwards.
+to the seeds last. The paper's listings run on either as printed, but they are abbreviated: the measured runs used the
+full options of section 8 (for example `prefetchNumWorkers: 8`, `prefetchQueueSize: 6`, `sampleCacheMb: 2048` and
+`exportEmbeddings: false` in `gnn_train`) and the server settings of section 6.
+
+**The code the paper measured.** The ogbn-papers100M runs of the paper (sampling, feature store and training) were
+made on commit `1ff6b6602bbd48faa1057c222ff68a55b4390ef7`, an earlier state of this code that read the list of fanouts
+from the seeds outwards, so those runs wrote it `[20,15,10]`. That commit is not in the history of this repository; its
+source is the asset `MillenniumDB-amw2026-measured-1ff6b66.tar.gz` of the `amw2026` release. The queries of section 8
+were not tested on it. `results/README.md` says which code made the other parts of the results.
+
+The code of this release has not been measured again on ogbn-papers100M, so its times and accuracy may differ from the
+paper's. In particular, `projectMillis` now includes writing `topology_sym.csr` (section 7). In the measured runs that
+file was already in the projection, written on 2026-06-25 before the runs began, so neither the projection time nor
+the sampling times of Figure 2 include it.
 
 ## 3. Hardware used
 
@@ -67,9 +84,12 @@ cmake --build build/Release -j "$(nproc)"
 build/Release/bin/mdb help
 ```
 
-`third_party/DEPENDENCIES.md` gives where to download each of the four and how to place it. `ENABLE_GNN=ON` builds the
-graph neural network training. CMake finds CUDA by itself and builds the GPU part. The general setup is in
-`docs/MillenniumDB.wiki/Setup.md`.
+Place Boost as `docs/MillenniumDB.wiki/Setup.md` describes, with the headers under
+`third_party/boost_1_82/include/boost` (option 1 of the `third_party/DEPENDENCIES.md` shipped in the release archive
+leaves them one level too high). libnpy and ska_sort go where `third_party/DEPENDENCIES.md` says. The paper's runs used
+Boost 1.82, LibTorch 2.7.0 built for CUDA 12.8 (`2.7.0+cu128`) and the CUDA 12.8 toolkit; the `2.5.1+cu124` that the
+archive's `third_party/DEPENDENCIES.md` names as tested is older. `ENABLE_GNN=ON` builds the graph neural network
+training. CMake finds CUDA by itself and builds the GPU part. The general setup is in `docs/MillenniumDB.wiki/Setup.md`.
 
 ## 5. Prepare the database
 
@@ -103,11 +123,15 @@ graph neural network training. CMake finds CUDA by itself and builds the GPU par
 ## 6. Start the server and send queries
 
 ```bash
-build/Release/bin/mdb server data/dbs/gql/papers100M -p 7952 -t 14400
+MDB_GNN_FREEZE_NODE_COUNTS=1 build/Release/bin/mdb server data/dbs/gql/papers100M -p 7952 -t 14400 \
+    --browser false --versioned-buffer 3GB
 ```
 
-`-p` is the port and `-t` the longest time a query may run, in seconds; four hours cover the longest stage. Each query
-is sent over HTTP as plain text:
+These are the settings of the paper's runs. `-p` is the port and `-t` the longest time a query may run, in seconds;
+four hours cover the longest stage. `--versioned-buffer 3GB` raises the page buffer from its default of 1 GB, and
+`--browser false` leaves out the web interface. `MDB_GNN_FREEZE_NODE_COUNTS=1` keeps the sampler from rewriting the
+per-node visit counts of the projection (`node_counts.bin`) once that file exists, so that one sample does not change
+the next. Each query is sent over HTTP as plain text:
 
 ```bash
 curl -s --fail-with-body -X POST "http://localhost:7952/gql" \
@@ -129,6 +153,10 @@ change this:
 - `buildSymmetricSnapshot: false` skips the file. The first sampling call then writes it before sampling.
 - `buildTopologySnapshot: true` also writes `topology_fwd.csr` and `topology_rev.csr`, one file per direction. The
   steps below do not read them; they serve a sampler running on the CPU or following a single direction.
+
+Figure 1 of the paper shows the measured code, in which the symmetric file was built by sampling and the projection
+also carried the per-direction files. In this code `graph_project` writes `topology_sym.csr`, and `topology_fwd.csr`
+and `topology_rev.csr` are written only with `buildTopologySnapshot: true`.
 
 ## 8. The queries, in order
 
