@@ -3,10 +3,14 @@
 # measured cold over three epochs, its epoch time falls from 81 s at 5 GB to 63 s at 10 GB and
 # 41 s at 15 GB'.
 # epoch_s is the 'Epoch Time' DiskGNN's trainer logs for each epoch (zero-based). 62 s is the mean
-# of the 50-epoch run (61.66 s). The cold-sweep values of the text are the mean over the three
-# epochs of each sweep run as DiskGNN prints it ('Avg Epoch Time': 80.9, 63.0, 41.2 s); each sweep
-# run cleared DiskGNN's packed cache, packed it again at that size and trained right after.
-# Cache sizes: DiskGNN's gpu_cache_size and cpu_cache_size arguments, in bytes.
+# of the 50-epoch run (61.66 s). The cold-sweep values of the text are DiskGNN's own 'Avg Epoch
+# Time', which its trainer computes as the mean of epochs 1 and 2 and leaves out epoch 0
+# (np.mean(epoch_info_recorder[-1][1:])): 80.9, 63.0 and 41.2 s. The rows with epoch
+# 'mean_epochs_1_2' give that value; the rows with epoch 'mean' are the mean of all three epochs
+# (81.8, 61.2 and 41.5 s), which the paper does not use. Each sweep run cleared DiskGNN's packed
+# cache, packed it again at that size and trained right after.
+# Cache sizes: DiskGNN's gpu_cache_size and cpu_cache_size arguments, in bytes; their sum is the
+# size of the series (the 15 GB run used 2e9 + 1.3e10).
 series	gpu_cache_bytes	host_cache_bytes	epoch	epoch_s
 50-epoch run, 5 GB cache	2e9	3e9	0	63.806
 50-epoch run, 5 GB cache	2e9	3e9	1	62.154
@@ -64,11 +68,14 @@ cold sweep, 5 GB cache	2e9	3e9	0	83.563
 cold sweep, 5 GB cache	2e9	3e9	1	80.869
 cold sweep, 5 GB cache	2e9	3e9	2	80.916
 cold sweep, 5 GB cache	2e9	3e9	mean	81.783
+cold sweep, 5 GB cache	2e9	3e9	mean_epochs_1_2	80.893
 cold sweep, 10 GB cache	2e9	8e9	0	57.490
 cold sweep, 10 GB cache	2e9	8e9	1	53.778
 cold sweep, 10 GB cache	2e9	8e9	2	72.277
 cold sweep, 10 GB cache	2e9	8e9	mean	61.182
-cold sweep, 15 GB cache	2e9	1e+10	0	42.170
-cold sweep, 15 GB cache	2e9	1e+10	1	43.384
-cold sweep, 15 GB cache	2e9	1e+10	2	39.003
-cold sweep, 15 GB cache	2e9	1e+10	mean	41.519
+cold sweep, 10 GB cache	2e9	8e9	mean_epochs_1_2	63.027
+cold sweep, 15 GB cache	2e9	1.3e10	0	42.170
+cold sweep, 15 GB cache	2e9	1.3e10	1	43.384
+cold sweep, 15 GB cache	2e9	1.3e10	2	39.003
+cold sweep, 15 GB cache	2e9	1.3e10	mean	41.519
+cold sweep, 15 GB cache	2e9	1.3e10	mean_epochs_1_2	41.194
