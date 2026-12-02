@@ -605,12 +605,15 @@ private:
     // Helper that performs the tier switch for one direction. Both
     // public per-direction methods bind their tier sources before
     // delegating here.
+    // `l3_dst_tag_fallback` (pre-shifted, 0 for none) stands in for a narrow tier-3
+    // read whose sidecar header carries no dst tag, as the symmetric slice does.
     Neighbors dispatch_(
         ObjectId                                        v,
         const L1HashCache&                              l1,
         const L2CompactCsr&                             l2,
         const GQL::Projection::TopologySnapshotReader*  l3,
-        const L4Lookup&                                 l4) const;
+        const L4Lookup&                                 l4,
+        uint64_t                                        l3_dst_tag_fallback = 0) const;
 
     // Shared implementation behind release_directional_after_symmetric_pin() and
     // release_directional_for_baked_symmetric(): frees the owned directional
@@ -670,12 +673,19 @@ private:
      * add_node` in the same order, so the post-freeze map is bit-
      * identical between the two paths.
      */
+    // `dst_tag_fallback` (pre-shifted, 0 for none) is applied to every neighbour id
+    // the sidecar returns without a type tag, as the symmetric slice's ids are.
     void populate_direction_via_sidecar_(
         const GQL::Projection::TopologySnapshotReader& sidecar,
         const std::vector<uint8_t>&                    tiers,
         const std::vector<uint64_t>&                   frequency,
         std::unique_ptr<L1HashCache>&                  l1_out,
-        std::unique_ptr<L2CompactCsr>&                 l2_out) const;
+        std::unique_ptr<L2CompactCsr>&                 l2_out,
+        uint64_t                                       dst_tag_fallback = 0) const;
+    // The node type tag (pre-shifted) of the symmetric slice built from a baked
+    // topology_sym.csr. The bake persists 0, so the tag is taken from the directional
+    // sidecars, then from the directional B+Trees whose keys always carry it.
+    uint64_t resolve_sym_dst_tag_() const;
     // Populate the symmetric (pre-merged undirected) L1/L2 tier by merging the
     // two directional L3 sidecars row-by-row via detail::symmetric_merge_row.
     // Reuses the same per-node tier assignment; tier-3/4 rows are skipped (the
@@ -766,6 +776,9 @@ private:
     const L2CompactCsr*                                l2_sym_ = nullptr;
     const GQL::Projection::TopologySnapshotReader*     l3_sym_ = nullptr;
     L4Lookup                                           l4_sym_;
+    // Node type tag (pre-shifted, tag << 56) of the symmetric tier built from a
+    // baked slice; 0 when no such tier exists. Set once in build().
+    uint64_t                                           sym_dst_tag_ = 0;
 
     // tier_lookup_ref_ points either into owned_tier_assignment_ (build
     // ctor) or into a caller-provided const vector (dispatcher ctor).

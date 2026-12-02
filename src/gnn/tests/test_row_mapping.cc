@@ -1,6 +1,8 @@
 #include "test_helpers.h"
 
+#include <atomic>
 #include <chrono>
+#include <thread>
 
 #include "gnn/storage/row_mapping.h"
 #include "graph_models/object_id.h"
@@ -518,6 +520,67 @@ TEST_F(RowMappingTest, CreateRemovesStaleSiblingIdx) {
     for (uint64_t i = 0; i < N; ++i) {
         auto r = rm.find(b[i]);
         ASSERT_TRUE(r.has_value());
+        EXPECT_EQ(r.value(), i);
+    }
+}
+
+// ===========================================================================
+// Concurrent first find(). The feature store normally builds the sorted index
+// once on the procedure thread before its workers start; with
+// MDB_GNN_ROWMAP_PREWARM off, the first find() runs on the workers instead,
+// several of them at once. Every caller must still get the right row, and
+// exactly one complete .idx must be left behind.
+// ===========================================================================
+
+TEST_F(RowMappingTest, RowMapping_ConcurrentFirstFindIsCorrect) {
+    constexpr uint64_t N = 50000;
+    constexpr unsigned kThreads = 8;
+    // Descending ids, so the index sort has real work to do.
+    std::vector<ObjectId> ids(N);
+    for (uint64_t i = 0; i < N; ++i) ids[i] = ObjectId((N - i) * 13 + 7);
+
+    auto path = test_path("concurrent_first_find.rmap");
+    auto idx_path = fs::path(path.string() + ".idx");
+    RowMapping::create(path, ids);
+    ASSERT_FALSE(fs::exists(idx_path)) << "the test needs a mapping with no .idx yet";
+    auto rm = RowMapping::open(path);
+
+    std::atomic<unsigned> ready{0};
+    std::atomic<bool> go{false};
+    std::vector<uint64_t> wrong(kThreads, 0);
+    std::vector<std::thread> threads;
+    threads.reserve(kThreads);
+    for (unsigned t = 0; t < kThreads; ++t) {
+        threads.emplace_back([&, t] {
+            ready.fetch_add(1);
+            while (!go.load()) std::this_thread::yield();
+            // Each thread starts on a distinct oid, then walks its own stride.
+            for (uint64_t i = t; i < N; i += kThreads) {
+                auto r = rm.find(ids[i]);
+                if (!r.has_value() || *r != i) wrong[t]++;
+            }
+        });
+    }
+    while (ready.load() < kThreads) std::this_thread::yield();
+    go.store(true);
+    for (auto& th : threads) th.join();
+
+    for (unsigned t = 0; t < kThreads; ++t) {
+        EXPECT_EQ(wrong[t], 0u) << "thread " << t << " got wrong rows";
+    }
+
+    // One complete sidecar: 24-byte header (magic, version, count,
+    // permutation fingerprint) plus one (oid, row) pair per entry, and no
+    // temporary file left over from a second writer.
+    ASSERT_TRUE(fs::exists(idx_path));
+    EXPECT_FALSE(fs::exists(fs::path(idx_path.string() + ".tmp")));
+    EXPECT_EQ(fs::file_size(idx_path), 24u + N * 2 * sizeof(uint64_t));
+
+    // A fresh open adopts that sidecar and serves the same rows from it.
+    auto reopened = RowMapping::open(path);
+    for (uint64_t i = 0; i < N; ++i) {
+        auto r = reopened.find(ids[i]);
+        ASSERT_TRUE(r.has_value()) << "find missed entry " << i;
         EXPECT_EQ(r.value(), i);
     }
 }

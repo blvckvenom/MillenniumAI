@@ -7,6 +7,7 @@
 #include "query/executor/binding_iter/scan_ranges/assigned_var.h"
 #include "query/optimizer/plan/join_order/greedy_optimizer.h"
 #include "query/optimizer/plan/join_order/leapfrog_estimator.h"
+#include "query/plan_interruption.h"
 #include "query/query_context.h"
 #include "storage/index/leapfrog/leapfrog_iter.h"
 
@@ -60,6 +61,10 @@ unique_ptr<BindingIter>
     vector<tuple<VarId, double, bool>> var_costs;
 
     for (auto var : intersection_vars) {
+        // Each variable walks every plan and estimates its cost on the
+        // indexes, and choosing the order below walks them again for every
+        // variable chosen: the query can be interrupted at each.
+        PlanInterruption::check();
         vector<unique_ptr<LeapfrogIter>> var_lf_iters;
 
         set<VarId> enum_vars;
@@ -175,6 +180,7 @@ unique_ptr<BindingIter>
     }
     while (true) {
 begin_while:
+        PlanInterruption::check();
         // prefer count_fixed(var) >= 2 and not cross product
         for (auto& [var, cost, chosen] : var_costs) {
             if (chosen)
@@ -326,6 +332,8 @@ unique_ptr<BindingIter>
     }
 
     while (!unchosen_intersection_vars.empty()) {
+        // Choosing a variable walks the ones left.
+        PlanInterruption::check();
         double choosen_cost = std::numeric_limits<double>::infinity();
         size_t choosen_appearances = 0;
         uint_fast32_t choosen_var_id = UINT_FAST32_MAX;

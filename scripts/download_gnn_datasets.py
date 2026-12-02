@@ -635,11 +635,9 @@ class StreamingOGBConverter(DatasetConverter):
         """Fetch the raw zip via download-dataset.sh and return its unpacked dir."""
         info = self._info
         repo = self._repo_root()
-        # `or` rather than a default: MDB_HOME="" is a value to os.environ.get but
-        # not to the shell's ${MDB_HOME:-...}, so the two would resolve to
-        # different directories and the failure would surface as a confusing
-        # complaint about the archive layout.
-        raw_root = Path(os.environ.get("MDB_HOME") or cache_dir.parent) / "ogb_data"
+        # The raw archive goes next to the output folder and is handed to the
+        # shell script as an argument, so no environment variable picks the folder.
+        raw_root = cache_dir.parent / "ogb_data"
         target = raw_root / info["raw_dir_name"]
 
         print(f"[{self.name}] Raw download ({info['download_size']})...")
@@ -660,7 +658,7 @@ class StreamingOGBConverter(DatasetConverter):
                 raise RuntimeError(
                     f"{self.name} needs about {info['peak_transient_gb']} GB free at "
                     f"peak, and the {label} path {where} has {free / 1024 ** 3:.0f} GB. "
-                    f"Point MDB_HOME and --output at a larger filesystem."
+                    f"Point --output at a larger filesystem."
                 )
 
         if (target / "raw" / "data.npz").exists():
@@ -671,9 +669,8 @@ class StreamingOGBConverter(DatasetConverter):
         if not script.exists():
             raise RuntimeError(f"missing {script}")
 
-        child_env = dict(os.environ, MDB_HOME=str(raw_root.parent))
-        subprocess.run(["bash", str(script), info["download_arg"]],
-                       check=True, env=child_env)
+        subprocess.run(["bash", str(script), "--output-dir", str(raw_root),
+                        info["download_arg"]], check=True)
 
         if not (target / "raw" / "data.npz").exists():
             raise RuntimeError(
@@ -780,8 +777,8 @@ def main():
     parser.add_argument(
         "--output", "-o",
         type=str,
-        default="data/example/gql",
-        help="Base output directory (default: data/example/gql)",
+        default=str(Path(__file__).resolve().parent.parent / "data" / "example" / "gql"),
+        help="Base output directory (default: data/example/gql of this checkout)",
     )
     parser.add_argument(
         "--cache-dir",

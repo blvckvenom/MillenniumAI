@@ -2,6 +2,7 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <string>
 
 #include "macros/likely.h"
 #include "query/exceptions.h"
@@ -200,8 +201,26 @@ std::unique_ptr<OrderedGroupPage> OrderedGroupMerger::get_run(PPage& run_page)
     return std::make_unique<OrderedGroupPage>(run_page, info);
 }
 
+namespace {
+// The groups that do not fit in memory are written as whole rows into pages,
+// and a row wider than a page would be written past its end. Whether a query
+// spills depends on its data, so a row that could not be spilled is refused
+// while the plan is built, before the group takes its temporary files.
+OrderedGroupInfo fitting_one_page(OrderedGroupInfo info)
+{
+    const auto values = info.saved_vars.size();
+    if (values > OrderedGroupPage::MAX_TUPLE_SIZE) {
+        throw NotSupportedException(
+            "grouping rows of " + to_string(values) + " values, more than the "
+            + to_string(OrderedGroupPage::MAX_TUPLE_SIZE) + " that one page of the grouping holds"
+        );
+    }
+    return info;
+}
+} // namespace
+
 OrderedGroup::OrderedGroup(const std::set<VarId>& group_vars, std::set<VarId>&& order_saved_vars) :
-    order_info(group_vars, std::move(order_saved_vars)),
+    order_info(fitting_one_page(OrderedGroupInfo(group_vars, std::move(order_saved_vars)))),
     current_file_id(buffer_manager.get_tmp_file_id()),
     aux_file_id(buffer_manager.get_tmp_file_id())
 { }

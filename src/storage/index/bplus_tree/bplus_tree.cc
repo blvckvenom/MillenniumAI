@@ -123,7 +123,7 @@ std::unique_ptr<BPlusTreeDir<N>> BPlusTree<N>::get_root() const noexcept {
 
 
 template <std::size_t N>
-BptIter<N> BPlusTree<N>::get_range(bool* interruption_requested,
+BptIter<N> BPlusTree<N>::get_range(InterruptionFlag interruption_requested,
                                    const Record<N>& min,
                                    const Record<N>& max) const noexcept {
     BPlusTreeDir<N> root(
@@ -294,13 +294,14 @@ static std::unique_ptr<BPTLeafBase<N>> open_v3_reader_over_pinned_page_(
 }
 
 template<std::size_t N>
-BptIter<N>::BptIter(bool* interruption_requested,
+BptIter<N>::BptIter(InterruptionFlag interruption_requested,
                     SearchLeafResult<N>&& leaf_and_pos,
                     const Record<N>& max,
                     BPT::LeafFormat leaf_format,
                     const Record<N>* min) noexcept :
     interruption_requested(interruption_requested),
     current_pos(leaf_and_pos.result_index),
+    current_record{},
     max(max),
     // SearchLeafResult<N> always carries a BPTLeafV1<N>. The directory's
     // search_leaf is V1-oriented because dir pages store raw uint64 keys
@@ -349,6 +350,24 @@ BptIter<N>::BptIter(bool* interruption_requested,
         } else {
             current_pos = 0;
         }
+        // On a page change next() hands a continuation page the src, dst
+        // and edge id of the record it emitted last, because a hub's
+        // spilled tuples are coded against them. A search that lands past
+        // the end of this page emits nothing from it, and the directory of
+        // a CSR_HYBRID index routes every search to the first leaf, so any
+        // range that starts after that leaf's last source gets here. Seed
+        // the record with the page's last tuple, which is what next()
+        // would have carried had it walked the page.
+        if (v3_reader_) {
+            const uint_fast32_t count = v3_reader_->get_value_count();
+            if (count > 0 && current_pos >= count) {
+                try {
+                    v3_reader_->update_record(count - 1, current_record);
+                } catch (...) {
+                    current_record = Record<N>{};
+                }
+            }
+        }
     } else {
         // BITSET mode: set_redundant_record populates the running record
         // with the V1 redundant-byte prefix. V2 / V3 have no redundant
@@ -361,6 +380,7 @@ template<std::size_t N>
 BptIter<N>::BptIter(BptIter&& other) noexcept :
     interruption_requested(other.interruption_requested),
     current_pos(other.current_pos),
+    current_record(other.current_record),
     max(std::move(other.max)),
     current_leaf_(std::move(other.current_leaf_)),
     v2_reader_(std::move(other.v2_reader_)),
@@ -376,6 +396,7 @@ template<std::size_t N>
 void BptIter<N>::operator=(BptIter&& other) noexcept {
     interruption_requested = other.interruption_requested;
     current_pos            = other.current_pos;
+    current_record         = other.current_record;
     max                    = std::move(other.max);
     current_leaf_          = std::move(other.current_leaf_);
     v2_reader_             = std::move(other.v2_reader_);

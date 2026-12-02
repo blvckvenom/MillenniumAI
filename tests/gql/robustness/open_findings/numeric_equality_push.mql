@@ -1,0 +1,1 @@
+MATCH (a:A)-[e:E]->(b) WHERE a.n = 0.0 RETURN ELEMENT_ID(a) AS id_a, ELEMENT_ID(b) AS id_b

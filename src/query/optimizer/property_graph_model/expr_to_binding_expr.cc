@@ -10,6 +10,9 @@ using namespace GQL;
 
 void ExprToBindingExpr::visit(ExprVar& expr_var)
 {
+    if (constant_only) {
+        throw NotConstant();
+    }
     tmp = std::make_unique<BindingExprVar>(expr_var.id);
 
     if (after_group) {
@@ -63,16 +66,25 @@ void ExprToBindingExpr::visit(ExprNot& expr)
 
 void ExprToBindingExpr::visit(ExprHasNodeLabel& expr)
 {
+    if (constant_only) {
+        throw NotConstant();
+    }
     tmp = std::make_unique<BindingExprHasNodeLabel>(expr.node_id, expr.label_id);
 }
 
 void ExprToBindingExpr::visit(ExprHasEdgeLabel& expr)
 {
+    if (constant_only) {
+        throw NotConstant();
+    }
     tmp = std::make_unique<BindingExprHasEdgeLabel>(expr.edge_id, expr.label_id);
 }
 
 void ExprToBindingExpr::visit(ExprWildcardLabel& expr)
 {
+    if (constant_only) {
+        throw NotConstant();
+    }
     tmp = std::make_unique<BindingExprWildcardLabel>(expr.var_id, expr.type);
 }
 
@@ -88,6 +100,9 @@ void ExprToBindingExpr::visit(ExprEquals& expr)
 
 void ExprToBindingExpr::visit(ExprProperty& expr)
 {
+    if (constant_only) {
+        throw NotConstant();
+    }
     tmp = std::make_unique<BindingExprVar>(expr.value);
 
     if (bic != nullptr) {
@@ -453,10 +468,8 @@ void ExprToBindingExpr::visit(ExprCoalesce& expr)
 {
     std::vector<std::unique_ptr<BindingExpr>> expressions;
     for (const auto& expression : expr.exprs) {
-        if (expression != nullptr) {
-            expression->accept_visitor(*this);
-            expressions.push_back(std::move(tmp));
-        }
+        expression->accept_visitor(*this);
+        expressions.push_back(std::move(tmp));
     }
 
     tmp = std::make_unique<BindingExprCoalesce>(std::move(expressions));
@@ -519,6 +532,9 @@ void ExprToBindingExpr::visit(ExprSearchedCase& expr)
 
 void ExprToBindingExpr::visit(ExprLabels& expr)
 {
+    if (constant_only) {
+        throw NotConstant();
+    }
     if (expr.type == VarType::Node) {
         tmp = std::make_unique<BindingExprNodeLabels>(expr.var);
     } else {
@@ -528,6 +544,9 @@ void ExprToBindingExpr::visit(ExprLabels& expr)
 
 void ExprToBindingExpr::visit(ExprElementId& expr)
 {
+    if (constant_only) {
+        throw NotConstant();
+    }
     tmp = std::make_unique<BindingExprElementId>(expr.var);
 }
 
@@ -539,6 +558,9 @@ void ExprToBindingExpr::visit(ExprCast& expr)
 
 void ExprToBindingExpr::visit(ExprProperties& expr)
 {
+    if (constant_only) {
+        throw NotConstant();
+    }
     tmp = std::make_unique<BindingExprProperties>(expr.var, expr.type);
 }
 
@@ -670,6 +692,9 @@ void ExprToBindingExpr::visit(ExprAggProject& expr)
 template<typename AggType, class... Args>
 void ExprToBindingExpr::check_and_make_aggregate(Expr* expr, VarId var, Args&&... args)
 {
+    if (constant_only) {
+        throw NotConstant();
+    }
     if (bic == nullptr) {
         throw QuerySemanticException("Aggregation where it is not allowed");
     }

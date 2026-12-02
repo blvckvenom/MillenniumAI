@@ -1,0 +1,4 @@
+MATCH (n:R)
+LET k = n.k
+ORDER BY k DESC, k ASC
+RETURN k

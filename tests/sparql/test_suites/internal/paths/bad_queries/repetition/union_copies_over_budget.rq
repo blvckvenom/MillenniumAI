@@ -1,0 +1,10 @@
+PREFIX path: <http://www.path.com/>
+
+SELECT *
+WHERE {
+    path:Al (path:knows{10}){90} ?x0 .
+    { ?x0 path:knows ?x1 } UNION { ?x0 path:likes ?x1 } .
+    { ?x1 path:knows ?x2 } UNION { ?x1 path:likes ?x2 } .
+    { ?x2 path:knows ?x3 } UNION { ?x2 path:likes ?x3 } .
+    { ?x3 path:knows ?x4 } UNION { ?x3 path:likes ?x4 } .
+}

@@ -195,24 +195,23 @@ TEST(NativeProjectionBuilderTopologySnapshot, SidecarFilesExistAndValidate) {
     ASSERT_TRUE(fs::exists(rev_path))
         << "topology_rev.csr missing at " << rev_path;
 
+    // File size sanity: header (64) + row_ptr ((N+1)*8) + col_idx (M*8) +
+    // edge_ids (M*8). Our fixture has N=4, M=4 so the minimum is:
+    //   64 + 40 + 32 + 32 = 168 bytes.
+    const std::uintmax_t fwd_sz = fs::file_size(fwd_path);
+    const std::uintmax_t rev_sz = fs::file_size(rev_path);
+    EXPECT_GE(fwd_sz, static_cast<std::uintmax_t>(168));
+    EXPECT_GE(rev_sz, static_cast<std::uintmax_t>(168));
+    // Upper bound: can't exceed a generous constant given the fixture.
+    EXPECT_LT(fwd_sz, static_cast<std::uintmax_t>(1024));
+    EXPECT_LT(rev_sz, static_cast<std::uintmax_t>(1024));
+
     // Reader open must succeed (has_data true) for both directions.
     using Dir = GQL::Projection::TopologySnapshotReader::Direction;
     auto fwd_reader = GQL::Projection::TopologySnapshotReader::open(proj_dir, Dir::FORWARD);
     auto rev_reader = GQL::Projection::TopologySnapshotReader::open(proj_dir, Dir::REVERSE);
     EXPECT_TRUE(fwd_reader.has_data());
     EXPECT_TRUE(rev_reader.has_data());
-
-    // File size sanity: header (64) + row_ptr ((N+1)*8) + col_idx and edge_ids
-    // (M ids each). The writer stores ids as uint32 when they fit, its default,
-    // and as uint64 otherwise, so the bound follows the width the header
-    // records. Our fixture has N=4, M=4: 64 + 40 + 2*4*w bytes.
-    const std::uintmax_t fwd_sz = fs::file_size(fwd_path);
-    const std::uintmax_t rev_sz = fs::file_size(rev_path);
-    EXPECT_GE(fwd_sz, static_cast<std::uintmax_t>(64 + 40 + 2 * 4 * fwd_reader.id_width()));
-    EXPECT_GE(rev_sz, static_cast<std::uintmax_t>(64 + 40 + 2 * 4 * rev_reader.id_width()));
-    // Upper bound: can't exceed a generous constant given the fixture.
-    EXPECT_LT(fwd_sz, static_cast<std::uintmax_t>(1024));
-    EXPECT_LT(rev_sz, static_cast<std::uintmax_t>(1024));
 
     // Header fields match fixture (N=4, M=4, has_edge_ids bit set).
     EXPECT_EQ(fwd_reader.num_nodes(), 4u);
@@ -238,12 +237,10 @@ TEST(NativeProjectionBuilderTopologySnapshot, ForwardNeighborSlicesAreCorrect) {
     //   1 -> {2}
     //   2 -> {3}
     //   3 -> {}
-    // The width-agnostic copy reads either id width the writer chose.
-    std::vector<uint64_t> n0, n1, n2, n3;
-    reader.copy_neighbors(0, n0);
-    reader.copy_neighbors(1, n1);
-    reader.copy_neighbors(2, n2);
-    reader.copy_neighbors(3, n3);
+    auto n0 = reader.neighbors(0);
+    auto n1 = reader.neighbors(1);
+    auto n2 = reader.neighbors(2);
+    auto n3 = reader.neighbors(3);
 
     ASSERT_EQ(n0.size(), 2u);
     EXPECT_EQ(n0[0], 1u);
@@ -273,12 +270,10 @@ TEST(NativeProjectionBuilderTopologySnapshot, ReverseNeighborSlicesAreCorrect) {
     //   1 -> {0}
     //   2 -> {0, 1}
     //   3 -> {2}
-    // The width-agnostic copy reads either id width the writer chose.
-    std::vector<uint64_t> n0, n1, n2, n3;
-    reader.copy_neighbors(0, n0);
-    reader.copy_neighbors(1, n1);
-    reader.copy_neighbors(2, n2);
-    reader.copy_neighbors(3, n3);
+    auto n0 = reader.neighbors(0);
+    auto n1 = reader.neighbors(1);
+    auto n2 = reader.neighbors(2);
+    auto n3 = reader.neighbors(3);
 
     EXPECT_EQ(n0.size(), 0u);
 

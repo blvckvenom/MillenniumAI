@@ -3,7 +3,7 @@
 # OGB Dataset Downloader (raw only, no conversion, no import)
 # ============================================================================
 # Downloads a raw Open Graph Benchmark dataset zip + unzips it. Leaves the
-# extracted NPZ + splits under $MDB_HOME/ogb_data/<name>/. Nothing is
+# extracted NPZ + splits under <repo>/ogb_data/<name>/. Nothing is
 # converted to GQL and nothing is imported into MillenniumDB — that is the
 # job of stream_convert_ogb.py and `mdb import` respectively.
 #
@@ -17,8 +17,9 @@
 #   scripts/download-dataset.sh products             # ~1.5 GB
 #   scripts/download-dataset.sh mag                  # ~500 MB
 #   scripts/download-dataset.sh --list               # print catalogue
+#   scripts/download-dataset.sh --output-dir DIR arxiv   # unpack under DIR, not <repo>/ogb_data
 #
-# Idempotent: if $MDB_HOME/ogb_data/<name>/raw/ already contains a non-empty
+# Idempotent: if <output dir>/<name>/raw/ already contains a non-empty
 # data.npz, the script is a no-op.
 #
 # No Python, no OGB library dependency. Plain wget + unzip. If either tool
@@ -46,7 +47,7 @@ EOF
 }
 
 usage() {
-    sed -n '3,24p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '3,25p' "$0" | sed 's/^# \{0,1\}//'
     echo ""
     echo "Available datasets:"
     catalogue | awk 'NR>1 {printf "  %-14s  ~%s GB\n", $1, $2}'
@@ -65,6 +66,17 @@ if [ "${1:-}" = "--list" ] || [ "${1:-}" = "-l" ]; then
     exit 0
 fi
 
+# The output folder is an argument, never taken from the environment.
+OUTPUT_DIR_ARG=""
+if [ "${1:-}" = "--output-dir" ]; then
+    if [ $# -lt 3 ] || [ -z "$2" ]; then
+        echo "ERROR: --output-dir needs a directory and a dataset name." >&2
+        exit 1
+    fi
+    OUTPUT_DIR_ARG="$2"
+    shift 2
+fi
+
 DATASET="$1"
 LINE="$(catalogue | awk -v d="$DATASET" 'NR>1 && $1==d')"
 if [ -z "$LINE" ]; then
@@ -81,9 +93,9 @@ DIR_NAME="$(echo "$LINE" | awk '{print $4}')"
 # Preflight
 # ---------------------------------------------------------------------------
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MDB_HOME="${MDB_HOME:-$(cd "$SCRIPT_DIR/.." && pwd)}"
-OUTPUT_DIR="$MDB_HOME/ogb_data"
-mkdir -p "$OUTPUT_DIR"
+REPO="$(cd "$SCRIPT_DIR/.." && pwd)"
+OUTPUT_DIR="${OUTPUT_DIR_ARG:-$REPO/ogb_data}"
+mkdir -p "$OUTPUT_DIR" && OUTPUT_DIR="$(cd "$OUTPUT_DIR" && pwd)"
 
 TARGET="$OUTPUT_DIR/$DIR_NAME"
 

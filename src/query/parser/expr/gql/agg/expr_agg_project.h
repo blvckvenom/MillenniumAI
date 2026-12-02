@@ -78,27 +78,12 @@ public:
         visitor.visit(*this);
     }
 
-    std::set<VarId> get_all_vars() const override
+    void describe(ExprParts& parts) const override
     {
-        // Collect variables from all expressions
-        std::set<VarId> result = projection_name_expr->get_all_vars();
-
-        if (source_node_expr) {
-            auto source_vars = source_node_expr->get_all_vars();
-            result.insert(source_vars.begin(), source_vars.end());
-        }
-
-        if (target_node_expr) {
-            auto target_vars = target_node_expr->get_all_vars();
-            result.insert(target_vars.begin(), target_vars.end());
-        }
-
-        return result;
-    }
-
-    bool has_aggregation() const override
-    {
-        return true;
+        parts.aggregate();
+        parts.slot(projection_name_expr);
+        parts.optional_slot(source_node_expr);
+        parts.optional_slot(target_node_expr);
     }
 };
 } // namespace GQL

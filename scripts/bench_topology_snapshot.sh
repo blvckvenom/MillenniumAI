@@ -31,7 +31,7 @@
 #
 # Usage: ./scripts/bench_topology_snapshot.sh
 # Env:
-#   MDB            Path to mdb binary (default: ./build/Release/bin/mdb)
+#   MDB_BIN        Path to mdb binary (default: build/Release/bin/mdb in this checkout)
 #   PORT_BASE      Starting port (default: 19981; +1 per run)
 #   DATASETS       Override dataset list (space-separated basenames under data/dbs/gql)
 #   MODES          Override mode list (space-separated: on off)
@@ -42,9 +42,9 @@
 set -euo pipefail
 
 # Resolved from this script rather than from the caller's directory, so the
-# benchmark runs from anywhere. MDB_HOME still overrides.
-MDB_HOME="${MDB_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-MDB=${MDB:-$MDB_HOME/build/Release/bin/mdb}
+# benchmark runs from anywhere. The binary is MDB_BIN if given, else build/Release/bin/mdb here.
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$REPO/scripts/lib/mdb_bin.sh"
 PORT_BASE=${PORT_BASE:-19981}
 BENCH_PROJ=${BENCH_PROJ:-bench_topo_snap_tmp}
 BENCH_SAMPLE=${BENCH_SAMPLE:-bench_topo_snap_sample}
@@ -58,9 +58,9 @@ FANOUTS=${FANOUTS:-"[10, 15]"}
 
 # Dataset configuration: name  db_path  node_label  edge_type
 declare -a DATASETS_DEFAULT=(
-    "cora_gnn|data/dbs/gql/cora_gnn|Paper|CITES"
-    "ogbn-arxiv|data/dbs/gql/ogbn-arxiv|Node|CONNECTS"
-    "ogbn-products|data/dbs/gql/ogbn-products|Node|CONNECTS"
+    "cora_gnn|$REPO/data/dbs/gql/cora_gnn|Paper|CITES"
+    "ogbn-arxiv|$REPO/data/dbs/gql/ogbn-arxiv|Node|CONNECTS"
+    "ogbn-products|$REPO/data/dbs/gql/ogbn-products|Node|CONNECTS"
 )
 
 if [[ -n "${DATASETS:-}" ]]; then

@@ -183,9 +183,7 @@ TEST(GnnBuildTopologySnapshotProcedure, BuildsForExistingProjectionWithoutFlag) 
     EXPECT_EQ(rev.num_edges(), 4u);
 
     // Adjacency correctness sanity (fixture: 0->{1,2}, 1->{2}, 2->{3}).
-    // The width-agnostic copy reads either id width the writer chose.
-    std::vector<uint64_t> n0;
-    fwd.copy_neighbors(0, n0);
+    auto n0 = fwd.neighbors(0);
     ASSERT_EQ(n0.size(), 2u);
     EXPECT_EQ(n0[0], 1u);
     EXPECT_EQ(n0[1], 2u);

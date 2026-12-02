@@ -111,8 +111,16 @@ void SessionDispatcher<stream_t>::dispatch_http()
              self = this->shared_from_this(),
              write_authorized](const system::error_code& ec) {
                 if (ec) {
-                    ws_stream->close(websocket::close_code::abnormal);
-                    logger.error() << "Could not perform the WebSocket handshake with the client";
+                    // The handshake has already answered the client with an
+                    // HTTP error, so there is no WebSocket to close: close()
+                    // would write a close frame after that answer and wait
+                    // for the client's, which an HTTP client never sends, and
+                    // it throws when the client hangs up. The connection is
+                    // closed without a frame, by the call that cannot throw.
+                    logger.error() << "Could not perform the WebSocket handshake with the client: "
+                                   << ec.message();
+                    system::error_code ignored;
+                    beast::get_lowest_layer(*ws_stream).close(ignored);
                     return;
                 }
                 logger.debug() << "Dispatching StreamingWebSocketSession";
@@ -166,10 +174,13 @@ void SessionDispatcher<stream_t>::dispatch_http()
 template<typename stream_t>
 void SessionDispatcher<stream_t>::close_stream(stream_t& stream)
 {
+    // Called from handlers, where the close() that throws would let its
+    // error escape: a failure to close leaves nothing to do anyway.
+    system::error_code ignored;
     if constexpr (std::is_same_v<stream_t, asio::ip::tcp::socket>) {
-        stream.close();
+        stream.close(ignored);
     } else if constexpr (std::is_same_v<stream_t, beast::ssl_stream<asio::ip::tcp::socket>>) {
-        stream.next_layer().close();
+        stream.next_layer().close(ignored);
     }
 }
 
@@ -228,7 +239,8 @@ void SessionSSLDetector::run()
         [self = shared_from_this()](const system::error_code& ec, std::size_t bytes_transferred) {
             if (ec || bytes_transferred == 0) {
                 logger.error() << "Could not read the client's preamble";
-                self->tcp_stream.close();
+                system::error_code ignored;
+                self->tcp_stream.close(ignored);
                 return;
             }
 
@@ -238,7 +250,8 @@ void SessionSSLDetector::run()
 
                 if (!self->ssl_ctx.has_value()) {
                     logger.error() << "The server is not configured to accept SSL connections.";
-                    self->tcp_stream.close();
+                    system::error_code ignored;
+                    self->tcp_stream.close(ignored);
                     return;
                 }
 

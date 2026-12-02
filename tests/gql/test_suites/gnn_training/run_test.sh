@@ -10,6 +10,9 @@
 #   5. Verify test accuracy > 70%
 #   6. Verify output artifacts (model, embeddings, training log)
 #   7. Determinism check (same seed -> same accuracy)
+#   8. Predict, resume and CALL composition checks (Steps 9a to 9c)
+#   9. Two-pass export and Phase B without the adjacency cache, each checked
+#      against a run on the same weights (Step 10)
 #
 # Success criteria (spec Section 1):
 #   - testAccuracy > 0.70 (paper reports ~81% with 2 layers)
@@ -57,7 +60,8 @@ cleanup() {
         kill "$SERVER_PID" 2>/dev/null || true
         wait "$SERVER_PID" 2>/dev/null || true
     fi
-    rm -rf "$DB_DIR"
+    rm -rf "$DB_DIR" "${CORA_SPLIT_GQL:-}"
+    rm -f "${SERVER2_LOG:-}"
 }
 trap cleanup EXIT
 
@@ -97,7 +101,12 @@ fi
 # =============================================================================
 info "Step 1: Import Cora with --with-tensors"
 
-IMPORT_OUT=$("$MDB" import "$CORA_GQL" "$DB_DIR" --with-tensors "$CORA_NPY" 2>&1)
+# The generated cora.gql carries no split property and graph_project refuses a
+# splitProperty that matches no node: import a copy with the positional splits.
+CORA_SPLIT_GQL=$(mktemp "/tmp/mdb_test_gnn_train_${$}_cora_XXXXXX.gql")
+python3 "$PROJECT_DIR/tests/gnn_cora_splits.py" "$CORA_GQL" "$CORA_SPLIT_GQL" || { echo "ERROR: could not derive the cora splits"; exit 1; }
+
+IMPORT_OUT=$("$MDB" import "$CORA_SPLIT_GQL" "$DB_DIR" --with-tensors "$CORA_NPY" 2>&1)
 
 if echo "$IMPORT_OUT" | grep -q "2708"; then
     pass "Import: 2708 nodes imported"
@@ -235,45 +244,57 @@ fi
 info "Expected split distribution: train~3, val~8, test~16 batches (batchSize=64)"
 
 # =============================================================================
-# Step 4a: gnn_materialize_batches — reorder (L3) + pack features (L4)
+# Step 4a: gnn_materialize_batches, a deprecated no-op
 #
-# Required because gnn_train mandates a pre-built FourLevelStore, and the
-# store build depends on materialized + reordered batches.
+# gnn_build_feature_store (Step 4b) reorders and packs straight from the sample,
+# so the materialize procedure no longer does any work. It stays callable with
+# its YIELD columns present and zeroed: totalBatches=0, reordered=false.
 # =============================================================================
-info "Step 4a: gnn_materialize_batches (reorder + pack)"
+info "Step 4a: gnn_materialize_batches (deprecated no-op, yields zeros)"
 
 MAT_RESULT=$(query "CALL gnn_materialize_batches('cora_s', 'node_features', {reorder: 1, numHashes: 2}) YIELD sampleName, totalBatches, reordered RETURN sampleName, totalBatches, reordered")
 MAT_DATA=$(echo "$MAT_RESULT" | tail -1)
 MAT_BATCHES=$(echo "$MAT_DATA" | cut -d',' -f2)
 MAT_REORDERED=$(echo "$MAT_DATA" | cut -d',' -f3)
 
-if [ "$MAT_BATCHES" = "$TOTAL_BATCHES" ]; then
-    pass "Materialize: $MAT_BATCHES batches match sampling"
+if [ "$MAT_BATCHES" = "0" ]; then
+    pass "Materialize: deprecated no-op reports 0 batches"
 else
-    fail "Materialize: batch count mismatch (sampling=$TOTAL_BATCHES, materialize=$MAT_BATCHES)"
+    fail "Materialize: expected 0 batches from the no-op, got $MAT_BATCHES"
 fi
 
-if [ "$MAT_REORDERED" = "true" ]; then
-    pass "Materialize: L3 reordering performed"
+if [ "$MAT_REORDERED" = "false" ]; then
+    pass "Materialize: deprecated no-op performs no reordering"
 else
-    fail "Materialize: expected reordered=true, got $MAT_REORDERED"
+    fail "Materialize: expected reordered=false from the no-op, got $MAT_REORDERED"
 fi
 
 # =============================================================================
-# Step 4b: gnn_build_feature_store — build L1+L2 + re-pack L4 slim
+# Step 4b: gnn_build_feature_store, which reorders and packs
 #
 # Required because gnn_train mandates a pre-built FourLevelStore.
 # =============================================================================
 info "Step 4b: gnn_build_feature_store (L1+L2+L3+L4)"
 
-FS_RESULT=$(query "CALL gnn_build_feature_store('cora_s', 'node_features', {gpu_budget_mb: 0, cpu_budget_mb: 100, reorder: 1, force: 0}) YIELD sampleName, l1Nodes, l2Nodes, l3Nodes, l4Nodes, buildTimeMs RETURN sampleName, l1Nodes, l2Nodes, l3Nodes, l4Nodes, buildTimeMs")
+FS_RESULT=$(query "CALL gnn_build_feature_store('cora_s', 'node_features', {gpu_budget_mb: 0, cpu_budget_mb: 100, reorder: 1, force: 0}) YIELD sampleName, l1Nodes, l2Nodes, l3Nodes, l4Nodes, buildTimeMs, reorderedMb RETURN sampleName, l1Nodes, l2Nodes, l3Nodes, l4Nodes, buildTimeMs, reorderedMb")
 FS_DATA=$(echo "$FS_RESULT" | tail -1)
 FS_L2=$(echo "$FS_DATA" | cut -d',' -f3)
+FS_REORDERED_MB=$(echo "$FS_DATA" | cut -d',' -f7 | tr -d ' \r')
 
 if [ -n "$FS_L2" ] && [ "$FS_L2" -gt 0 ] 2>/dev/null; then
     pass "FourLevelStore: L2 populated ($FS_L2 nodes)"
 else
     fail "FourLevelStore: expected L2 > 0, got '$FS_L2'"
+fi
+
+# The build itself reorders now (materialize is a no-op): reorderedMb is the
+# size of the reordered feature file it wrote.
+if [ -n "$FS_REORDERED_MB" ] && [ "$FS_REORDERED_MB" -gt 0 ] 2>/dev/null \
+        && [ -f "$DB_DIR/gnn_features/node_features_reordered.fmat" ] \
+        && [ -f "$DB_DIR/gnn_features/node_features_reordered.rmap" ]; then
+    pass "FourLevelStore: build reordered the features (reorderedMb=$FS_REORDERED_MB)"
+else
+    fail "FourLevelStore: expected reorderedMb > 0 and reordered .fmat/.rmap, got '$FS_REORDERED_MB'"
 fi
 
 if [ -f "$DB_DIR/gnn_features/node_features_store.meta" ]; then
@@ -681,19 +702,33 @@ fi
 # join on node, not a cross product), and a MATCH before the CALL must keep its
 # bindings. Exercised here over embeddings written back by gnn_predict and an
 # HNSW index declared on that property, the shape a hybrid pattern-plus-
-# similarity query takes.
+# similarity query takes. The write covers every node, so the 1068 that were
+# never a seed (cora's unlabelled ids, which the predefined splits leave out)
+# are inferred by Phase B; Step 10 repeats this call with the adjacency
+# cache off and compares.
 # =============================================================================
 info "Step 9c: CALL ... YIELD joins with the MATCH that follows, and keeps the bindings of the MATCH before it"
 
 WB_RESULT=$(timeout 120 curl -s -H "Accept:text/csv" -X POST \
     "http://localhost:$PORT" -d "CALL gnn_predict('cora_s', 'node_features', 'final_model', {
         writeProperty: 'embedding', exportEmbeddings: false, outputDir: 'predict_wb'
-    }) YIELD nodesWritten RETURN nodesWritten" 2>/dev/null)
-WB_NODES=$(echo "$WB_RESULT" | tail -n 1 | tr -d '[:space:]')
+    }) YIELD nodesWritten, nodesInferred, checkpointPath
+    RETURN nodesWritten, nodesInferred, checkpointPath" 2>/dev/null)
+WB_ROW=$(echo "$WB_RESULT" | tail -n 1 | tr -d '[:space:]"')
+WB_NODES=$(echo "$WB_ROW" | cut -d',' -f1)
+WB_INFERRED=$(echo "$WB_ROW" | cut -d',' -f2)
+# The absolute checkpoint this call resolved 'final_model' to, so Step 10
+# can load the same weights.
+WB_CKPT=$(echo "$WB_ROW" | cut -d',' -f3-)
 if [ "$WB_NODES" = "2708" ]; then
     pass "Composition: gnn_predict wrote the embedding property on 2708 nodes"
 else
     fail "Composition: gnn_predict writeProperty returned '$WB_NODES' nodes (expected 2708)"
+fi
+if [ "$WB_INFERRED" = "1068" ]; then
+    pass "Phase B: gnn_predict inferred the 1068 nodes that were never a seed"
+else
+    fail "Phase B: gnn_predict inferred '$WB_INFERRED' nodes (expected 1068)"
 fi
 
 IDX_RESULT=$(query "CALL gnn_hnsw_create_property('cora_join_idx', 'embedding', {projection: 'cora', metric: 'cosine', seed: 42}) YIELD nodeCount RETURN nodeCount")
@@ -726,6 +761,209 @@ if [ "$PRE_ROWS" = "2708" ]; then
     pass "Composition: MATCH (n) CALL ... keeps n bound on all 2708 rows"
 else
     fail "Composition: MATCH (n) CALL ... RETURN count(n) gave $PRE_ROWS (expected 2708)"
+fi
+
+# =============================================================================
+# Step 10: Two-pass export (MDB_GNN_EXPORT_SINGLE_PASS=0) and Phase B without
+#          the adjacency cache (MDB_GNN_WRITER_ADJ_CACHE=0)
+# =============================================================================
+# With the first switch off, the embedding export first runs and throws away
+# a whole extra inference pass before the pass that writes the files, so the
+# files must not change. Both switches are read once per process, so this step
+# restarts the server with them set and repeats the Step 5 training. The four
+# int64 sidecars depend only on the sample and must equal Step 5's (Step 9b
+# wrote no embeddings, so test_run still holds them). The embeddings must
+# agree to float tolerance with gnn_predict's export of this run's own
+# final_model, which does not read the switch: comparing them with Step 5's
+# would also measure whether training reproduces on this device.
+#
+# With the second switch off, Phase B reads each node's neighbours by range
+# lookup instead of from the adjacency map. The lists are the same, so the
+# Step 9c write repeated on the same checkpoint must infer the same 1068 nodes
+# and give every node the embedding Step 9c wrote. The training above does
+# not write back, so this switch leaves it alone.
+# =============================================================================
+info "Step 10: Two-pass export and Phase B without the adjacency cache (restart with both switches off)"
+
+kill "$SERVER_PID" 2>/dev/null || true
+wait "$SERVER_PID" 2>/dev/null || true
+SERVER_PID=""
+
+PORT_FREE=false
+for i in $(seq 1 20); do
+    if ! ss -tlnp 2>/dev/null | grep -q ":$PORT"; then
+        PORT_FREE=true
+        break
+    fi
+    sleep 0.5
+done
+if [ "$PORT_FREE" != "true" ]; then
+    fail "Two-pass export: port $PORT still in use after stopping the server"
+fi
+
+SERVER2_LOG=$(mktemp "/tmp/mdb_test_gnn_train_${$}_server2_XXXXXX.log")
+MDB_GNN_EXPORT_SINGLE_PASS=0 MDB_GNN_WRITER_ADJ_CACHE=0 \
+    "$MDB" server "$DB_DIR" --port "$PORT" --browser false \
+    >"$SERVER2_LOG" 2>&1 &
+SERVER_PID=$!
+
+SERVER_READY=false
+for i in $(seq 1 20); do
+    if ss -tlnp 2>/dev/null | grep -q ":$PORT"; then
+        SERVER_READY=true
+        break
+    fi
+    sleep 0.5
+done
+
+if [ "$SERVER_READY" != "true" ]; then
+    fail "Two-pass export: server failed to restart within 10 seconds"
+else
+    pass "Two-pass export: server restarted with MDB_GNN_EXPORT_SINGLE_PASS=0 MDB_GNN_WRITER_ADJ_CACHE=0"
+
+    TWO_PASS_EXIT=0
+    TWO_PASS_RESULT=$(timeout "$TRAIN_TIMEOUT" curl -s -H "Accept:text/csv" -X POST \
+        "http://localhost:$PORT" -d "CALL gnn_train('cora_s', 'node_features', {
+        model: 'graphsage',
+        hiddenDim: 128,
+        epochs: 30,
+        lr: 0.01,
+        dropout: 0.5,
+        patience: 10,
+        randomSeed: 42,
+        exportEmbeddings: true,
+        outputDir: 'test_run_two_pass'
+    })
+    YIELD testAccuracy
+    RETURN testAccuracy" 2>&1) || TWO_PASS_EXIT=$?
+
+    if [ "$TWO_PASS_EXIT" -ne 0 ]; then
+        fail "Two-pass export: gnn_train timed out or failed (exit=$TWO_PASS_EXIT)"
+        echo "  Output: $TWO_PASS_RESULT"
+    else
+        echo "  Two-pass run result: $TWO_PASS_RESULT"
+
+        # The registry logs the resolved boolean, with the raw value beside it.
+        if grep -q "MDB_GNN_EXPORT_SINGLE_PASS=false source=env" "$SERVER2_LOG"; then
+            pass "Two-pass export: the server declared MDB_GNN_EXPORT_SINGLE_PASS=false"
+        else
+            fail "Two-pass export: no [ABLATION] line for MDB_GNN_EXPORT_SINGLE_PASS=false"
+        fi
+
+        TWO_PASS_DIR="$DB_DIR/projections/cora/gnn_output/test_run_two_pass"
+
+        # The reference for the embeddings is an export of the same weights
+        # that does not read the switch: gnn_predict on this run's own
+        # final_model, by absolute path, since a relative name resolves to
+        # the first output dir that holds one. Comparing with Step 5 instead
+        # would also measure whether training reproduces on this device.
+        PREDICT_TWO_DIR="$DB_DIR/projections/cora/gnn_output/predict_two_pass"
+        PREDICT_TWO_RESULT=$(timeout 60 curl -s -H "Accept:text/csv" -X POST \
+            "http://localhost:$PORT" -d "CALL gnn_predict('cora_s', 'node_features',
+                '$TWO_PASS_DIR/checkpoints/final_model', {
+                exportEmbeddings: true, outputDir: 'predict_two_pass'
+            }) YIELD numBatches RETURN numBatches" 2>&1) || true
+        if [ ! -s "$PREDICT_TWO_DIR/embeddings.npy" ]; then
+            fail "Two-pass export: gnn_predict on the two-pass weights wrote no embeddings (output=$PREDICT_TWO_RESULT)"
+        fi
+
+        TWO_PASS_CHECK=$(ONE_PASS_DIR="$OUTPUT_DIR" TWO_PASS_DIR="$TWO_PASS_DIR" \
+            PREDICT_DIR="$PREDICT_TWO_DIR" python3 << 'PYEOF' 2>&1
+import os, sys
+try:
+    import numpy as np
+except ImportError:
+    print("SKIP|numpy not available")
+    sys.exit(0)
+
+one = os.environ["ONE_PASS_DIR"]
+two = os.environ["TWO_PASS_DIR"]
+ref = os.environ["PREDICT_DIR"]
+try:
+    errors = []
+    # The sidecars depend only on the sample, so they match Step 5's.
+    for name in ("seed_ids", "seed_rows", "labels", "splits"):
+        a = np.load(os.path.join(one, name + ".npy"))
+        b = np.load(os.path.join(two, name + ".npy"))
+        if a.shape != b.shape or not np.array_equal(a, b):
+            errors.append(f"{name}.npy differs")
+
+    eb = np.load(os.path.join(two, "embeddings.npy"))
+    er = np.load(os.path.join(ref, "embeddings.npy"))
+    if len(eb.shape) != 2 or eb.shape[1] != 128:
+        errors.append(f"embeddings shape {eb.shape}, expected [N, 128]")
+    elif er.shape != eb.shape:
+        errors.append(f"embeddings shape {eb.shape} != predict's {er.shape}")
+
+    if errors:
+        print("FAIL|" + "; ".join(errors))
+    elif np.array_equal(er, eb):
+        print(f"PASS|shape={eb.shape}, sidecars identical, embeddings bit-identical to predict's")
+    elif np.allclose(er, eb, rtol=1e-5, atol=1e-6):
+        print(f"PASS|shape={eb.shape}, sidecars identical, embeddings allclose to predict's "
+              f"(max |diff|={np.abs(er - eb).max():.3e})")
+    else:
+        print(f"FAIL|embeddings differ from predict's on the same weights, "
+              f"max |diff|={np.abs(er - eb).max():.3e}")
+except Exception as e:
+    print(f"FAIL|{e}")
+PYEOF
+)
+
+        DETAIL=$(echo "$TWO_PASS_CHECK" | cut -d'|' -f2)
+        if echo "$TWO_PASS_CHECK" | grep -q "^PASS"; then
+            pass "Two-pass export matches an export of the same weights: $DETAIL"
+        elif echo "$TWO_PASS_CHECK" | grep -q "^SKIP"; then
+            warn "Two-pass export check skipped: $DETAIL"
+        else
+            fail "Two-pass export: $DETAIL"
+        fi
+    fi
+
+    # Phase B with the adjacency cache off: the Step 9c write again, on the
+    # checkpoint Step 9c loaded, into a property of its own.
+    if [ -z "${WB_CKPT:-}" ]; then
+        fail "Phase B without the cache: Step 9c yielded no checkpoint path"
+    else
+        NOCACHE_RESULT=$(timeout 120 curl -s -H "Accept:text/csv" -X POST \
+            "http://localhost:$PORT" -d "CALL gnn_predict('cora_s', 'node_features', '$WB_CKPT', {
+                writeProperty: 'embedding_nocache', exportEmbeddings: false,
+                outputDir: 'predict_wb_nocache'
+            }) YIELD nodesWritten, nodesInferred RETURN nodesWritten, nodesInferred" 2>/dev/null)
+        NOCACHE_ROW=$(echo "$NOCACHE_RESULT" | tail -n 1 | tr -d '[:space:]')
+        NOCACHE_NODES=$(echo "$NOCACHE_ROW" | cut -d',' -f1)
+        NOCACHE_INFERRED=$(echo "$NOCACHE_ROW" | cut -d',' -f2)
+        if [ "$NOCACHE_NODES" = "2708" ] && [ "$NOCACHE_INFERRED" = "1068" ]; then
+            pass "Phase B without the cache: 2708 nodes written, 1068 inferred, as in Step 9c"
+        else
+            fail "Phase B without the cache: nodesWritten='$NOCACHE_NODES' nodesInferred='$NOCACHE_INFERRED' (expected 2708 and 1068; output=$NOCACHE_RESULT)"
+        fi
+
+        if grep -q "MDB_GNN_WRITER_ADJ_CACHE=false source=env" "$SERVER2_LOG"; then
+            pass "Phase B without the cache: the server declared MDB_GNN_WRITER_ADJ_CACHE=false"
+        else
+            fail "Phase B without the cache: no [ABLATION] line for MDB_GNN_WRITER_ADJ_CACHE=false"
+        fi
+
+        # Same weights and the same neighbour lists, so every node must carry
+        # the embedding Step 9c wrote. A value that is not a number (a missing
+        # property) counts against the check.
+        COMPARE=$(query "USE cora MATCH (n) RETURN cosineDistance(n.embedding, n.embedding_nocache)" \
+            | tail -n +2 | awk '
+                { v = $0; gsub(/[[:space:]"]/, "", v) }
+                v ~ /^-?[0-9]+(\.[0-9]*)?([eE][-+]?[0-9]+)?$/ {
+                    x = v + 0; if (x < 0) x = -x
+                    n++; if (x > 1e-4) bad++; next
+                }
+                { other++ }
+                END { printf "%d %d %d\n", n, bad, other }')
+        read -r CMP_N CMP_BAD CMP_OTHER <<< "$COMPARE"
+        if [ "$CMP_N" = "2708" ] && [ "$CMP_BAD" = "0" ] && [ "$CMP_OTHER" = "0" ]; then
+            pass "Phase B without the cache: all 2708 embeddings match Step 9c's"
+        else
+            fail "Phase B without the cache: $CMP_N compared, $CMP_BAD differ, $CMP_OTHER not numbers (expected 2708, 0, 0)"
+        fi
+    fi
 fi
 
 # =============================================================================

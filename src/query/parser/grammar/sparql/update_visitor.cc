@@ -585,6 +585,13 @@ Any UpdateVisitor::visitCreateIndexQuery(SUP::CreateIndexQueryContext* ctx)
         if (rdf_model.catalog.text_index_manager.get_text_index(index_name) != nullptr) {
             throw QueryException("Text index \"" + index_name + "\" already exists");
         }
+        // A text index cannot be taken back once it is built, so it is built
+        // as the last step before the commit, and only one can be last.
+        for (const auto& update : op_update->updates) {
+            if (dynamic_cast<const OpCreateTextIndex*>(update.get()) != nullptr) {
+                throw QueryException("an update can create at most one text index");
+            }
+        }
 
         TextIndexOptions text_index_opts;
 
@@ -635,6 +642,14 @@ Any UpdateVisitor::visitCreateIndexQuery(SUP::CreateIndexQueryContext* ctx)
         // Check if hnsw index existed before
         if (rdf_model.catalog.hnsw_index_manager.get_hnsw_index(index_name) != nullptr) {
             throw QueryException("HNSW index \"" + index_name + "\" already exists");
+        }
+        // The HNSW indexes of an update are created when it commits, so a
+        // second one of the same name would only replace the first.
+        for (const auto& update : op_update->updates) {
+            const auto* created = dynamic_cast<const OpCreateHNSWIndex*>(update.get());
+            if (created != nullptr && created->index_name == index_name) {
+                throw QueryException("HNSW index \"" + index_name + "\" is created twice in this update");
+            }
         }
 
         HNSWIndexOptions hnsw_index_opts;

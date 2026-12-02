@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <filesystem>
 #include <iostream>
 #include <optional>
 #include <thread>
@@ -9,7 +10,9 @@
 #include "graph_models/quad_model/quad_model.h"
 #include "graph_models/rdf_model/rdf_model.h"
 #include "misc/fatal_error.h"
+#include "misc/fatal_signal_log.h"
 #include "misc/logger.h"
+#include "misc/query_log.h"
 #include "network/server/protocol.h"
 #include "network/server/server.h"
 #include "query/parser/paths/regular_path_expr.h"
@@ -53,6 +56,10 @@ struct SystemConfig {
     std::optional<bool> log_enable_debug;
     std::optional<bool> log_enable_info;
     std::optional<bool> log_enable_error;
+
+    // Command line of `mdb server` only, never db.config: see get_system_config.
+    std::string query_log_dir;
+    bool query_log_files = false;
 };
 
 struct SystemOptions {
@@ -81,11 +88,50 @@ struct SystemOptions {
     std::optional<bool> log_enable_debug;
     std::optional<bool> log_enable_info;
     std::optional<bool> log_enable_error;
+
+    std::optional<std::string> query_log_dir;
+    std::optional<bool> query_log_files;
 };
+
+inline bool is_query_log_option(const std::string& key)
+{
+    return key == "query-log" || key == "query-log-files";
+}
+
+inline const char* model_name(Catalog::ModelID model_id)
+{
+    switch (model_id) {
+    case Catalog::ModelID::QUAD:
+        return "quad";
+    case Catalog::ModelID::RDF:
+        return "rdf";
+    case Catalog::ModelID::GQL:
+        return "gql";
+    }
+    return "unknown";
+}
 
 inline int mdb_server(const SystemConfig& conf)
 {
     auto model_id = Catalog::get_model_id(conf.db_directory);
+
+    // Opened before the database is loaded, so a directory that cannot be used stops the server
+    // before it spends minutes loading a large database.
+    if (!conf.query_log_dir.empty()) {
+        QueryLog::ServerInfo info;
+        info.model = model_name(model_id);
+        std::error_code ec;
+        auto abs_db = std::filesystem::absolute(conf.db_directory, ec);
+        info.db = ec ? conf.db_directory : abs_db.string();
+        info.port = static_cast<uint32_t>(conf.port);
+        info.workers = static_cast<uint32_t>(conf.workers);
+        info.timeout_s = static_cast<uint64_t>(conf.query_timeout.count());
+        info.log_path = conf.log_file_path;
+        auto error = QueryLog::open(conf.query_log_dir, conf.query_log_files, info);
+        if (!error.empty()) {
+            FATAL_ERROR(error);
+        }
+    }
 
     System system(
         conf.db_directory,
@@ -157,7 +203,12 @@ inline int mdb_server(const SystemConfig& conf)
             break;
         }
         } // end switch
+        QueryLog::ready();
+        if (FatalSignalLog::installed_in_this_build) {
+            FatalSignalLog::install();
+        }
         server.run(conf.port, conf.browser_port, conf.browser, conf.workers, conf.query_timeout);
+        QueryLog::close();
     } catch (const WrongModelException& e) {
         FATAL_ERROR(e.what());
     } catch (const WrongCatalogVersionException& e) {
@@ -368,6 +419,23 @@ inline std::map<std::string, std::function<std::string(SystemOptions&, const std
                     }
                     return "";
                 } });
+    opt.insert({ "query-log", [](SystemOptions& config, const std::string& value) {
+                    if (value.empty()) {
+                        return "invalid value for query-log, expected a directory";
+                    }
+                    config.query_log_dir = value;
+                    return "";
+                } });
+    opt.insert({ "query-log-files", [](SystemOptions& config, const std::string& value) {
+                    if (value == "true") {
+                        config.query_log_files = true;
+                    } else if (value == "false") {
+                        config.query_log_files = false;
+                    } else {
+                        return "invalid value for query-log-files, expected true or false";
+                    }
+                    return "";
+                } });
     return opt;
 }
 
@@ -439,6 +507,12 @@ inline SystemConfig get_system_config(const std::string& db_directory, const Sys
     auto opt = get_optionals();
 
     for (auto&& [key, value] : params) {
+        // A copied database must not be able to turn on the logging of query texts unseen: the
+        // query log is accepted only on the command line, where it can be seen.
+        if (is_query_log_option(key)) {
+            WARN("query-log options are accepted only on the command line: ", key);
+            continue;
+        }
         if (auto opt_found = opt.find(key); opt_found != opt.end()) {
             auto error = opt_found->second(db_config, value);
             if (!error.empty()) {
@@ -475,6 +549,8 @@ inline SystemConfig get_system_config(const std::string& db_directory, const Sys
     try_replace(res.log_enable_debug, args.log_enable_debug, db_config.log_enable_debug);
     try_replace(res.log_enable_error, args.log_enable_error, db_config.log_enable_error);
     try_replace(res.log_enable_info, args.log_enable_info, db_config.log_enable_info);
+    res.query_log_dir = args.query_log_dir.value_or("");
+    res.query_log_files = args.query_log_files.value_or(false);
 
     return res;
 }
@@ -510,6 +586,9 @@ inline SystemConfig parse_system_config(const std::vector<std::string>& args, bo
             }
 
             auto clean_arg = arg->substr(2);
+            if (!server && is_query_log_option(clean_arg)) {
+                FATAL_ERROR("unrecognized option: ", args[i]);
+            }
             if (auto opt_found = opt.find(clean_arg); opt_found != opt.end()) {
                 i++;
                 if (i >= args.size()) {
@@ -535,6 +614,10 @@ inline SystemConfig parse_system_config(const std::vector<std::string>& args, bo
         FATAL_ERROR("missing directory folder argument.\nRun mdb --help for info.");
     }
 
+    if (config.query_log_files.has_value() && !config.query_log_dir.has_value()) {
+        FATAL_ERROR("--query-log-files requires --query-log <dir>");
+    }
+
     return get_system_config(db_dir, config);
 }
 
@@ -556,6 +639,9 @@ inline SystemConfig parse_profile_config(const std::string& db_dir, const std::v
             arg = &found_alias->second;
         }
 
+        if (is_query_log_option(*arg)) {
+            FATAL_ERROR("unrecognized option: ", args[i]);
+        }
         if (auto opt_found = opt.find(*arg); opt_found != opt.end()) {
             i++;
             if (i >= args.size()) {

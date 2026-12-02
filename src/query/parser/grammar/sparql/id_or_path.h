@@ -97,4 +97,9 @@ public:
     std::unique_ptr<RegularPathExpr> get_path() const {
         return std::get<std::unique_ptr<RegularPathExpr>>(value)->clone();
     }
+
+    // The path itself, for a caller that only reads it: get_path() copies it.
+    const RegularPathExpr& peek_path() const {
+        return *std::get<std::unique_ptr<RegularPathExpr>>(value);
+    }
 };

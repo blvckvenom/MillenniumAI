@@ -60,7 +60,7 @@ public:
 
     void visit(ExprProperties& expr)
     {
-        tmp = std::make_unique<ExprLabels>(expr.var, expr.type);
+        tmp = std::make_unique<ExprProperties>(expr.var, expr.type);
     }
 
     void visit(ExprNot& expr)

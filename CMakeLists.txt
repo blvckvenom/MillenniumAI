@@ -128,6 +128,7 @@ else()
     message(STATUS "  Install liblz4-dev for 3-5× smaller spill files")
 endif()
 
+# Define target architecture option (default: native)
 set(TARGET_ARCH "native" CACHE STRING "Target CPU architecture for -march (e.g. native, x86-64-v2, x86-64-v3). Leave empty to omit.")
 
 # Define the compiler flags
@@ -189,14 +190,12 @@ file(GLOB_RECURSE GNN_SRCS src/gnn/*.cc)
 file(GLOB GNN_PROCEDURE_SRCS src/query/procedure/builtin/gnn_*_procedure.cc)
 # .cu files are not matched by the src/*.cc glob, so only .cc exclusion is needed
 file(GLOB_RECURSE GPU_SRCS src/gpu/*.cc)
-file(GLOB_RECURSE BENCH_SRCS src/bench/*.cc)
 # Remove unwanted files from common sources
 list(REMOVE_ITEM SRCS ${BIN_SRCS})
 list(REMOVE_ITEM SRCS ${TEST_SRCS})
 list(REMOVE_ITEM SRCS ${GNN_SRCS})
 list(REMOVE_ITEM SRCS ${GNN_PROCEDURE_SRCS})
 list(REMOVE_ITEM SRCS ${GPU_SRCS})
-list(REMOVE_ITEM SRCS ${BENCH_SRCS})
 
 message(STATUS "Build MillenniumDB's binaries")
 # Third party dependencies
@@ -254,6 +253,10 @@ if(ENABLE_GNN)
     include_directories(${TORCH_INCLUDE_DIRS})
 
     add_subdirectory(${CMAKE_SOURCE_DIR}/src/gnn)
+else()
+    # The src/*.cc glob also picks up this benchmark, which includes
+    # LibTorch and the GNN headers; without GNN it cannot compile.
+    list(REMOVE_ITEM SRCS ${CMAKE_SOURCE_DIR}/src/bench/bench_topology_micro.cc)
 endif()
 
 # Define targets
@@ -275,6 +278,7 @@ endif()
 set(BUILD_TARGETS
     mdb
     mdb_leaf_dump
+    mdb_reciprocity_probe
 )
 set(PROFILE_TARGETS
     profile-query
@@ -455,6 +459,34 @@ if(GTest_FOUND)
         COMMAND $<TARGET_FILE:external_record_sort_test>
         WORKING_DIRECTORY tests
     )
+    # Same binary with the merge heap instead of the loser tree: the sequence
+    # the sort streams must not depend on the structure.
+    add_test(
+        NAME ExternalRecordSortSpillHeapTests
+        COMMAND $<TARGET_FILE:external_record_sort_test>
+        WORKING_DIRECTORY tests
+    )
+    set_tests_properties(ExternalRecordSortSpillHeapTests PROPERTIES
+        ENVIRONMENT "MDB_PROJECTION_MERGE_TREE=heap")
+    # Same binary with the run-formation cap off. RunFormationMatchesReferenceSort
+    # forces the CPU sort, so its runs are formed by the uncapped fan-out with
+    # a nested parallel sort per run, and the merged sequence must still equal
+    # the reference sort. The tests that leave MDB_FORCE_CPU_SORT unset form no
+    # run at all on a CUDA build: the GPU planner sorts inputs that small in
+    # memory.
+    add_test(
+        NAME ExternalRecordSortSpillNoCapTests
+        COMMAND $<TARGET_FILE:external_record_sort_test>
+        WORKING_DIRECTORY tests
+    )
+    set_tests_properties(ExternalRecordSortSpillNoCapTests PROPERTIES
+        ENVIRONMENT "MDB_PROJECTION_RUN_FORMATION_CAP=0")
+    # The three entries run one binary whose tests share fixed directories
+    # under the system temp dir and clear them on entry, so under ctest -j
+    # one entry would delete another's runs mid-test. Run them one at a time.
+    set_tests_properties(ExternalRecordSortSpillTests ExternalRecordSortSpillHeapTests
+        ExternalRecordSortSpillNoCapTests PROPERTIES
+        RESOURCE_LOCK external_record_sort_tmp)
 endif()
 
 # ============================================================================
@@ -612,6 +644,365 @@ if(GTest_FOUND AND
         NAME IndexSetTests
         COMMAND $<TARGET_FILE:index_set_test>
         WORKING_DIRECTORY tests
+    )
+endif()
+
+# ============================================================================
+# Reciprocity-count unit tests
+# ============================================================================
+if(GTest_FOUND AND
+   EXISTS "${CMAKE_SOURCE_DIR}/src/tests/reciprocity_count_test.cc")
+    add_executable(reciprocity_count_test
+        ${CMAKE_SOURCE_DIR}/src/tests/reciprocity_count_test.cc
+    )
+    set_target_properties(reciprocity_count_test PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
+    )
+    # GTest::gtest_main before millenniumdb so its main() wins over the one
+    # in src/third_party/serd/serdi.cc, which the recursive src/*.cc glob
+    # pulls into libmillenniumdb.a. Same precedent as index_set_test.
+    target_link_libraries(reciprocity_count_test
+        GTest::gtest_main
+        GTest::gtest
+        millenniumdb
+        antlr4_cpp_runtime
+        ${FS}
+        ssl
+        crypto
+        ${ICU_LIBRARIES}
+        ${ASYNC_IO_LIBS}
+        ${TBB_LIBS}
+        ${LZ4_LIBS}
+    )
+    if(ENABLE_GNN)
+        target_link_libraries(reciprocity_count_test mdb_gnn_core ${TORCH_LIBRARIES})
+    endif()
+    add_test(
+        NAME ReciprocityCountTests
+        COMMAND $<TARGET_FILE:reciprocity_count_test>
+        WORKING_DIRECTORY tests
+    )
+endif()
+
+# ============================================================================
+# Leaf record cursor unit tests
+# ============================================================================
+if(GTest_FOUND AND
+   EXISTS "${CMAKE_SOURCE_DIR}/src/tests/leaf_record_cursor_test.cc")
+    add_executable(leaf_record_cursor_test
+        ${CMAKE_SOURCE_DIR}/src/tests/leaf_record_cursor_test.cc
+    )
+    set_target_properties(leaf_record_cursor_test PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
+    )
+    # GTest::gtest_main before millenniumdb so its main() wins over the one
+    # in src/third_party/serd/serdi.cc, which the recursive src/*.cc glob
+    # pulls into libmillenniumdb.a. Same precedent as reciprocity_count_test.
+    target_link_libraries(leaf_record_cursor_test
+        GTest::gtest_main
+        GTest::gtest
+        millenniumdb
+        antlr4_cpp_runtime
+        ${FS}
+        ssl
+        crypto
+        ${ICU_LIBRARIES}
+        ${ASYNC_IO_LIBS}
+        ${TBB_LIBS}
+        ${LZ4_LIBS}
+    )
+    if(ENABLE_GNN)
+        target_link_libraries(leaf_record_cursor_test mdb_gnn_core ${TORCH_LIBRARIES})
+    endif()
+    add_test(
+        NAME LeafRecordCursorTests
+        COMMAND $<TARGET_FILE:leaf_record_cursor_test>
+        WORKING_DIRECTORY tests
+    )
+endif()
+
+# ============================================================================
+# Record deduplication primitives unit tests
+# ============================================================================
+if(GTest_FOUND AND
+   EXISTS "${CMAKE_SOURCE_DIR}/src/tests/record_dedup_test.cc")
+    add_executable(record_dedup_test
+        ${CMAKE_SOURCE_DIR}/src/tests/record_dedup_test.cc
+    )
+    set_target_properties(record_dedup_test PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
+    )
+    # GTest::gtest_main before millenniumdb so its main() wins over the one
+    # in src/third_party/serd/serdi.cc, which the recursive src/*.cc glob
+    # pulls into libmillenniumdb.a. Same precedent as radix_partition_sort_test.
+    target_link_libraries(record_dedup_test
+        GTest::gtest_main
+        GTest::gtest
+        millenniumdb
+        antlr4_cpp_runtime
+        ${FS}
+        ssl
+        crypto
+        ${ICU_LIBRARIES}
+        ${ASYNC_IO_LIBS}
+        ${TBB_LIBS}
+        ${LZ4_LIBS}
+    )
+    if(ENABLE_GNN)
+        target_link_libraries(record_dedup_test mdb_gnn_core ${TORCH_LIBRARIES})
+    endif()
+    add_test(
+        NAME RecordDedupTests
+        COMMAND $<TARGET_FILE:record_dedup_test>
+        WORKING_DIRECTORY tests
+    )
+endif()
+
+# ============================================================================
+# Stream feed mask unit tests (which record streams the classic scan feeds)
+# ============================================================================
+if(GTest_FOUND AND
+   EXISTS "${CMAKE_SOURCE_DIR}/src/tests/stream_feed_mask_test.cc")
+    add_executable(stream_feed_mask_test
+        ${CMAKE_SOURCE_DIR}/src/tests/stream_feed_mask_test.cc
+    )
+    set_target_properties(stream_feed_mask_test PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
+    )
+    target_link_libraries(stream_feed_mask_test
+        GTest::gtest_main
+        GTest::gtest
+        millenniumdb
+        antlr4_cpp_runtime
+        ${FS}
+        ssl
+        crypto
+        ${ICU_LIBRARIES}
+        ${ASYNC_IO_LIBS}
+        ${TBB_LIBS}
+        ${LZ4_LIBS}
+    )
+    if(ENABLE_GNN)
+        target_link_libraries(stream_feed_mask_test mdb_gnn_core ${TORCH_LIBRARIES})
+    endif()
+    add_test(
+        NAME StreamFeedMaskTests
+        COMMAND $<TARGET_FILE:stream_feed_mask_test>
+        WORKING_DIRECTORY tests
+    )
+endif()
+
+# ============================================================================
+# Sorted spill unit tests. Ablation::flag is memoised per process, so the on
+# and off cases run as two CTest entries filtered on their suite names.
+# ============================================================================
+if(GTest_FOUND AND
+   EXISTS "${CMAKE_SOURCE_DIR}/src/tests/sorted_spill_test.cc")
+    add_executable(sorted_spill_test
+        ${CMAKE_SOURCE_DIR}/src/tests/sorted_spill_test.cc
+    )
+    set_target_properties(sorted_spill_test PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
+    )
+    target_link_libraries(sorted_spill_test
+        GTest::gtest_main
+        GTest::gtest
+        millenniumdb
+        antlr4_cpp_runtime
+        ${FS}
+        ssl
+        crypto
+        ${ICU_LIBRARIES}
+        ${ASYNC_IO_LIBS}
+        ${TBB_LIBS}
+        ${LZ4_LIBS}
+    )
+    if(ENABLE_GNN)
+        target_link_libraries(sorted_spill_test mdb_gnn_core ${TORCH_LIBRARIES})
+    endif()
+    add_test(
+        NAME SortedSpillTests
+        COMMAND $<TARGET_FILE:sorted_spill_test> --gtest_filter=SortedSpillEnv.*
+        WORKING_DIRECTORY tests
+    )
+    add_test(
+        NAME SortedSpillOffTests
+        COMMAND $<TARGET_FILE:sorted_spill_test> --gtest_filter=SortedSpillOff.*
+        WORKING_DIRECTORY tests
+    )
+endif()
+
+# ============================================================================
+# Loser tree unit tests (the K-way merge's tournament tree)
+# ============================================================================
+if(GTest_FOUND AND
+   EXISTS "${CMAKE_SOURCE_DIR}/src/tests/loser_tree_test.cc")
+    add_executable(loser_tree_test
+        ${CMAKE_SOURCE_DIR}/src/tests/loser_tree_test.cc
+    )
+    set_target_properties(loser_tree_test PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
+    )
+    target_link_libraries(loser_tree_test
+        GTest::gtest_main
+        GTest::gtest
+        millenniumdb
+        antlr4_cpp_runtime
+        ${FS}
+        ssl
+        crypto
+        ${ICU_LIBRARIES}
+        ${ASYNC_IO_LIBS}
+        ${TBB_LIBS}
+        ${LZ4_LIBS}
+    )
+    if(ENABLE_GNN)
+        target_link_libraries(loser_tree_test mdb_gnn_core ${TORCH_LIBRARIES})
+    endif()
+    add_test(
+        NAME LoserTreeTests
+        COMMAND $<TARGET_FILE:loser_tree_test>
+        WORKING_DIRECTORY tests
+    )
+endif()
+
+# ============================================================================
+# Ablation registry unit tests
+# ============================================================================
+if(GTest_FOUND AND
+   EXISTS "${CMAKE_SOURCE_DIR}/src/tests/ablation_registry_test.cc")
+    add_executable(ablation_registry_test
+        ${CMAKE_SOURCE_DIR}/src/tests/ablation_registry_test.cc
+    )
+    set_target_properties(ablation_registry_test PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
+    )
+    # GTest::gtest_main before millenniumdb so its main() wins over the one
+    # in src/third_party/serd/serdi.cc, which the recursive src/*.cc glob
+    # pulls into libmillenniumdb.a. Same precedent as record_dedup_test.
+    target_link_libraries(ablation_registry_test
+        GTest::gtest_main
+        GTest::gtest
+        millenniumdb
+        antlr4_cpp_runtime
+        ${FS}
+        ssl
+        crypto
+        ${ICU_LIBRARIES}
+        ${ASYNC_IO_LIBS}
+        ${TBB_LIBS}
+        ${LZ4_LIBS}
+    )
+    if(ENABLE_GNN)
+        target_link_libraries(ablation_registry_test mdb_gnn_core ${TORCH_LIBRARIES})
+    endif()
+    add_test(
+        NAME AblationRegistryTests
+        COMMAND $<TARGET_FILE:ablation_registry_test>
+        WORKING_DIRECTORY tests
+    )
+endif()
+
+# ============================================================================
+# Robustness unit tests: expression invariants and evaluation regressions
+# ============================================================================
+if(GTest_FOUND AND
+   EXISTS "${CMAKE_SOURCE_DIR}/src/tests/gql_expr_invariant_test.cc")
+    add_executable(robustness_test
+        ${CMAKE_SOURCE_DIR}/src/tests/gql_expr_invariant_test.cc
+        ${CMAKE_SOURCE_DIR}/src/tests/gql_eval_regression_test.cc
+        ${CMAKE_SOURCE_DIR}/src/tests/interruption_flag_test.cc
+        ${CMAKE_SOURCE_DIR}/src/tests/logger_test.cc
+        ${CMAKE_SOURCE_DIR}/src/tests/tmp_lists_test.cc
+        ${CMAKE_SOURCE_DIR}/src/tests/distinct_binding_hash_test.cc
+        ${CMAKE_SOURCE_DIR}/src/tests/private_pages_test.cc
+        ${CMAKE_SOURCE_DIR}/src/tests/ordered_group_test.cc
+        ${CMAKE_SOURCE_DIR}/src/tests/hybrid_aggregation_test.cc
+        ${CMAKE_SOURCE_DIR}/src/tests/plan_error_test.cc
+        ${CMAKE_SOURCE_DIR}/src/tests/worker_loop_test.cc
+        ${CMAKE_SOURCE_DIR}/src/tests/path_denull_test.cc
+        ${CMAKE_SOURCE_DIR}/src/tests/call_procedure_stream_test.cc
+    )
+    set_target_properties(robustness_test PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
+    )
+    # GTest::gtest_main before millenniumdb so its main() wins over serdi.cc's.
+    target_link_libraries(robustness_test
+        GTest::gtest_main
+        GTest::gtest
+        millenniumdb
+        antlr4_cpp_runtime
+        ${FS}
+        ssl
+        crypto
+        ${ICU_LIBRARIES}
+        ${ASYNC_IO_LIBS}
+        ${TBB_LIBS}
+        ${LZ4_LIBS}
+    )
+    if(ENABLE_GNN)
+        target_link_libraries(robustness_test mdb_gnn_core ${TORCH_LIBRARIES})
+    endif()
+    add_test(
+        NAME RobustnessTests
+        COMMAND $<TARGET_FILE:robustness_test>
+        WORKING_DIRECTORY tests
+    )
+    set_tests_properties(RobustnessTests PROPERTIES
+        ENVIRONMENT "UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1"
+    )
+endif()
+
+# ============================================================================
+# Query log unit tests
+# ============================================================================
+# The query log module depends only on the standard library and POSIX, so the
+# test compiles its single source instead of linking libmillenniumdb.a.
+if(GTest_FOUND AND
+   EXISTS "${CMAKE_SOURCE_DIR}/src/tests/query_log_test.cc")
+    add_executable(query_log_test
+        ${CMAKE_SOURCE_DIR}/src/tests/query_log_test.cc
+        ${CMAKE_SOURCE_DIR}/src/misc/query_log.cc
+    )
+    set_target_properties(query_log_test PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
+    )
+    target_link_libraries(query_log_test
+        GTest::gtest_main
+        GTest::gtest
+    )
+    add_test(
+        NAME QueryLogTests
+        COMMAND $<TARGET_FILE:query_log_test>
+        WORKING_DIRECTORY tests
+    )
+endif()
+
+# ============================================================================
+# Fatal signal log unit tests
+# ============================================================================
+# The handler replaces the sanitizer's own for the signals the test raises, so
+# the test runs with ASan's SEGV and abort handling off.
+if(GTest_FOUND AND
+   EXISTS "${CMAKE_SOURCE_DIR}/src/tests/fatal_signal_log_test.cc")
+    add_executable(fatal_signal_log_test
+        ${CMAKE_SOURCE_DIR}/src/tests/fatal_signal_log_test.cc
+        ${CMAKE_SOURCE_DIR}/src/misc/fatal_signal_log.cc
+    )
+    set_target_properties(fatal_signal_log_test PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
+    )
+    target_link_libraries(fatal_signal_log_test
+        GTest::gtest_main
+        GTest::gtest
+    )
+    add_test(
+        NAME FatalSignalLogTests
+        COMMAND $<TARGET_FILE:fatal_signal_log_test>
+        WORKING_DIRECTORY tests
+    )
+    set_tests_properties(FatalSignalLogTests PROPERTIES
+        ENVIRONMENT "ASAN_OPTIONS=handle_segv=0:handle_abort=0:allow_user_segv_handler=1"
     )
 endif()
 
@@ -1045,6 +1436,196 @@ if(GTest_FOUND AND
 endif()
 
 # ============================================================================
+# Buffer manager: background flush of a committed page a reader holds pinned
+# ============================================================================
+if(GTest_FOUND AND
+   EXISTS "${CMAKE_SOURCE_DIR}/src/tests/buffer_manager_flush_pinned_test.cc"
+   AND TARGET GTest::gtest_main)
+    add_executable(buffer_manager_flush_pinned_test
+        ${CMAKE_SOURCE_DIR}/src/tests/buffer_manager_flush_pinned_test.cc
+    )
+    set_target_properties(buffer_manager_flush_pinned_test PROPERTIES
+        CXX_STANDARD 17
+        CXX_STANDARD_REQUIRED ON
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
+    )
+    # gtest_main must precede millenniumdb so its main() wins over serdi.cc's.
+    target_link_libraries(buffer_manager_flush_pinned_test
+        GTest::gtest_main
+        GTest::gtest
+        millenniumdb
+        antlr4_cpp_runtime
+        ${FS}
+        ssl
+        crypto
+        ${ICU_LIBRARIES}
+        ${ASYNC_IO_LIBS}
+        ${TBB_LIBS}
+        ${LZ4_LIBS}
+    )
+    if(ENABLE_GNN)
+        target_link_libraries(buffer_manager_flush_pinned_test mdb_gnn_core ${TORCH_LIBRARIES})
+    endif()
+    add_test(
+        NAME buffer_manager_flush_pinned_test
+        COMMAND $<TARGET_FILE:buffer_manager_flush_pinned_test>
+        WORKING_DIRECTORY tests
+    )
+endif()
+
+# ============================================================================
+# Buffer manager: which frames the clock may take when it needs one
+# ============================================================================
+if(GTest_FOUND AND
+   EXISTS "${CMAKE_SOURCE_DIR}/src/tests/buffer_manager_eviction_test.cc"
+   AND TARGET GTest::gtest_main)
+    add_executable(buffer_manager_eviction_test
+        ${CMAKE_SOURCE_DIR}/src/tests/buffer_manager_eviction_test.cc
+    )
+    set_target_properties(buffer_manager_eviction_test PROPERTIES
+        CXX_STANDARD 17
+        CXX_STANDARD_REQUIRED ON
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
+    )
+    # gtest_main must precede millenniumdb so its main() wins over serdi.cc's.
+    target_link_libraries(buffer_manager_eviction_test
+        GTest::gtest_main
+        GTest::gtest
+        millenniumdb
+        antlr4_cpp_runtime
+        ${FS}
+        ssl
+        crypto
+        ${ICU_LIBRARIES}
+        ${ASYNC_IO_LIBS}
+        ${TBB_LIBS}
+        ${LZ4_LIBS}
+    )
+    if(ENABLE_GNN)
+        target_link_libraries(buffer_manager_eviction_test mdb_gnn_core ${TORCH_LIBRARIES})
+    endif()
+    add_test(
+        NAME buffer_manager_eviction_test
+        COMMAND $<TARGET_FILE:buffer_manager_eviction_test>
+        WORKING_DIRECTORY tests
+    )
+endif()
+
+# ============================================================================
+# Buffer manager: readers, a writer and the flush on a small buffer
+# ============================================================================
+if(GTest_FOUND AND
+   EXISTS "${CMAKE_SOURCE_DIR}/src/tests/buffer_manager_eviction_stress_test.cc"
+   AND TARGET GTest::gtest_main)
+    add_executable(buffer_manager_eviction_stress_test
+        ${CMAKE_SOURCE_DIR}/src/tests/buffer_manager_eviction_stress_test.cc
+    )
+    set_target_properties(buffer_manager_eviction_stress_test PROPERTIES
+        CXX_STANDARD 17
+        CXX_STANDARD_REQUIRED ON
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
+    )
+    # gtest_main must precede millenniumdb so its main() wins over serdi.cc's.
+    target_link_libraries(buffer_manager_eviction_stress_test
+        GTest::gtest_main
+        GTest::gtest
+        millenniumdb
+        antlr4_cpp_runtime
+        ${FS}
+        ssl
+        crypto
+        ${ICU_LIBRARIES}
+        ${ASYNC_IO_LIBS}
+        ${TBB_LIBS}
+        ${LZ4_LIBS}
+    )
+    if(ENABLE_GNN)
+        target_link_libraries(buffer_manager_eviction_stress_test mdb_gnn_core ${TORCH_LIBRARIES})
+    endif()
+    add_test(
+        NAME buffer_manager_eviction_stress_test
+        COMMAND $<TARGET_FILE:buffer_manager_eviction_stress_test>
+        WORKING_DIRECTORY tests
+    )
+endif()
+
+# ============================================================================
+# GQL: a query that writes runs in an editable version scope
+# ============================================================================
+if(GTest_FOUND AND
+   EXISTS "${CMAKE_SOURCE_DIR}/src/tests/gql_query_writes_test.cc"
+   AND TARGET GTest::gtest_main)
+    add_executable(gql_query_writes_test
+        ${CMAKE_SOURCE_DIR}/src/tests/gql_query_writes_test.cc
+    )
+    set_target_properties(gql_query_writes_test PROPERTIES
+        CXX_STANDARD 17
+        CXX_STANDARD_REQUIRED ON
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
+    )
+    # gtest_main must precede millenniumdb so its main() wins over serdi.cc's.
+    target_link_libraries(gql_query_writes_test
+        GTest::gtest_main
+        GTest::gtest
+        millenniumdb
+        antlr4_cpp_runtime
+        ${FS}
+        ssl
+        crypto
+        ${ICU_LIBRARIES}
+        ${ASYNC_IO_LIBS}
+        ${TBB_LIBS}
+        ${LZ4_LIBS}
+    )
+    if(ENABLE_GNN)
+        target_link_libraries(gql_query_writes_test mdb_gnn_core ${TORCH_LIBRARIES})
+    endif()
+    add_test(
+        NAME gql_query_writes_test
+        COMMAND $<TARGET_FILE:gql_query_writes_test>
+        WORKING_DIRECTORY tests
+    )
+endif()
+
+# ============================================================================
+# HNSW: a build reads each vector from the tensor store once
+# ============================================================================
+if(GTest_FOUND AND
+   EXISTS "${CMAKE_SOURCE_DIR}/src/tests/hnsw_build_vector_reads_test.cc"
+   AND TARGET GTest::gtest_main)
+    add_executable(hnsw_build_vector_reads_test
+        ${CMAKE_SOURCE_DIR}/src/tests/hnsw_build_vector_reads_test.cc
+    )
+    set_target_properties(hnsw_build_vector_reads_test PROPERTIES
+        CXX_STANDARD 17
+        CXX_STANDARD_REQUIRED ON
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
+    )
+    # gtest_main must precede millenniumdb so its main() wins over serdi.cc's.
+    target_link_libraries(hnsw_build_vector_reads_test
+        GTest::gtest_main
+        GTest::gtest
+        millenniumdb
+        antlr4_cpp_runtime
+        ${FS}
+        ssl
+        crypto
+        ${ICU_LIBRARIES}
+        ${ASYNC_IO_LIBS}
+        ${TBB_LIBS}
+        ${LZ4_LIBS}
+    )
+    if(ENABLE_GNN)
+        target_link_libraries(hnsw_build_vector_reads_test mdb_gnn_core ${TORCH_LIBRARIES})
+    endif()
+    add_test(
+        NAME hnsw_build_vector_reads_test
+        COMMAND $<TARGET_FILE:hnsw_build_vector_reads_test>
+        WORKING_DIRECTORY tests
+    )
+endif()
+
+# ============================================================================
 # B+Tree v2 leaf writer unit tests
 # ============================================================================
 # Registers bpt_leaf_v2_writer_test when GTest is available and the source
@@ -1249,6 +1830,46 @@ if(GTest_FOUND AND
     add_test(
         NAME projection_catalog_v6_test
         COMMAND $<TARGET_FILE:projection_catalog_v6_test>
+        WORKING_DIRECTORY tests
+    )
+endif()
+
+# Registers projection_catalog_v7_test when GTest is available and the source
+# file exists. Follows the precedent of projection_catalog_v6_test.
+if(GTest_FOUND AND
+   EXISTS "${CMAKE_SOURCE_DIR}/src/tests/projection_catalog_v7_test.cc"
+   AND TARGET GTest::gtest_main)
+    add_executable(projection_catalog_v7_test
+        ${CMAKE_SOURCE_DIR}/src/tests/projection_catalog_v7_test.cc
+    )
+    set_target_properties(projection_catalog_v7_test PROPERTIES
+        CXX_STANDARD 17
+        CXX_STANDARD_REQUIRED ON
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
+    )
+    # GTest::gtest_main must come BEFORE millenniumdb so its main() wins
+    # over the main() in src/third_party/serd/serdi.cc (which is pulled into
+    # libmillenniumdb.a by the recursive src/*.cc glob). Same precedent as
+    # projection_catalog_v6_test above.
+    target_link_libraries(projection_catalog_v7_test
+        GTest::gtest_main
+        GTest::gtest
+        millenniumdb
+        antlr4_cpp_runtime
+        ${FS}
+        ssl
+        crypto
+        ${ICU_LIBRARIES}
+        ${ASYNC_IO_LIBS}
+        ${TBB_LIBS}
+        ${LZ4_LIBS}
+    )
+    if(ENABLE_GNN)
+        target_link_libraries(projection_catalog_v7_test mdb_gnn_core ${TORCH_LIBRARIES})
+    endif()
+    add_test(
+        NAME projection_catalog_v7_test
+        COMMAND $<TARGET_FILE:projection_catalog_v7_test>
         WORKING_DIRECTORY tests
     )
 endif()
@@ -1501,6 +2122,15 @@ if(GTest_FOUND AND
         COMMAND $<TARGET_FILE:topology_snapshot_reader_test>
         WORKING_DIRECTORY tests
     )
+    # Same binary with the source-hash memo off: every verification re-hashes
+    # the .leaf, so the memo test expects the edited source to be refused.
+    add_test(
+        NAME TopologySnapshotReaderNoHashMemoTests
+        COMMAND $<TARGET_FILE:topology_snapshot_reader_test>
+        WORKING_DIRECTORY tests
+    )
+    set_tests_properties(TopologySnapshotReaderNoHashMemoTests PROPERTIES
+        ENVIRONMENT "MDB_GNN_SIDECAR_HASH_MEMO=0")
 endif()
 
 # ============================================================================
@@ -1658,6 +2288,45 @@ if(GTest_FOUND AND ENABLE_GNN AND
 endif()
 
 # ============================================================================
+# EmbeddingWriter per-node neighbour lookup tests
+# ============================================================================
+# Checks the B+Tree range lookup Phase B uses when its adjacency cache is
+# off against the cache's full-scan grouping, node by node and in order.
+# Needs a System for the edge indexes, which src/gnn/tests does not set up.
+# Same linker recipe as topology_accessor_adjacency_cache_test.
+if(GTest_FOUND AND ENABLE_GNN AND
+   EXISTS "${CMAKE_SOURCE_DIR}/src/tests/embedding_writer_adjacency_test.cc")
+    add_executable(embedding_writer_adjacency_test
+        ${CMAKE_SOURCE_DIR}/src/tests/embedding_writer_adjacency_test.cc
+    )
+    set_target_properties(embedding_writer_adjacency_test PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
+        BUILD_RPATH "${CMAKE_SOURCE_DIR}/third_party/libtorch/lib"
+        INSTALL_RPATH "${CMAKE_SOURCE_DIR}/third_party/libtorch/lib"
+    )
+    target_link_libraries(embedding_writer_adjacency_test
+        GTest::gtest_main
+        GTest::gtest
+        mdb_gnn_core
+        millenniumdb
+        antlr4_cpp_runtime
+        ${FS}
+        ssl
+        crypto
+        ${ICU_LIBRARIES}
+        ${ASYNC_IO_LIBS}
+        ${TBB_LIBS}
+        ${LZ4_LIBS}
+        ${TORCH_LIBRARIES}
+    )
+    add_test(
+        NAME EmbeddingWriterAdjacencyTests
+        COMMAND $<TARGET_FILE:embedding_writer_adjacency_test>
+        WORKING_DIRECTORY tests
+    )
+endif()
+
+# ============================================================================
 # Topology frequency profiler tests
 # ============================================================================
 # Validates the frequency profiler that the Four-Level Topology Store uses
@@ -1743,6 +2412,49 @@ if(GTest_FOUND AND ENABLE_GNN AND
     set(ASAN_SUPP_FILE "${CMAKE_SOURCE_DIR}/tests/asan_suppressions.txt")
     if(EXISTS "${ASAN_SUPP_FILE}")
         set_property(TEST L1HashCacheTests PROPERTY
+            ENVIRONMENT "LSAN_OPTIONS=suppressions=${ASAN_SUPP_FILE}")
+    endif()
+endif()
+
+# ============================================================================
+# Topology tier counter tests
+# ============================================================================
+# Per-source lookup counters of the CPU sampler: snapshot deltas, threads that
+# exit or still run, the tier each store dispatch path counts under, and the
+# cost of one record() call.
+if(GTest_FOUND AND ENABLE_GNN AND
+   EXISTS "${CMAKE_SOURCE_DIR}/src/tests/topology_tier_counters_test.cc")
+    add_executable(topology_tier_counters_test
+        ${CMAKE_SOURCE_DIR}/src/tests/topology_tier_counters_test.cc
+    )
+    set_target_properties(topology_tier_counters_test PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
+        BUILD_RPATH "${CMAKE_SOURCE_DIR}/third_party/libtorch/lib"
+        INSTALL_RPATH "${CMAKE_SOURCE_DIR}/third_party/libtorch/lib"
+    )
+    target_link_libraries(topology_tier_counters_test
+        GTest::gtest_main
+        GTest::gtest
+        mdb_gnn_core
+        millenniumdb
+        antlr4_cpp_runtime
+        ${FS}
+        ssl
+        crypto
+        ${ICU_LIBRARIES}
+        ${ASYNC_IO_LIBS}
+        ${TBB_LIBS}
+        ${LZ4_LIBS}
+        ${TORCH_LIBRARIES}
+    )
+    add_test(
+        NAME TopologyTierCountersTests
+        COMMAND $<TARGET_FILE:topology_tier_counters_test>
+        WORKING_DIRECTORY tests
+    )
+    set(ASAN_SUPP_FILE "${CMAKE_SOURCE_DIR}/tests/asan_suppressions.txt")
+    if(EXISTS "${ASAN_SUPP_FILE}")
+        set_property(TEST TopologyTierCountersTests PROPERTY
             ENVIRONMENT "LSAN_OPTIONS=suppressions=${ASAN_SUPP_FILE}")
     endif()
 endif()
@@ -1864,6 +2576,40 @@ if(GTest_FOUND AND ENABLE_GNN AND
         set_property(TEST PinnedTopologyViewTests PROPERTY
             ENVIRONMENT "LSAN_OPTIONS=suppressions=${ASAN_SUPP_FILE}")
     endif()
+endif()
+
+# sequential_range_read tests: byte identity of the large-block file reader that
+# copies a whole sidecar section without faulting it in through the mapping.
+if(GTest_FOUND AND ENABLE_GNN AND
+   EXISTS "${CMAKE_SOURCE_DIR}/src/tests/sequential_range_read_test.cc")
+    add_executable(sequential_range_read_test
+        ${CMAKE_SOURCE_DIR}/src/tests/sequential_range_read_test.cc
+    )
+    set_target_properties(sequential_range_read_test PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
+        BUILD_RPATH "${CMAKE_SOURCE_DIR}/third_party/libtorch/lib"
+        INSTALL_RPATH "${CMAKE_SOURCE_DIR}/third_party/libtorch/lib"
+    )
+    target_link_libraries(sequential_range_read_test
+        GTest::gtest_main
+        GTest::gtest
+        mdb_gnn_core
+        millenniumdb
+        antlr4_cpp_runtime
+        ${FS}
+        ssl
+        crypto
+        ${ICU_LIBRARIES}
+        ${ASYNC_IO_LIBS}
+        ${TBB_LIBS}
+        ${LZ4_LIBS}
+        ${TORCH_LIBRARIES}
+    )
+    add_test(
+        NAME SequentialRangeReadTests
+        COMMAND $<TARGET_FILE:sequential_range_read_test>
+        WORKING_DIRECTORY tests
+    )
 endif()
 
 # symmetric_topology_view tests — useSymmetricTopology resolution + in-RAM merge
@@ -2372,6 +3118,35 @@ if(GTest_FOUND AND ENABLE_GNN AND
     if(EXISTS "${ASAN_SUPP_FILE}")
         set_property(TEST GnnBuildTopologySnapshotSymmetricTests PROPERTY
             ENVIRONMENT "LSAN_OPTIONS=suppressions=${ASAN_SUPP_FILE}")
+    endif()
+    # Same binary with the heap trim between index builds off: every
+    # projection these tests build must come out the same without it.
+    add_test(
+        NAME GnnBuildTopologySnapshotSymmetricNoTrimTests
+        COMMAND $<TARGET_FILE:gnn_build_topology_snapshot_symmetric_test>
+        WORKING_DIRECTORY tests
+    )
+    if(EXISTS "${ASAN_SUPP_FILE}")
+        set_property(TEST GnnBuildTopologySnapshotSymmetricNoTrimTests PROPERTY
+            ENVIRONMENT "LSAN_OPTIONS=suppressions=${ASAN_SUPP_FILE};MDB_PROJECTION_MALLOC_TRIM=0")
+    else()
+        set_property(TEST GnnBuildTopologySnapshotSymmetricNoTrimTests PROPERTY
+            ENVIRONMENT "MDB_PROJECTION_MALLOC_TRIM=0")
+    endif()
+    # Same binary answering has_parallel_edges from a scan of from_to_edge
+    # instead of the catalog byte: the bakes and the parallel-edge checks
+    # must give the same results from either source.
+    add_test(
+        NAME GnnBuildTopologySnapshotSymmetricScanParallelTests
+        COMMAND $<TARGET_FILE:gnn_build_topology_snapshot_symmetric_test>
+        WORKING_DIRECTORY tests
+    )
+    if(EXISTS "${ASAN_SUPP_FILE}")
+        set_property(TEST GnnBuildTopologySnapshotSymmetricScanParallelTests PROPERTY
+            ENVIRONMENT "LSAN_OPTIONS=suppressions=${ASAN_SUPP_FILE};MDB_PROJECTION_CATALOG_PARALLEL_EDGES=0")
+    else()
+        set_property(TEST GnnBuildTopologySnapshotSymmetricScanParallelTests PROPERTY
+            ENVIRONMENT "MDB_PROJECTION_CATALOG_PARALLEL_EDGES=0")
     endif()
 endif()
 

@@ -84,7 +84,7 @@ bool TrieIndexIterator::at_end() {
 }
 
 
-std::unique_ptr<EdgeIter> TrieIndex::get_iter(uint64_t node_id, bool* interruption_requested) {
+std::unique_ptr<EdgeIter> TrieIndex::get_iter(uint64_t node_id, InterruptionFlag interruption_requested) {
     auto query_result = trie->query(node_id);
     return std::make_unique<TrieIndexIterator>(interruption_requested, query_result.first, query_result.second);
 }
@@ -122,7 +122,7 @@ bool EdgeTrieIndexIterator::at_end() {
 }
 
 
-std::unique_ptr<EdgeIter> EdgeTrieIndex::get_iter(uint64_t node_id, bool* interruption_requested) {
+std::unique_ptr<EdgeIter> EdgeTrieIndex::get_iter(uint64_t node_id, InterruptionFlag interruption_requested) {
     auto query_result = trie->query(node_id);
     return std::make_unique<EdgeTrieIndexIterator>(interruption_requested, query_result.first, query_result.second);
 }
@@ -155,7 +155,7 @@ bool HashTrieIndexIterator::at_end() {
 }
 
 
-std::unique_ptr<EdgeIter> HashTrieIndex::get_iter(uint64_t node_id, bool* interruption_requested) {
+std::unique_ptr<EdgeIter> HashTrieIndex::get_iter(uint64_t node_id, InterruptionFlag interruption_requested) {
     auto query_result = hash_trie->query(node_id);
     return std::make_unique<HashTrieIndexIterator>(interruption_requested, query_result.first, query_result.second);
 }

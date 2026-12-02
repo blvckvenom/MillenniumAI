@@ -213,6 +213,15 @@ public:
         return result_rows;
     }
 
+    /**
+     * Drops the completed result rows. A streaming caller reads each row as
+     * it is completed and then clears it, so the rows never accumulate.
+     */
+    void clear_result_rows()
+    {
+        result_rows.clear();
+    }
+
     // ==================== Helper Methods for Creating ObjectIds ====================
 
     /**

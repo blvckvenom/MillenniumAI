@@ -81,6 +81,12 @@ void Logger::write_time(std::ostream& os)
     os << timeString;
 }
 
+void Logger::write_unformatted(std::ostream& os, const std::string& text)
+{
+    std::unique_lock lck(mutex);
+    os << text << std::flush;
+}
+
 OStream Logger::get(CategoryConfig& config)
 {
     if (!config.enabled)

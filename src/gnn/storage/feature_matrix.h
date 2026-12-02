@@ -140,6 +140,42 @@ public:
      */
     void release_cache() const;
 
+    /**
+     * @brief madvise(2) over the whole mapping. Pass MADV_NORMAL to undo.
+     *
+     * For one-pass readers that walk the rows in ascending order. Under
+     * MADV_SEQUENTIAL (or MADV_RANDOM) the kernel does not count accesses
+     * through this mapping as recent use, so the pages it maps are reclaimed
+     * like any page read once instead of being protected as a working set;
+     * without it, a scan of a matrix larger than RAM makes reclaim swap out
+     * anonymous memory to keep those pages.
+     */
+    void advise_mapping(int advice) const;
+
+    /**
+     * @brief Drops this process's page-table entries for rows [begin, end).
+     *
+     * MADV_DONTNEED on a read-only file mapping: the pages stay in the page
+     * cache, unmapped, so reclaim takes them before anonymous memory, and the
+     * next access maps them again. Contents never change. The range is
+     * rounded inward to whole pages, so pages shared with a neighbouring row
+     * stay mapped.
+     */
+    void drop_mapped_rows(uint64_t begin, uint64_t end) const;
+
+    /**
+     * @brief Mark the mapping for scattered single-row reads from now on.
+     *
+     * Sets MADV_RANDOM on the whole mapping, so a page fault reads its page
+     * and no readahead around it, and makes extract_rows() skip its
+     * MADV_WILLNEED hint. That hint covers the whole mapping, not the rows
+     * asked for, so on a matrix larger than RAM every call would ask the
+     * kernel to read the whole file ahead, and calls from several threads
+     * would keep resetting each other's advice. Mappings that never call
+     * this keep the old hints.
+     */
+    void advise_random_rows();
+
 private:
     // External-sort reorder helper — needs access to private mmap members for
     // the source mapping and to construct the result via the same path as
@@ -158,8 +194,21 @@ private:
     std::filesystem::path path_;
     void*    mmap_ptr_  = nullptr;  // points to start of mmap (includes header)
     size_t   mmap_size_ = 0;        // total mmap size (header + data)
+    bool     random_rows_ = false;  // set by advise_random_rows()
 
     const void* data_ptr() const;   // pointer to start of data (after header)
 };
+
+/**
+ * @brief MDB_GNN_SOURCE_SCAN_RELEASE (default true), one resolution per process.
+ *
+ * true: the one-pass readers of a feature matrix in this store build (the L1
+ * and L2 cache gathers when they read in row order, and the slim packer's
+ * partition scan) advise the mapping MADV_SEQUENTIAL and drop the rows they
+ * have passed from the page tables. false: they read through the mapping as
+ * it is, with MADV_NORMAL. Only page-cache residency changes; no byte read or
+ * written does.
+ */
+bool source_scan_release_enabled();
 
 } // namespace mdb::gnn

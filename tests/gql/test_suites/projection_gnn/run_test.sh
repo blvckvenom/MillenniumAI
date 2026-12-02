@@ -41,7 +41,7 @@ cleanup() {
         kill "$SERVER_PID" 2>/dev/null || true
         wait "$SERVER_PID" 2>/dev/null || true
     fi
-    rm -rf "$DB_DIR"
+    rm -rf "$DB_DIR" "${CORA_SPLIT_GQL:-}"
 }
 trap cleanup EXIT
 
@@ -76,7 +76,12 @@ fi
 # =============================================================================
 info "Step 1: Import Cora with --with-tensors"
 
-IMPORT_OUT=$("$MDB" import "$CORA_GQL" "$DB_DIR" --with-tensors "$CORA_NPY" 2>&1)
+# The generated cora.gql carries no split property and graph_project refuses a
+# splitProperty that matches no node: import a copy with the positional splits.
+CORA_SPLIT_GQL=$(mktemp "/tmp/mdb_test_gnn_split_${$}_cora_XXXXXX.gql")
+python3 "$PROJECT_DIR/tests/gnn_cora_splits.py" "$CORA_GQL" "$CORA_SPLIT_GQL" || { echo "ERROR: could not derive the cora splits"; exit 1; }
+
+IMPORT_OUT=$("$MDB" import "$CORA_SPLIT_GQL" "$DB_DIR" --with-tensors "$CORA_NPY" 2>&1)
 
 if echo "$IMPORT_OUT" | grep -q "2708"; then
     pass "Import: 2708 nodes imported"
@@ -303,15 +308,15 @@ if num_nodes != 2708:
 
 counts = Counter(splits)
 # Cora splits: train=140, val=500, test=1000, unlabeled=1068
-# Split encoding: 0=train, 1=validation, 2=test, 3=unlabeled (or similar)
-# We just verify all values are in a small range and sum to 2708
+# Split encoding: 0=train, 1=validation, 2=test, 255=unlabeled.
 unique_splits = sorted(counts.keys())
 total = sum(counts.values())
 
 if total != 2708:
     errors.append(f"total={total}, expected 2708")
-if max(unique_splits) > 10:
-    errors.append(f"max split value={max(unique_splits)}, expected small")
+expected = {0: 140, 1: 500, 2: 1000, 255: 1068}
+if dict(counts) != expected:
+    errors.append(f"split counts {dict(sorted(counts.items()))}, expected {expected}")
 
 # Build distribution string
 dist = ", ".join(f"split_{k}={v}" for k, v in sorted(counts.items()))
@@ -398,17 +403,19 @@ fi
 info "Test 8: Verify projection topology via USE query"
 
 TOPO_RESULT=$(query "USE cora_gnn
-MATCH (n)-[e]->(m)
+MATCH (n)-[e]-(m)
 RETURN count(*) AS edge_count")
 
 echo "  Topology result: $TOPO_RESULT"
 
 EDGE_COUNT=$(echo "$TOPO_RESULT" | tail -1)
-# UNDIRECTED projection stores both directions, so edges >= 5429*2
-if [ -n "$EDGE_COUNT" ] && [ "$EDGE_COUNT" -ge 10858 ] 2>/dev/null; then
-    pass "Topology query: $EDGE_COUNT directed edges (UNDIRECTED doubles)"
+# An UNDIRECTED projection stores each edge once as an undirected edge, so a
+# directed pattern matches nothing; the undirected pattern matches every edge
+# from both ends, hence exactly twice relationshipCount.
+if [ -n "$EDGE_COUNT" ] && [ -n "$REL_COUNT" ] && [ "$EDGE_COUNT" = "$((2 * REL_COUNT))" ] 2>/dev/null; then
+    pass "Topology query: $EDGE_COUNT edge matches (undirected pattern sees both ends)"
 else
-    fail "Topology query: expected >= 10858, got $EDGE_COUNT"
+    fail "Topology query: expected 2 x $REL_COUNT, got $EDGE_COUNT"
 fi
 
 # =============================================================================

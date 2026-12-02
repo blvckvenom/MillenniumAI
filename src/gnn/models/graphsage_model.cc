@@ -88,6 +88,18 @@ GraphSAGEModel::GraphSAGEModel(const GraphSAGEConfig& config) : config_(config) 
                          "[MDB_GNN_XAVIER_INIT]\n";
         }
     }
+
+    // Off, every conv runs at the full width |A_K| and the seeds are cut out
+    // only at the end, which is how the model worked before active sets.
+    // The seed rows come out the same either way: A_k is a prefix of A_K, so
+    // row i < |A_k| sees the same self row and the same incoming edges at
+    // both widths. On a GPU that equality holds up to rounding: the products
+    // and the atomic scatter over |A_K| rows can pick other kernels and sum
+    // in another order, so a run compares by tolerance, not bit for bit.
+    // Read once here and kept as a member, so no batch pays the registry's
+    // lock.
+    static const bool shrink = Ablation::flag("MDB_GNN_SHRINKING_ACTIVE_SETS", true);
+    shrink_active_sets_ = shrink;
 }
 
 // ============================================================================
@@ -209,7 +221,9 @@ torch::Tensor GraphSAGEModel::get_embeddings(
     // down to innermost (convs_[0], seeds dst).
     // convs_[k] consumes A_{k+1} features and produces A_k features.
     for (int k = (int)convs_.size() - 1; k >= 0; k--) {
-        const int64_t num_dst = active_sizes_per_layer[k];
+        // At full width num_dst is every row, so sage_conv's self slice is the
+        // whole of x and the conv keeps all |A_K| rows for the next layer.
+        const int64_t num_dst = shrink_active_sets_ ? active_sizes_per_layer[k] : x.size(0);
         x = sage_conv(x, edge_indices[k], num_dst, convs_[k]);
 
         if (k > 0) {
@@ -224,7 +238,11 @@ torch::Tensor GraphSAGEModel::get_embeddings(
         }
     }
 
-    // After the final conv at k=0, x has shape [num_seeds, hidden_dim].
+    // After the final conv at k=0, x has shape [num_seeds, hidden_dim]. At
+    // full width it still holds every row, and the seeds are its first ones.
+    if (!shrink_active_sets_) {
+        x = x.slice(/*dim=*/0, /*start=*/0, /*end=*/active_sizes_per_layer[0]);
+    }
     return x;
 }
 

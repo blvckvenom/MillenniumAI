@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "query/executor/binding_iter/scan_ranges/scan_range.h"
+#include "query/interruption_flag.h"
 
 class LeapfrogIter {
     friend class LeapfrogJoin;
@@ -10,7 +11,7 @@ class LeapfrogIter {
 public:
     virtual ~LeapfrogIter() = default;
 
-    bool* const interruption_requested;
+    const InterruptionFlag interruption_requested;
 
     virtual void up()
     {
@@ -60,7 +61,7 @@ protected:
     int_fast32_t level = -1; // can go from -1 to N-1
 
     LeapfrogIter(
-        bool* interruption_requested,
+        InterruptionFlag interruption_requested,
         std::vector<std::unique_ptr<ScanRange>> initial_ranges,
         std::vector<VarId> intersection_vars,
         std::vector<VarId> enumeration_vars

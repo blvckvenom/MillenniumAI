@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "graph_models/gql/projection/counting_semaphore.h"
+#include "graph_models/gql/projection/sorted_run_filter.h"
 #include "graph_models/gql/projection/streaming_record_buffer.h"
 #include "storage/index/bplus_tree/bpt_leaf_format.h"
 #include "storage/index/record.h"
@@ -72,10 +73,33 @@ public:
         // inspect per-partition sort order post-hoc. Production callers
         // leave it false.
         bool keep_sorted_parts             = false;
+
+        // Identity and observe widths for the Phase 3 inline deduplication.
+        // Defaults keep every distinct record and preserve byte-identical
+        // output. See sorted_run_filter.h; all backends must use the same
+        // definition of record identity.
+        typename GQL::Projection::SortedRunFilter<N>::Widths widths = {};
+
+        // Derive the Phase 1 bucket shift from the largest key actually present
+        // (one pre-scan over the input) instead of from the full 56-bit counter
+        // space. Node and edge ids are dense counters from zero (27 bits on
+        // papers100M, 13 on cora), so the legacy shift of 56 - bit_width sends
+        // every record to bucket 0 and Phase 2 runs single-threaded; measured on
+        // five indexes of four graphs, one non-empty partition each. The
+        // balanced shift is still monotone in the key, so the "concatenate
+        // partitions in bucket order = globally sorted stream" invariant holds
+        // and the output stays byte-identical. Off restores the legacy shift
+        // for A/B measurement (MDB_PROJECTION_RADIX_BALANCED_KEY=0).
+        bool balanced_key = true;
     };
 
     explicit RadixPartitionSort(Config config);
     ~RadixPartitionSort();
+
+    /// Kept count and observe report of the most recent Phase 3 run.
+    const GQL::Projection::IndexBuildStats& last_build_stats() const noexcept {
+        return last_build_stats_;
+    }
 
     // No copy, no move (holds open file handles and scratch state).
     // Moves are explicitly deleted — a user-declared dtor + deleted copy ops
@@ -129,8 +153,13 @@ public:
 
 private:
     Config config_;
+    GQL::Projection::IndexBuildStats last_build_stats_;
     std::size_t num_partitions_ = 0;
     std::vector<std::string> partition_paths_;  // per-partition merged files
+    // Bucket shift chosen by scan_and_partition: -1 = legacy (56 - bit_width),
+    // otherwise idbits(max_key_seen_) - bit_width, clamped at 0.
+    int           key_shift_    = -1;
+    std::uint64_t max_key_seen_ = 0;
 
     // Per-partition GPU/CPU sort tallies. Atomic because Phase 2
     // dispatches partitions across a tbb::parallel_for worker pool.

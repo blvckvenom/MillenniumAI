@@ -1,20 +1,47 @@
 #include "distinct_binding_hash_bucket.h"
 
 #include <cstring>
+#include <string>
 
 #include "graph_models/object_id.h"
+#include "query/exceptions.h"
 #include "system/buffer_manager.h"
 
+namespace {
+
+// A bucket that holds no tuple can never take one, and the hash would split
+// it forever. The capacity is checked before the bucket pins its page.
+uint_fast32_t checked_capacity(uint_fast32_t tuple_size)
+{
+    const auto capacity = DistinctBindingHashBucket::capacity(tuple_size);
+    if (capacity == 0) {
+        throw LogicException(
+            "a distinct hash bucket cannot hold a tuple of " + std::to_string(tuple_size) + " values"
+        );
+    }
+    return capacity;
+}
+
+} // namespace
 
 DistinctBindingHashBucket::DistinctBindingHashBucket(
     TmpFileId file_id,
     uint_fast32_t bucket_number,
     uint_fast32_t tuple_size
 ) :
+    DistinctBindingHashBucket(file_id, bucket_number, tuple_size, checked_capacity(tuple_size))
+{ }
+
+
+DistinctBindingHashBucket::DistinctBindingHashBucket(
+    TmpFileId file_id,
+    uint_fast32_t bucket_number,
+    uint_fast32_t tuple_size,
+    uint_fast32_t max_tuples
+) :
     page        (buffer_manager.get_ppage(file_id, bucket_number)),
     tuple_size  (tuple_size),
-    max_tuples  ( (PPage::SIZE - sizeof(*tuple_count) - sizeof(local_depth))
-                  / (sizeof(*hashes) + tuple_size*sizeof(ObjectId) ) ),
+    max_tuples  (max_tuples),
     tuples      (reinterpret_cast<ObjectId*>(page.get_bytes())),
     hashes      (reinterpret_cast<uint64_t*>(page.get_bytes() + tuple_size*max_tuples*sizeof(ObjectId))),
     tuple_count (reinterpret_cast<uint8_t*> (reinterpret_cast<uint8_t*>(hashes) + max_tuples*sizeof(*hashes))),

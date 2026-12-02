@@ -172,52 +172,106 @@ void RdfCatalog::print(std::ostream& os)
     os << "-------------------------------------\n";
 }
 
-void RdfCatalog::insert_triple(uint64_t s, uint64_t p, uint64_t o)
+void RdfCatalog::CountChanges::insert_triple(uint64_t s, uint64_t p, uint64_t o)
 {
-    triples_count++;
+    triples++;
 
     if (s == p) {
-        equal_sp_count++;
+        equal_sp++;
         if (p == o) {
-            equal_spo_count++;
+            equal_spo++;
         }
     }
     if (s == o) {
-        equal_so_count++;
+        equal_so++;
     }
     if (p == o) {
-        equal_po_count++;
+        equal_po++;
     }
 
-    predicate2total_count[p]++;
+    predicates[p]++;
+}
+
+void RdfCatalog::CountChanges::delete_triple(uint64_t s, uint64_t p, uint64_t o)
+{
+    triples--;
+
+    if (s == p) {
+        equal_sp--;
+        if (p == o) {
+            equal_spo--;
+        }
+    }
+    if (s == o) {
+        equal_so--;
+    }
+    if (p == o) {
+        equal_po--;
+    }
+
+    predicates[p]--;
+}
+
+void RdfCatalog::apply(const CountChanges& changes)
+{
+    // A deletion only counts a triple that was in the database, so no count
+    // goes below zero.
+    triples_count += changes.triples;
+    equal_spo_count += changes.equal_spo;
+    equal_sp_count += changes.equal_sp;
+    equal_so_count += changes.equal_so;
+    equal_po_count += changes.equal_po;
+
+    for (const auto& [predicate, change] : changes.predicates) {
+        if (change == 0) {
+            continue;
+        }
+        auto& count = predicate2total_count[predicate];
+        assert(change > 0 || count >= static_cast<uint64_t>(-change));
+        count += change;
+        if (count == 0) {
+            predicate2total_count.erase(predicate);
+        }
+        has_changes = true;
+    }
+    if (changes.triples != 0 || changes.equal_spo != 0 || changes.equal_sp != 0 || changes.equal_so != 0
+        || changes.equal_po != 0)
+    {
+        has_changes = true;
+    }
+}
+
+const std::string& RdfCatalog::get_datatype(uint64_t id) const
+{
+    if (id < datatypes.size()) {
+        return datatypes[id];
+    }
+    assert(id - datatypes.size() < new_datatypes.size());
+    return new_datatypes[id - datatypes.size()];
+}
+
+const std::string& RdfCatalog::get_language(uint64_t id) const
+{
+    if (id < languages.size()) {
+        return languages[id];
+    }
+    assert(id - languages.size() < new_languages.size());
+    return new_languages[id - languages.size()];
+}
+
+void RdfCatalog::commit_new_tags()
+{
+    if (new_datatypes.empty() && new_languages.empty()) {
+        return;
+    }
+    datatypes.insert(datatypes.end(), new_datatypes.begin(), new_datatypes.end());
+    languages.insert(languages.end(), new_languages.begin(), new_languages.end());
+    discard_new_tags();
     has_changes = true;
 }
 
-void RdfCatalog::delete_triple(uint64_t s, uint64_t p, uint64_t o)
+void RdfCatalog::discard_new_tags()
 {
-    triples_count--;
-
-    if (s == p) {
-        equal_sp_count--;
-        if (p == o) {
-            equal_spo_count--;
-        }
-    }
-    if (s == o) {
-        equal_so_count--;
-    }
-    if (p == o) {
-        equal_po_count--;
-    }
-
-    auto it = predicate2total_count.find(p);
-    if (it != predicate2total_count.end()) {
-        it->second--;
-        if (it->second == 0) {
-            predicate2total_count.erase(it);
-        }
-    } else {
-        assert(false);
-    }
-    has_changes = true;
+    new_datatypes.clear();
+    new_languages.clear();
 }

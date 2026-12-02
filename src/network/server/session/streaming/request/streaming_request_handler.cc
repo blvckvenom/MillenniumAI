@@ -65,7 +65,7 @@ void StreamingRequestHandler::handle_readonly_run(const std::string& query)
     auto parser_duration = get_duration(parser_start);
 
     auto optimizer_start = std::chrono::system_clock::now();
-    auto executor = create_streaming_executor();
+    auto executor = create_checked_executor();
     auto optimizer_duration = get_duration(optimizer_start);
 
     logger.debug([&](std::ostream& os) {
@@ -136,7 +136,7 @@ void StreamingRequestHandler::handle_update_run(const std::string& query)
     auto parser_duration = get_duration(parser_start);
 
     auto optimizer_start = std::chrono::system_clock::now();
-    auto executor = create_streaming_executor();
+    auto executor = create_checked_executor();
     auto optimizer_duration = get_duration(optimizer_start);
 
     logger.debug([&](std::ostream& os) {
@@ -171,6 +171,17 @@ void StreamingRequestHandler::handle_update_run(const std::string& query)
         execution_duration.count()
     );
     response_writer->flush();
+}
+
+std::unique_ptr<StreamingQueryExecutor> StreamingRequestHandler::create_checked_executor()
+{
+    auto executor = create_streaming_executor();
+    if (executor == nullptr) {
+        // The visitor that builds the executor leaves none for a plan it has
+        // no streaming form of, such as a GQL CALL without RETURN.
+        throw QueryException("this form of query cannot run over the streaming protocol");
+    }
+    return executor;
 }
 
 void StreamingRequestHandler::handle_run(const std::string& query)

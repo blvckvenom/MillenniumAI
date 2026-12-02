@@ -44,6 +44,10 @@ protected:
 
     virtual std::unique_ptr<StreamingQueryExecutor> create_streaming_executor() = 0;
 
+    // create_streaming_executor(), refusing the query with a QueryException
+    // when it gives no executor.
+    std::unique_ptr<StreamingQueryExecutor> create_checked_executor();
+
     void handle_run(const std::string& query);
 
     void handle_readonly_run(const std::string& query);

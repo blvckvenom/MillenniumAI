@@ -12,6 +12,18 @@ SLEEP_DELAY = 0.01
 # Maximum time in seconds that the server will wait for a query
 TIMEOUT = 60
 
+# Seconds the harness waits for one answer. A Debug build with sanitizers needs
+# minutes for the deepest regression queries; a hang still ends the test.
+QUERY_TIMEOUT = 300
+
+# Seconds to wait for a server that dropped the connection to exit, so that a
+# sanitizer that is still writing its report is counted as a crash.
+CRASH_WAIT = 10
+
+# Seconds a starting server has to accept connections. A server that exits or
+# is still not listening by then stops the run instead of stalling it.
+STARTUP_TIMEOUT = 120
+
 # Assume that the script is run from the root directory
 CWD = Path().cwd()
 ROOT_TEST_DIR = CWD / "tests/gql"
@@ -63,8 +75,10 @@ TEST_SUITES: list[str] = [
     "projection_advanced",
     "projection_adaptive_buffer",
     "projection_no_labels",
+    "projection_undirected_dedup",
     "projection_edge_orientation",
     "list_exprs",
+    "crash_regressions",
 ]
 
 # GNN test suites require ENABLE_GNN=ON build with LibTorch. Add suites here when GNN integration tests are created.

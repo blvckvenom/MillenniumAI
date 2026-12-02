@@ -513,6 +513,10 @@ public:
      *        catalog — the build pipeline itself still emits BTREE leaves
      *        regardless of this value. Wiring BPTLeafCSRWriter into
      *        sorter_dispatch.cc completes the feature.
+     * @param deduplicate_undirected When true, from_to_edge and to_from_edge
+     *        compare records on (from, to) only, collapsing reciprocal edges.
+     *        Validated in scan_edges_by_types(); see
+     *        validate_undirected_dedup_preconditions_().
      */
     NativeProjectionBuilder(
         const std::string& projection_name,
@@ -534,7 +538,8 @@ public:
         IndexSet index_set = static_cast<IndexSet>(0),  // IndexSet::ALL (fwd-declared)
         bool build_topology_snapshot = false,
         BPT::LeafFormat leaf_format = BPT::LeafFormat::BITSET,
-        BPT::GraphStorage graph_storage = BPT::GraphStorage::BTREE
+        BPT::GraphStorage graph_storage = BPT::GraphStorage::BTREE,
+        bool deduplicate_undirected = false
     );
 
     ~NativeProjectionBuilder();
@@ -870,6 +875,10 @@ private:
     // from the B+Tree); wiring BPTLeafCSRWriter into the edge-index
     // sorter-dispatch path completes the feature.
     BPT::GraphStorage graph_storage_ = BPT::GraphStorage::BTREE;
+    // Requested through the graph_project key deduplicateUndirected.
+    // Applied to storage only after validate_undirected_dedup_preconditions_
+    // has accepted the projected types.
+    bool deduplicate_undirected_ = false;
 
     // Per-type configuration overrides (Neo4j GDS per-type config)
     std::unordered_map<std::string, Orientation> per_type_orientations;
@@ -903,6 +912,10 @@ private:
     Orientation get_orientation_for_type(const std::string& type_name) const;
     Aggregation get_aggregation_for_type(const std::string& type_name) const;
     std::string get_aggregation_property_for_type(const std::string& type_name) const;
+    /// Throws QueryException unless every condition that makes prefix
+    /// deduplication well defined holds for `types`. Called from
+    /// scan_edges_by_types() when deduplicate_undirected_ is set.
+    void validate_undirected_dedup_preconditions_(const std::vector<std::string>& types) const;
 
     // Batch buffers
     std::vector<ProjectedNode> node_batch;

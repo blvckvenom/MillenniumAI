@@ -8,6 +8,7 @@
 #include <cuda_runtime.h>
 
 #include <c10/cuda/CUDAStream.h>
+#include "misc/ablation_registry.h"
 
 namespace mdb::gnn {
 
@@ -20,9 +21,8 @@ namespace {
 bool device_scatter_enabled_() {
     // Read per-call (not cached) so it is reliably togglable in unit tests; the
     // getenv cost is once per assemble (per batch) — negligible vs the kernel.
-    const char* e = std::getenv("MDB_GNN_DEVICE_SCATTER");
-    return e && (std::strcmp(e, "1") == 0 || std::strcmp(e, "true") == 0 ||
-                 std::strcmp(e, "yes") == 0);
+    const std::string e = Ablation::watch("MDB_GNN_DEVICE_SCATTER", "");
+    return e == "1" || e == "true" || e == "yes";
 }
 } // namespace
 

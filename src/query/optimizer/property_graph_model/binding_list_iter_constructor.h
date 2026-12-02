@@ -14,6 +14,22 @@ namespace GQL {
 
 class PathBindingIterConstructor : public OpVisitor {
 public:
+    // Bound on the base plans the join optimizer receives over one query: the
+    // steps of the joins that find its linear patterns, that is their edges,
+    // the nodes no edge reaches, and their properties and labels, counted
+    // after the rewriting has pushed the properties and labels of every WHERE
+    // into each pattern that holds their variable. The greedy optimizer
+    // clones the plan built so far for every candidate at every step and
+    // nothing interrupts it, so one call takes time that grows with the cube
+    // of its base plans, and a sum of cubes is at most the cube of the sum:
+    // bounding the sum over the query bounds every way of splitting it,
+    // whichever rewriting produced the base plans. 300 is 50 times the
+    // largest count in the GQL test suites (6) and 75 times the largest in
+    // 78000 generated queries (4), and the slowest measured shape,
+    // `MATCH (s)-[]->()` repeated 300 times (unlabeled edges in a row), keeps
+    // the optimizer of a Release build about 1.03 s; 500 kept it 4.5 s.
+    static constexpr size_t MAX_JOIN_STEPS = 300;
+
     PathBindingIterConstructor() = default;
 
     void handle_order_by(
@@ -69,6 +85,9 @@ private:
     std::vector<VarId> linear_pattern_vars;
     std::set<std::pair<VarId, ObjectId>> setted_vars;
     std::vector<std::unique_ptr<Plan>> base_plans;
+
+    // Base plans given to the optimizer so far while building this query.
+    size_t join_steps = 0;
 
     std::unique_ptr<PathBindingIter> tmp_path;
 };

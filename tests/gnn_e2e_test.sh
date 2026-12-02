@@ -42,7 +42,7 @@ cleanup() {
         wait "$SERVER_PID" 2>/dev/null || true
     fi
     # Remove temp database
-    rm -rf "$DB_DIR"
+    rm -rf "$DB_DIR" "${CORA_SPLIT_GQL:-}"
 }
 trap cleanup EXIT
 
@@ -77,7 +77,12 @@ fi
 # =============================================================================
 info "Step 1: Import Cora with --with-tensors"
 
-IMPORT_OUT=$("$MDB" import "$CORA_GQL" "$DB_DIR" --with-tensors "$CORA_NPY" 2>&1)
+# The generated cora.gql carries no split property and graph_project refuses a
+# splitProperty that matches no node: import a copy with the positional splits.
+CORA_SPLIT_GQL=$(mktemp "/tmp/mdb_test_gnn_split_${$}_cora_XXXXXX.gql")
+python3 "$PROJECT_DIR/tests/gnn_cora_splits.py" "$CORA_GQL" "$CORA_SPLIT_GQL" || { echo "ERROR: could not derive the cora splits"; exit 1; }
+
+IMPORT_OUT=$("$MDB" import "$CORA_SPLIT_GQL" "$DB_DIR" --with-tensors "$CORA_NPY" 2>&1)
 
 if echo "$IMPORT_OUT" | grep -q "GNN Features:.*1 registered"; then
     pass "Import: GNN features registered"
@@ -217,52 +222,55 @@ else
 fi
 
 # =============================================================================
-# Step 5: Materialize batches (L3 + L4)
+# Step 5: Materialize batches (deprecated no-op)
 # =============================================================================
-info "Step 5: Materialize batches (reorder + pack)"
+info "Step 5: Materialize batches (deprecated no-op)"
 
 MAT_OUT=$(query "CALL gnn_materialize_batches('e2e_sample', 'node_features', {reorder: 1, numHashes: 2}) YIELD sampleName, totalBatches, reordered, reorderTimeMs, packTimeMs, totalTimeMs, packedDir RETURN sampleName, totalBatches, reordered, reorderTimeMs, packTimeMs, totalTimeMs, packedDir")
 
 MAT_BATCHES=$(echo "$MAT_OUT" | tail -1 | cut -d',' -f2)
 MAT_REORDERED=$(echo "$MAT_OUT" | tail -1 | cut -d',' -f3)
 
-if [ "$MAT_BATCHES" = "$TOTAL_BATCHES" ]; then
-    pass "Materialize: $MAT_BATCHES batches match sampling"
+# gnn_materialize_batches is a deprecated no-op: gnn_build_feature_store (Step 5e)
+# reorders and packs straight from the sample, so the procedure yields zeroed
+# columns and writes nothing. The reordered files and packed batches are
+# produced and checked by the feature store build instead.
+if [ "$MAT_BATCHES" = "0" ]; then
+    pass "Materialize: deprecated no-op reports 0 batches"
 else
-    fail "Materialize: batch count mismatch (sampling=$TOTAL_BATCHES, materialize=$MAT_BATCHES)"
+    fail "Materialize: expected 0 batches from the no-op, got $MAT_BATCHES"
 fi
 
-if [ "$MAT_REORDERED" = "true" ]; then
-    pass "Materialize: L3 reordering performed"
+if [ "$MAT_REORDERED" = "false" ]; then
+    pass "Materialize: deprecated no-op performs no reordering"
 else
-    fail "Materialize: reordering not performed"
+    fail "Materialize: expected reordered=false from the no-op, got $MAT_REORDERED"
 fi
 
-# Check output files
-if [ -f "$DB_DIR/gnn_features/node_features_reordered.fmat" ]; then
-    pass "Materialize: reordered .fmat created"
+if [ ! -f "$DB_DIR/gnn_features/node_features_reordered.fmat" ]; then
+    pass "Materialize: no reordered .fmat written by the no-op"
 else
-    fail "Materialize: missing reordered .fmat"
+    fail "Materialize: unexpected reordered .fmat after the no-op"
 fi
 
-if [ -f "$DB_DIR/gnn_features/node_features_reordered.rmap" ]; then
-    pass "Materialize: reordered .rmap created"
+if [ ! -f "$DB_DIR/gnn_features/node_features_reordered.rmap" ]; then
+    pass "Materialize: no reordered .rmap written by the no-op"
 else
-    fail "Materialize: missing reordered .rmap"
+    fail "Materialize: unexpected reordered .rmap after the no-op"
 fi
 
 PACKED_DIR="$DB_DIR/samples/e2e_sample/packed"
-PACKED_COUNT=$(ls "$PACKED_DIR"/batch_*.bin 2>/dev/null | wc -l)
-if [ "$PACKED_COUNT" = "$TOTAL_BATCHES" ]; then
-    pass "Materialize: $PACKED_COUNT packed batch files"
+PACKED_COUNT=$({ ls "$PACKED_DIR"/batch_*.bin 2>/dev/null || true; } | wc -l)
+if [ "$PACKED_COUNT" = "0" ]; then
+    pass "Materialize: no packed batch files written by the no-op"
 else
-    fail "Materialize: expected $TOTAL_BATCHES packed files, got $PACKED_COUNT"
+    fail "Materialize: expected 0 packed files from the no-op, got $PACKED_COUNT"
 fi
 
 # =============================================================================
-# Step 5b: Materialize without reorder (L4 only)
+# Step 5b: Materialize without reorder (still a no-op)
 # =============================================================================
-info "Step 5b: Materialize without reorder (separate sample)"
+info "Step 5b: Materialize without reorder (separate sample, still a no-op)"
 
 SAMPLE_NOREORD=$(query "CALL gnn_offline_sample('e2e_proj', 'e2e_noreord', [5, 10], {batchSize: 256, randomSeed: 42}) YIELD sampleName, totalBatches RETURN sampleName, totalBatches")
 NR_BATCHES=$(echo "$SAMPLE_NOREORD" | tail -1 | cut -d',' -f2)
@@ -276,32 +284,34 @@ else
     fail "No-reorder: expected reordered=false, got $NR_REORDERED"
 fi
 
-# Verify NO reordered files were created for this feature (they exist from Step 5,
-# but the no-reorder path should NOT create new ones — it reuses existing)
+# The no-op writes no packed batches for this sample either.
 NR_PACKED="$DB_DIR/samples/e2e_noreord/packed"
-NR_COUNT=$(ls "$NR_PACKED"/batch_*.bin 2>/dev/null | wc -l)
-if [ "$NR_COUNT" = "$NR_BATCHES" ]; then
-    pass "No-reorder: $NR_COUNT packed batch files"
+NR_COUNT=$({ ls "$NR_PACKED"/batch_*.bin 2>/dev/null || true; } | wc -l)
+if [ "$NR_COUNT" = "0" ]; then
+    pass "No-reorder: no packed batch files written by the no-op"
 else
-    fail "No-reorder: expected $NR_BATCHES packed files, got $NR_COUNT"
+    fail "No-reorder: expected 0 packed files from the no-op, got $NR_COUNT"
 fi
 
 # =============================================================================
-# Step 5c: Error path — already materialized
+# Step 5c: Re-running the deprecated materialize step
+#
+# The procedure no longer writes anything, so a second call has nothing to
+# collide with: it succeeds and yields zero batches instead of asking for force.
 # =============================================================================
-info "Step 5c: Error path — already materialized"
+info "Step 5c: Re-running the deprecated materialize step"
 
 ERR_OUT=$(query "CALL gnn_materialize_batches('e2e_sample', 'node_features') YIELD totalBatches RETURN totalBatches" 2>&1)
-if echo "$ERR_OUT" | grep -qi "already exist\|force"; then
-    pass "Error path: already materialized mentions force"
+if [ "$(echo "$ERR_OUT" | tail -1)" = "0" ]; then
+    pass "Re-run: deprecated no-op succeeds again with 0 batches"
 else
-    fail "Error path: unexpected output: $ERR_OUT"
+    fail "Re-run: unexpected output: $ERR_OUT"
 fi
 
 # =============================================================================
-# Step 5d: Error path — non-existent sample
+# Step 5d: Error path, non-existent sample
 # =============================================================================
-info "Step 5d: Error path — non-existent sample"
+info "Step 5d: Error path, non-existent sample"
 
 ERR_OUT2=$(query "CALL gnn_materialize_batches('nonexistent_sample', 'node_features') YIELD totalBatches RETURN totalBatches" 2>&1)
 if echo "$ERR_OUT2" | grep -qi "not found"; then
@@ -315,8 +325,9 @@ fi
 # =============================================================================
 info "Step 5e: Build feature store (FourLevelStore)"
 
-# Build with no GPU (gpu_budget_mb=0) and 100MB CPU budget
-FS_OUT=$(query "CALL gnn_build_feature_store('e2e_sample', 'node_features', {gpu_budget_mb: 0, cpu_budget_mb: 100, reorder: 1, force: 0}) YIELD sampleName, featureName, l1Nodes, l2Nodes, l3Nodes, l4Nodes, gpuAvailable, buildTimeMs RETURN sampleName, featureName, l1Nodes, l2Nodes, l3Nodes, l4Nodes, gpuAvailable, buildTimeMs")
+# Build with no GPU (gpu_budget_mb=0) and a 1 MB CPU budget, so L2 fills up and
+# the rest of cora spills into packed_slim
+FS_OUT=$(query "CALL gnn_build_feature_store('e2e_sample', 'node_features', {gpu_budget_mb: 0, cpu_budget_mb: 1, reorder: 1, force: 0}) YIELD sampleName, featureName, l1Nodes, l2Nodes, l3Nodes, l4Nodes, gpuAvailable, buildTimeMs RETURN sampleName, featureName, l1Nodes, l2Nodes, l3Nodes, l4Nodes, gpuAvailable, buildTimeMs")
 
 FS_L1=$(echo "$FS_OUT" | tail -1 | cut -d',' -f3)
 FS_L2=$(echo "$FS_OUT" | tail -1 | cut -d',' -f4)
@@ -330,7 +341,7 @@ else
     fail "FourLevelStore: expected L1=0, got $FS_L1"
 fi
 
-# L2 should be > 0 (100MB budget, 1433 dims * 4 bytes = 5732 bytes/row)
+# L2 should be > 0 (1 MB budget, 1433 dims * 4 bytes = 5732 bytes/row)
 if [ -n "$FS_L2" ] && [ "$FS_L2" -gt 0 ] 2>/dev/null; then
     pass "FourLevelStore: L2 has $FS_L2 nodes"
 else
@@ -374,30 +385,39 @@ else
     fail "FourLevelStore: store.meta bad magic (expected GFLS, got $META_MAGIC)"
 fi
 
-# Check packed_slim directory exists and has batch files
+# packed_slim must exist and hold batch files: the 1 MB budget forces a spill
 SLIM_DIR="$DB_DIR/samples/e2e_sample/packed_slim"
-if [ -d "$SLIM_DIR" ]; then
-    SLIM_COUNT=$(ls "$SLIM_DIR"/batch_*.bin 2>/dev/null | wc -l)
-    if [ "$SLIM_COUNT" -gt 0 ]; then
-        pass "FourLevelStore: packed_slim has $SLIM_COUNT batch files"
-    else
-        fail "FourLevelStore: packed_slim directory is empty"
-    fi
+SLIM_COUNT=$({ ls "$SLIM_DIR"/batch_*.bin 2>/dev/null || true; } | wc -l)
+if [ "$SLIM_COUNT" -gt 0 ]; then
+    pass "FourLevelStore: packed_slim has $SLIM_COUNT batch files"
 else
-    # packed_slim might not exist if all nodes fit in L2
-    pass "FourLevelStore: packed_slim not created (all nodes may fit in L2 cache)"
+    fail "FourLevelStore: packed_slim is missing or empty (the 1 MB budget should spill)"
 fi
 
 # =============================================================================
-# Step 5f: Error path — force=0 re-run should fail
+# Step 5f: force=0 re-run reuses the existing store
+#
+# A store that is already present is no longer an error: without force the
+# build compares the content fingerprint and reuses the artifacts when it
+# matches. Only force with force_meta:false (contradictory) still throws.
 # =============================================================================
-info "Step 5f: Error path — force=0 re-run"
+info "Step 5f: force=0 re-run reuses the store by fingerprint"
 
-FS_ERR=$(query "CALL gnn_build_feature_store('e2e_sample', 'node_features', {gpu_budget_mb: 0, cpu_budget_mb: 100}) YIELD sampleName RETURN sampleName" 2>&1)
-if echo "$FS_ERR" | grep -qi "already exist\|force"; then
-    pass "FourLevelStore: force=0 prevents overwrite"
+META_FILE="$DB_DIR/gnn_features/node_features_store.meta"
+CACHE_FILE="$DB_DIR/gnn_features/node_features_cpu_cache.bin"
+BEFORE_STAMP=$(stat -c '%i %Y.%y' "$META_FILE" "$CACHE_FILE")
+sleep 1.1
+FS_ERR=$(query "CALL gnn_build_feature_store('e2e_sample', 'node_features', {gpu_budget_mb: 0, cpu_budget_mb: 1}) YIELD sampleName RETURN sampleName" 2>&1)
+AFTER_STAMP=$(stat -c '%i %Y.%y' "$META_FILE" "$CACHE_FILE")
+if [ "$(echo "$FS_ERR" | tail -1)" = "e2e_sample" ] || [ "$(echo "$FS_ERR" | tail -1)" = '"e2e_sample"' ]; then
+    pass "FourLevelStore: force=0 re-run succeeded"
 else
-    fail "FourLevelStore: force=0 should fail, got: $FS_ERR"
+    fail "FourLevelStore: force=0 re-run should succeed, got: $FS_ERR"
+fi
+if [ "$BEFORE_STAMP" = "$AFTER_STAMP" ]; then
+    pass "FourLevelStore: force=0 reused store.meta and cpu_cache.bin (inode and mtime unchanged)"
+else
+    fail "FourLevelStore: force=0 rewrote the store (before: $BEFORE_STAMP; after: $AFTER_STAMP)"
 fi
 
 # =============================================================================
@@ -405,7 +425,7 @@ fi
 # =============================================================================
 info "Step 5g: Force overwrite (force=1)"
 
-FS_FORCE=$(query "CALL gnn_build_feature_store('e2e_sample', 'node_features', {gpu_budget_mb: 0, cpu_budget_mb: 100, force: 1}) YIELD buildTimeMs RETURN buildTimeMs")
+FS_FORCE=$(query "CALL gnn_build_feature_store('e2e_sample', 'node_features', {gpu_budget_mb: 0, cpu_budget_mb: 1, force: 1}) YIELD buildTimeMs RETURN buildTimeMs")
 if echo "$FS_FORCE" | grep -qE '[0-9]+'; then
     pass "FourLevelStore: force=1 overwrite succeeded"
 else
@@ -422,7 +442,8 @@ info "Step 6: Verify packed features match originals (S4 property)"
 # to disk after each procedure call. The cleanup() trap will kill the server
 # at the end of the script.
 
-VERIFY_OUT=$(python3 << PYEOF
+VERIFY_RC=0
+VERIFY_OUT=$(python3 2>&1 << PYEOF
 import struct, os, sys, numpy as np
 
 DB = "$DB_DIR"
@@ -481,53 +502,104 @@ else:
     changed = int(np.sum(reord_oids != orig_oids))
     print(f"PASS|reorder|{changed}/{N} rows changed position")
 
-# CHECK 4: S4 property — packed features match originals
+# CHECK 4: S4 property. The rows the store serves from its cache and packed
+# layers equal the source features, and together they cover every batch node.
+# The per-batch packed files no longer exist: the build writes cpu_cache.bin
+# (the L2 rows) and packed_slim (one file per batch with only the rows that
+# overflow L1 and L2). The store is built with a 1 MB CPU budget so that part of
+# cora spills. Both layouts are [32-byte header][num_nodes uint64 OIDs]
+# [float32 rows]; OIDs map to source rows through the original RowMapping.
+import glob
 sample_dir = f"{DB}/samples/e2e_sample"
-packed_dir = f"{sample_dir}/packed"
-
 with open(f"{sample_dir}/batches.idx", "rb") as f:
     f.read(4+4)
     num_batches = struct.unpack("<Q", f.read(8))[0]
     entries = [(struct.unpack("<Q", f.read(8))[0], struct.unpack("<Q", f.read(8))[0])
                for _ in range(num_batches)]
 
-total_verified = 0
-s4_errors = 0
+def read_oid_rows(path, magic_expected):
+    """Return (oids, rows) of a cache-layout file, or None if the header is off."""
+    with open(path, "rb") as pf:
+        magic, version, pn, pd, dtype = struct.unpack("<IIQQB", pf.read(25))
+        pf.read(7)
+        if magic != magic_expected or pd != D or dtype != 0:
+            return None
+        oids = np.frombuffer(pf.read(pn*8), dtype=np.uint64)
+        rows = np.frombuffer(pf.read(pn*pd*4), dtype=np.float32).reshape(pn, pd)
+    return oids, rows
 
-with open(f"{sample_dir}/batches.dat", "rb") as bf:
-    for bid in range(num_batches):
+def rows_match_source(oids, rows):
+    bad = 0
+    for i, oid in enumerate(oids):
+        orow = oid_to_row.get(oid)
+        if orow is None or not np.array_equal(rows[i], orig[orow]):
+            bad += 1
+    return bad
+
+def batch_oids(bid):
+    with open(f"{sample_dir}/batches.dat", "rb") as bf:
         bf.seek(entries[bid][0])
-        bf.read(4+4+8+1)  # magic,version,batch_id,split
+        bf.read(4+4+8+1)
         nl = struct.unpack("<Q", bf.read(8))[0]
         for _ in range(nl):
-            ls = struct.unpack("<Q", bf.read(8))[0]
-            bf.read(ls * 8)
+            ls = struct.unpack("<Q", bf.read(8))[0]; bf.read(ls*8)
         nel = struct.unpack("<Q", bf.read(8))[0]
         for _ in range(nel):
             ns = struct.unpack("<Q", bf.read(8))[0]; bf.read(ns*4)
             nd = struct.unpack("<Q", bf.read(8))[0]; bf.read(nd*4)
             ne = struct.unpack("<Q", bf.read(8))[0]; bf.read(ne*8)
         nu = struct.unpack("<Q", bf.read(8))[0]
-        batch_oids = [struct.unpack("<Q", bf.read(8))[0] for _ in range(nu)]
+        return {struct.unpack("<Q", bf.read(8))[0] for _ in range(nu)}
 
-        with open(f"{packed_dir}/batch_{bid:06d}.bin", "rb") as pf:
-            pf.read(4+4)
-            pn = struct.unpack("<Q", pf.read(8))[0]
-            pd = struct.unpack("<Q", pf.read(8))[0]
-            pf.read(1+7)
-            packed = np.frombuffer(pf.read(pn*pd*4), dtype=np.float32).reshape(pn, pd)
+s4_errors = 0
+detail = []
 
-        for i, oid in enumerate(batch_oids):
-            orow = oid_to_row.get(oid)
-            if orow is not None and i < pn:
-                if not np.array_equal(packed[i], orig[orow]):
-                    s4_errors += 1
-                total_verified += 1
-
-if s4_errors == 0:
-    print(f"PASS|s4_property|{total_verified} node-features across {num_batches} batches")
+# (1) cpu_cache.bin: the L2 rows equal the source rows
+l2 = read_oid_rows(f"{DB}/gnn_features/node_features_cpu_cache.bin", 0x474E4E43)
+if l2 is None or len(l2[0]) == 0:
+    s4_errors += 1
+    detail.append("cpu_cache.bin unreadable or empty")
+    l2_oids = set()
 else:
-    print(f"FAIL|s4_property|{s4_errors} mismatches in {total_verified} checks")
+    bad = rows_match_source(*l2)
+    s4_errors += bad
+    if bad: detail.append(f"{bad} cpu_cache rows differ")
+    l2_oids = set(int(o) for o in l2[0])
+
+# (3) one packed_slim file per batch
+slim_files = sorted(glob.glob(f"{sample_dir}/packed_slim/batch_*.bin"))
+if len(slim_files) != num_batches:
+    s4_errors += 1
+    detail.append(f"{len(slim_files)} packed_slim files for {num_batches} batches")
+
+# (2) each packed_slim file holds exactly the batch nodes outside L2 (L1 is
+# empty here) and its rows equal the source rows
+total_verified = 0
+for bid in range(num_batches):
+    path = f"{sample_dir}/packed_slim/batch_{bid:06d}.bin"
+    if not os.path.exists(path):
+        continue
+    got = read_oid_rows(path, 0x474E4E42)
+    if got is None:
+        s4_errors += 1
+        detail.append(f"batch {bid}: bad packed_slim header")
+        continue
+    expected = batch_oids(bid) - l2_oids
+    if set(int(o) for o in got[0]) != expected or len(got[0]) != len(expected):
+        s4_errors += 1
+        detail.append(f"batch {bid}: packed_slim holds {len(got[0])} OIDs, expected {len(expected)}")
+    bad = rows_match_source(*got)
+    s4_errors += bad
+    if bad: detail.append(f"batch {bid}: {bad} rows differ")
+    total_verified += len(got[0])
+
+if total_verified == 0:
+    print("FAIL|s4_property|packed_slim holds no rows (the budget did not overflow L2)")
+    errors += 1
+elif s4_errors == 0:
+    print(f"PASS|s4_property|{len(l2[0])} L2 rows and {total_verified} overflow rows across {len(slim_files)} packed_slim files, covering every batch node")
+else:
+    print(f"FAIL|s4_property|{s4_errors} problems: " + "; ".join(detail[:3]))
     errors += 1
 
 # CHECK 5: File sizes
@@ -571,18 +643,28 @@ else:
     print(f"FAIL|locality|no improvement ({avg_orig:.0f} -> {avg_reord:.0f})")
     errors += 1
 
+# Reached only when every check above ran to the end; an uncaught exception
+# skips it, so the shell can tell a verifier that stopped early.
+print("END|ok")
 sys.exit(1 if errors > 0 else 0)
 PYEOF
-)
+) || VERIFY_RC=$?
 
 # Parse Python output
 while IFS='|' read -r status check detail; do
     if [ "$status" = "PASS" ]; then
         pass "Verify $check: $detail"
-    else
+    elif [ "$status" = "FAIL" ]; then
         fail "Verify $check: $detail"
     fi
 done <<< "$VERIFY_OUT"
+if [ "$VERIFY_RC" != "0" ] && ! echo "$VERIFY_OUT" | grep -q "^FAIL|"; then
+    fail "Verify: the verifier exited with status $VERIFY_RC"
+fi
+if ! echo "$VERIFY_OUT" | grep -q "^END|ok"; then
+    fail "Verify: the verifier stopped before finishing its checks"
+    echo "$VERIFY_OUT" | sed 's/^/    /'
+fi
 
 # =============================================================================
 # Step 7.0: Verify gnn_train requires a pre-built FourLevelStore
@@ -982,7 +1064,7 @@ fi  # SKIP_CUDA_CHECKS
 info "Step 9: EmbeddingWriter — write-back + GQL queries"
 
 # 9a: Rebuild feature store with CPU-only budget (Step 8 set GPU mode)
-FS_RESET=$(query "CALL gnn_build_feature_store('e2e_sample', 'node_features', {gpu_budget_mb: 0, cpu_budget_mb: 100, force: 1}) YIELD buildTimeMs RETURN buildTimeMs")
+FS_RESET=$(query "CALL gnn_build_feature_store('e2e_sample', 'node_features', {gpu_budget_mb: 0, cpu_budget_mb: 1, force: 1}) YIELD buildTimeMs RETURN buildTimeMs")
 
 WB_OUT=$(query "CALL gnn_train('e2e_sample', 'node_features', {
     model: 'graphsage', hiddenDim: $HIDDEN, dropout: $DROPOUT,
@@ -1059,6 +1141,18 @@ if [ "$self_ok" = "1" ]; then
 else
     fail "GQL: self-cosineDistance=$SELF (expected ~0)"
 fi
+
+# 9f: An embedding is a tensor, not a number, so arithmetic over it is NULL, as
+# over any other operand that is not a number, and the server keeps answering.
+for EXPR in "n.embedding + 1" "2 * n.embedding" "n.embedding - 1" "n.embedding / 2" "LOG(2, n.embedding)"; do
+    GOT=$(query "USE e2e_proj MATCH (n) RETURN $EXPR AS v LIMIT 1" | tail -1)
+    ALIVE=$(query "RETURN 1 AS v" | tail -1)
+    if [ "$GOT" = "NULL" ] && [ "$ALIVE" = "1" ]; then
+        pass "GQL: $EXPR over an embedding is NULL"
+    else
+        fail "GQL: $EXPR over an embedding gave '$GOT', then RETURN 1 gave '$ALIVE'"
+    fi
+done
 
 # =============================================================================
 # Step 10: Model Checkpoint — save/resume/predict/list/delete

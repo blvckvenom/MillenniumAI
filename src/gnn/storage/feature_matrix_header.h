@@ -8,6 +8,7 @@
 #include <type_traits>
 
 #include "gnn/storage/gnn_dtype.h"
+#include "misc/ablation_registry.h"
 
 namespace mdb::gnn {
 
@@ -54,11 +55,11 @@ struct FeatureMatrixHeader {
     // once per process, and FeatureMatrixHeaderTest.PageAlignV2HeaderToggle
     // flips this variable from "0" to "1" inside a single test and asserts both
     // data offsets. Re-reading the environment on every call is load-bearing
-    // here, so the switch keeps its own resolution until that test is reworked.
+    // here, so it is read through Ablation::watch, which re-reads and declares each change.
     static bool page_align_enabled() {
-        const char* e = std::getenv("MDB_FMAT_PAGE_ALIGN");
-        if (e == nullptr) return false;
-        const std::string v(e);
+        // Re-read per call and declared volatile: test_feature_matrix flips
+        // it between writers inside one process.
+        const std::string v = Ablation::watch("MDB_FMAT_PAGE_ALIGN", "");
         return v == "1" || v == "true" || v == "yes" || v == "on";
     }
 

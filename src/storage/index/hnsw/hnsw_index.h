@@ -12,6 +12,7 @@
 
 #include "graph_models/common/datatypes/tensor/tensor.h"
 #include "graph_models/object_id.h"
+#include "query/interruption_flag.h"
 #include "storage/index/hnsw/hnsw_entry.h"
 #include "storage/index/hnsw/hnsw_entry_flat_map.h"
 #include "storage/index/hnsw/hnsw_heap.h"
@@ -76,7 +77,7 @@ public:
 
     // get an iterator that traverses all nodes in an ANN-manner
     std::unique_ptr<HNSWQueryIterator> query_iterator(
-        const bool* interruption_requested,
+        InterruptionFlag interruption_requested,
         tensor::Tensor<float>&& query_tensor,
         uint64_t num_neighbors,
         uint64_t num_candidates
@@ -281,6 +282,63 @@ private:
     // Pre-computed squared norms for raw embeddings (||v||² for each node)
     // Used to avoid redundant norm computation in cosine distance calculations
     std::vector<float> raw_embedding_norms_;
+
+    // ==================== Vectors held during a bulk build ====================
+    // While index_predicate, index_property or index_node_property runs, the
+    // vector of every node it inserts is copied here, and the distances of the
+    // build read it from here instead of from the tensor store.
+    //
+    // Each insertion measures its distance to hundreds of nodes inserted
+    // before it, in no order of tensor id. The TensorManager keeps the first
+    // tensors-static bytes of tensors.dat in memory and serves the rest
+    // through a cache of 64 KB frames, so once the property lies past the
+    // static part and does not fit in the frames, as a property written after
+    // another one does, most of those reads miss and pread a whole block for
+    // one vector of a kilobyte or so. Copied as its node is created, each
+    // vector is read from the store once. The copy holds the floats
+    // to_tensor<float> returned, so every distance, and the index, come out
+    // the same. It is never written to hnsw.dat, and it is released when the
+    // builder returns or throws.
+    //
+    // The vectors go in blocks because no builder knows how many nodes it will
+    // insert: a vector grown by doubling would end with up to twice the room
+    // it needs, and hold its old and new buffers at once while it grows. Each
+    // block holds at least 32 MiB, the highest value glibc's malloc lets its
+    // mapping threshold reach, so every block is mapped on its own and goes
+    // back to the system when the build ends instead of staying resident
+    // inside the heap. Pages of the last block that no vector reached are
+    // never touched.
+    struct BuildVectors {
+        uint64_t first_node; // node id of the first vector copied
+        uint64_t per_block;  // vectors in each block
+        uint64_t count = 0;  // vectors copied so far
+        std::vector<std::unique_ptr<float[]>> blocks;
+    };
+    std::unique_ptr<BuildVectors> build_vectors;
+
+    static constexpr uint64_t BUILD_VECTORS_BLOCK_FLOATS = 8ULL * 1024 * 1024;
+
+    // Holds build_vectors for the duration of a bulk builder.
+    class BuildVectorsScope {
+    public:
+        explicit BuildVectorsScope(HNSWIndex& index);
+        ~BuildVectorsScope();
+
+        BuildVectorsScope(const BuildVectorsScope&) = delete;
+        BuildVectorsScope& operator=(const BuildVectorsScope&) = delete;
+
+    private:
+        HNSWIndex& index;
+    };
+
+    // copy the vector of node_id, just created, into build_vectors
+    void keep_build_vector(uint64_t node_id, const tensor::Tensor<float>& vector);
+
+    // Puts in scratch the vector of node_id, from build_vectors when they hold
+    // it and from the tensor store otherwise, and returns scratch. Callers
+    // reuse scratch from one call to the next, so the copy path allocates
+    // nothing.
+    const tensor::Tensor<float>& vector_of(uint64_t node_id, tensor::Tensor<float>& scratch) const;
 
     // ==================== Thread Safety for Parallel Construction ====================
     // These are only used during parallel index construction

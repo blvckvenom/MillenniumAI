@@ -1,0 +1,2 @@
+MATCH (n:R)
+RETURN LEFT('abcdef', count(*)) AS s

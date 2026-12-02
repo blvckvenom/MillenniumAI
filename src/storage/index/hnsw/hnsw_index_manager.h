@@ -3,8 +3,10 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <ostream>
 #include <shared_mutex>
+#include <string>
 
 #include <boost/unordered/unordered_flat_map.hpp>
 
@@ -73,6 +75,38 @@ public:
         uint64_t num_candidates,
         MetricType metric_type
     );
+
+    // The two halves of create_hnsw_index, for an update that creates an
+    // index and may still fail afterwards. A query that finds an index keeps
+    // a raw pointer to it for as long as it runs, so an index must not be
+    // registered while anything can still take it back. build_hnsw_index()
+    // builds the index and writes it to its folder without registering it,
+    // setting inserted_elements to the entries it took; register_hnsw_index()
+    // then makes it visible and cannot fail but for lack of memory.
+    template<Catalog::ModelID model_id>
+    std::unique_ptr<HNSWIndex> build_hnsw_index(
+        const std::string& name,
+        const std::string& predicate,
+        uint64_t dimension,
+        uint64_t max_edges,
+        uint64_t num_candidates,
+        MetricType metric_type,
+        uint_fast32_t& inserted_elements
+    );
+
+    template<Catalog::ModelID model_id>
+    void register_hnsw_index(
+        const std::string& name,
+        const std::string& predicate,
+        MetricType metric_type,
+        std::unique_ptr<HNSWIndex> index
+    );
+
+    // Removes the folder that build_hnsw_index() wrote for an index that was
+    // never registered, so no query can be using it. A name that is not one
+    // plain folder name, such as "..", is left alone: its folder is not one
+    // of the index folders.
+    static void remove_unregistered_hnsw_index_folder(const std::string& name);
 
     boost::unordered_flat_map<std::string, HNSWIndexMetadata> get_name2metadata() const
     {

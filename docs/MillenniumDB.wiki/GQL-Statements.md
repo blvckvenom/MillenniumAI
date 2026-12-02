@@ -274,3 +274,5 @@ YIELD field1, field2, ...
 ```
 
 See the list of available procedures in the source code under `src/query/procedure/builtin/`.
+
+A query with a `CALL` statement, or with the `PROJECT` function, runs as a write, whichever procedure it calls (also one that only reads, like `graph_list()`): the server runs one such query at a time, and the query timeout (`--timeout`) does not interrupt it.

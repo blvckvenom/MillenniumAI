@@ -1,0 +1,2 @@
+FOR x IN [1, 2]
+RETURN x

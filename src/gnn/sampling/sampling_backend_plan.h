@@ -63,9 +63,13 @@ enum class SamplingBackendChoice {
     FORCE_GPU,   // require GPU (hard error if no capable GPU)
 };
 
-// Which graph directions the GPU serves. For UNDIRECTED, one direction may fit
-// in RAM while the other falls back to the host; the neighbor union stays
-// complete.
+// Which graph directions the GPU serves. NATURAL is served FORWARD_ONLY and
+// REVERSE is served REVERSE_ONLY. UNDIRECTED from the directional CSRs is
+// served BOTH or not at all: the kernel forms the neighbour union only from
+// the CSRs it is handed, and nothing on the host completes a missing
+// direction, so the planner sends a request whose two directions do not both
+// fit to the CPU sampler. The symmetric path serves its pre-merged undirected
+// slice as FORWARD_ONLY (see SamplingBackendPlan::use_symmetric).
 enum class GpuDirections {
     NONE,
     FORWARD_ONLY,
@@ -90,13 +94,17 @@ struct SamplingBackendConfig {
     // the device-resident GPU path by default. The compute-capability and VRAM
     // gates (+ the CPU fallback) protect correctness.
     std::uint64_t min_edges_for_gpu = 1;
-    // For UNDIRECTED, allow accelerating on GPU only the direction that fits.
-    bool     allow_single_direction = true;
     // Absolute VRAM reserve (CUDA context + per-batch scratch buffers) that
     // must remain free IN ADDITION to the CSR to pick the device-resident path.
     // The CSR + this reserve must fit in the raw free VRAM (without the blanket
     // derate).
     std::size_t vram_abs_headroom_bytes = 768ull * 1024 * 1024;  // ~0.75 GiB
+    // Whether Gate D may pick the device-resident copy at all. false sends
+    // every GPU plan to GPU_UVA even when the CSR fits VRAM, so the kernel
+    // reads host pages over PCIe instead of device memory. The sample is the
+    // same either way: the kernel's RNG is keyed by batch, node, layer and
+    // draw, not by where the CSR lives.
+    bool     allow_vram_copy = true;
     // Bytes of the pinned staging window that the tiled-mmap path keeps
     // resident in addition to ROW_PTR. Must cover the store's default window
     // (64 Mi edges x 4 B = 256 MiB; the actual window only grows beyond that if

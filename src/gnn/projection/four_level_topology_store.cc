@@ -1,4 +1,5 @@
 #include "gnn/projection/four_level_topology_store.h"
+#include "gnn/projection/topology_tier_counters.h"
 
 #include <algorithm>
 #include <atomic>
@@ -25,6 +26,7 @@
 #include <utility>
 
 #include "gnn/projection/pinned_topology_view.h"
+#include "gnn/projection/sequential_range_read.h"
 #include "gnn/projection/topology_accessor.h"
 #include "gnn/projection/topology_frequency_profiler.h"
 #include "gnn/sampling/minhash_reorderer.h"
@@ -342,11 +344,45 @@ const HostCsrArrays* FourLevelTopologyStore::materialize_symmetric_arrays() {
             // window still fits one staging buffer.
             const uint64_t nn = l3_sym_->num_nodes();
             const uint64_t mm = l3_sym_->num_edges();
+            // On: ROW_PTR is read from the file in large sequential blocks and
+            // the device-resident upload reads COL_IDX the same way, instead of
+            // faulting both in one 4 KiB page at a time through the MADV_RANDOM
+            // mapping (the reader opens it so for the sampler). The bytes are
+            // those of the file either way. Off: both copies go through the
+            // mapping. The tiled path reads its windows from the mapping in
+            // both cases.
+            static const bool sequential_read =
+                Ablation::flag("MDB_GNN_SYMMETRIC_SEQUENTIAL_READ", true);
+            const std::size_t row_bytes =
+                (static_cast<std::size_t>(nn) + 1) * sizeof(uint64_t);
             sym_row_ptr_.resize(static_cast<std::size_t>(nn) + 1);
-            std::memcpy(sym_row_ptr_.data(), l3_sym_->row_ptr_base(),
-                        (static_cast<std::size_t>(nn) + 1) * sizeof(uint64_t));
+            // Only while the path still names the mapped file: after a re-bake
+            // renamed a new slice over it, the file would not hold the mapped bytes.
+            const std::string sym_path =
+                (sequential_read && l3_sym_->path_names_mapped_file())
+                    ? l3_sym_->file_path().string() : std::string();
+            bool row_read = false;
+            if (!sym_path.empty()) {
+                std::string why;
+                row_read = read_file_range(
+                    sym_path, l3_sym_->file_offset_of(l3_sym_->row_ptr_base()),
+                    row_bytes, sym_row_ptr_.data(), std::size_t(64) << 20,
+                    nullptr, &why);
+                if (!row_read) {
+                    std::cerr << "[FourLevelTopologyStore] sequential ROW_PTR read "
+                                 "failed (" << why << "); copying from the mapping\n";
+                }
+            }
+            if (!row_read) {
+                std::memcpy(sym_row_ptr_.data(), l3_sym_->row_ptr_base(), row_bytes);
+            }
             sym_arrays_.row_ptr      = sym_row_ptr_.data();
             sym_arrays_.col_idx      = l3_sym_->col_idx32_base();  // mmap window src
+            if (!sym_path.empty()) {
+                sym_arrays_.col_file_path   = sym_path;
+                sym_arrays_.col_file_offset =
+                    l3_sym_->file_offset_of(l3_sym_->col_idx32_base());
+            }
             sym_arrays_.n_rows       = nn;
             sym_arrays_.n_edges      = mm;
             sym_arrays_.dst_type_tag = static_cast<uint64_t>(
@@ -526,6 +562,20 @@ std::size_t FourLevelTopologyStore::release_directional_for_baked_symmetric() {
     // Never frees l3_sym_ -- the baked slice is read from it. Idempotent; do NOT
     // call on the in-RAM fallback merge path (it consumes the tiers).
     if (directional_released_) return 0;
+    // The engine confirms that topology_sym.csr exists, but when the sidecar
+    // was baked after this store's build() (a projection built without
+    // sidecars), no symmetric TIER was populated from it: sym_built_ is false
+    // and every CPU-side get_neighbors(UNDIRECTED) still needs the directional
+    // tiers for its out+in merge. Releasing them then made the sampler's
+    // workers throw on their first lookup. Keep them in that case; the
+    // release is a memory optimisation for projections whose sidecars exist
+    // at build time, where the tier is populated and the tiers really are dead.
+    if (!sym_built_) {
+        std::cerr << "[FourLevelTopologyStore] directional tiers kept: the "
+                     "symmetric sidecar was baked after build(), so no symmetric "
+                     "tier can serve CPU lookups without them\n";
+        return 0;
+    }
     return release_directional_tiers_();
 }
 
@@ -761,7 +811,8 @@ void FourLevelTopologyStore::populate_direction_via_sidecar_(
     const std::vector<uint8_t>&                    tiers,
     const std::vector<uint64_t>&                   frequency,
     std::unique_ptr<L1HashCache>&                  l1_out,
-    std::unique_ptr<L2CompactCsr>&                 l2_out) const
+    std::unique_ptr<L2CompactCsr>&                 l2_out,
+    uint64_t                                       dst_tag_fallback) const
 {
     l1_out = std::make_unique<L1HashCache>(tiers);
     l2_out = std::make_unique<L2CompactCsr>(/*hint=*/0);
@@ -846,6 +897,13 @@ void FourLevelTopologyStore::populate_direction_via_sidecar_(
 
         dst_scratch.clear();
         sidecar.copy_neighbors(row_idx, dst_scratch);
+        if (dst_tag_fallback != 0) {
+            // A header that carries no dst tag yields tag-less ids (the symmetric
+            // bake persists 0). Ids that already carry a tag are left alone.
+            for (uint64_t& d : dst_scratch) {
+                if ((d & ObjectId::TYPE_MASK) == 0) d |= dst_tag_fallback;
+            }
+        }
         eid_scratch.clear();
         if (has_eids) {
             sidecar.copy_edge_ids(row_idx, eid_scratch);
@@ -918,6 +976,35 @@ uint8_t resolve_symmetric_dst_tag(uint8_t sym_tag, uint8_t fwd_tag, uint8_t rev_
 }
 }  // namespace detail
 
+namespace {
+// Node type tag of the first destination in a directional B+Tree. Its keys hold
+// full ObjectIds, so the tag is present whatever the sidecar layout is. Returns 0
+// for an empty tree.
+uint8_t first_dst_type_tag(BPlusTree<3>* index) {
+    if (index == nullptr) return 0;
+    Record<3> min_record = {0, 0, 0};
+    Record<3> max_record = {UINT64_MAX, UINT64_MAX, UINT64_MAX};
+    bool interruption = false;
+    auto it = index->get_range(&interruption, min_record, max_record);
+    const Record<3>* rec = it.next();
+    if (rec == nullptr) return 0;
+    return static_cast<uint8_t>((std::get<1>(*rec) & ObjectId::TYPE_MASK) >> 56);
+}
+}  // namespace
+
+uint64_t FourLevelTopologyStore::resolve_sym_dst_tag_() const {
+    // The baked slice persists tag 0. Prefer a directional sidecar's header tag,
+    // which narrow sidecars carry, and fall back to the directional trees when
+    // the sidecars are wide or absent.
+    uint8_t tag = detail::resolve_symmetric_dst_tag(
+        l3_sym_->dst_type_tag(),
+        l3_fwd_ ? l3_fwd_->dst_type_tag() : directional_dst_tag_,
+        l3_rev_ ? l3_rev_->dst_type_tag() : 0);
+    if (tag == 0) tag = first_dst_type_tag(fwd_bpt_);
+    if (tag == 0) tag = first_dst_type_tag(rev_bpt_);
+    return static_cast<uint64_t>(tag) << 56;
+}
+
 void FourLevelTopologyStore::populate_direction_symmetric_(
     const GQL::Projection::TopologySnapshotReader& l3_fwd,
     const GQL::Projection::TopologySnapshotReader& l3_rev,
@@ -966,10 +1053,15 @@ void FourLevelTopologyStore::populate_direction_symmetric_(
     // a simple graph node-id dedups its mutual edges even with real edge_ids.
     // When the from_to B+Tree is available we test it directly; otherwise we
     // conservatively fall back to the directional readers' has_edge_ids flag.
+    // The storage answers from its catalog byte when the projection recorded
+    // it, and scans otherwise; the guess from has_edge_ids remains only for
+    // the sidecar-only construction that has neither.
     const bool multigraph_preserve =
-        fwd_bpt_ != nullptr
-            ? GQL::Projection::detect_parallel_edges(fwd_bpt_, num_nodes)
-            : (l3_fwd.has_edge_ids() || l3_rev.has_edge_ids());
+        storage_ != nullptr
+            ? storage_->has_parallel_edges()
+            : fwd_bpt_ != nullptr
+                ? GQL::Projection::detect_parallel_edges(fwd_bpt_, num_nodes)
+                : (l3_fwd.has_edge_ids() || l3_rev.has_edge_ids());
 
     std::vector<uint64_t> df, ef, dr, er;
     std::vector<AdjEntry> merged;
@@ -1549,15 +1641,19 @@ void FourLevelTopologyStore::build() {
             // a parallel-edge multigraph and leave the sym tier unbuilt so the
             // runtime out+in+merge fallback (which preserves edge_ids) engages.
             bool refuse_drop = false;
-            if (config_.drop_edge_ids && fwd_bpt_ != nullptr) {
+            if (config_.drop_edge_ids && storage_ != nullptr) {
+                refuse_drop = storage_->has_parallel_edges();
+            } else if (config_.drop_edge_ids && fwd_bpt_ != nullptr) {
                 refuse_drop = GQL::Projection::detect_parallel_edges(
                     fwd_bpt_, owned_tier_assignment_.size());
             }
             if (refuse_drop) {
                 sym_refused_edge_id_drop_ = true;
             } else if (l3_sym_ != nullptr && l3_sym_->has_data()) {
+                sym_dst_tag_ = resolve_sym_dst_tag_();
                 populate_direction_via_sidecar_(*l3_sym_, owned_tier_assignment_,
-                                                freq, owned_l1_sym_, owned_l2_sym_);
+                                                freq, owned_l1_sym_, owned_l2_sym_,
+                                                sym_dst_tag_);
                 sym_built_ = true;
             } else if (l3_fwd_ != nullptr && l3_fwd_->has_data()
                        && l3_rev_ != nullptr && l3_rev_->has_data()) {
@@ -1741,7 +1837,33 @@ FourLevelTopologyStore::get_neighbors(ObjectId v) const
     // one dispatch over it replaces the per-node out+in fetch + merge. It reuses
     // the SAME tier_lookup_ref_ + row_lookup_ (per-node, direction-agnostic).
     if (sym_built_) {
-        return dispatch_(v, *l1_sym_, *l2_sym_, l3_sym_, l4_sym_);
+        return dispatch_(v, *l1_sym_, *l2_sym_, l3_sym_, l4_sym_, sym_dst_tag_);
+    }
+
+    // Directional tiers released after the symmetric pin, but no symmetric
+    // TIER was built: the sampling engine bakes topology_sym.csr after this
+    // store's build() when the projection has no sidecars, so sym_built_ is
+    // false while the merged slice exists in sym_arrays_. Serve the row from
+    // that slice, which holds exactly what the tier would hold (the bake's
+    // merge, tag-stripped uint32 dsts). Without this branch the out+in merge
+    // below threw for every CPU-side lookup after the release, which is how
+    // an UNDIRECTED projection with indexSet ALL and no sidecar failed to
+    // sample at all.
+    if (directional_released_ && sym_arrays_built_
+        && sym_arrays_.row_ptr != nullptr && sym_arrays_.col_idx != nullptr) {
+        Neighbors out;
+        const uint64_t row = row_lookup_(v);
+        if (row < sym_arrays_.n_rows) {
+            const uint64_t b = sym_arrays_.row_ptr[row];
+            const uint64_t e = sym_arrays_.row_ptr[row + 1];
+            out.l3_col_idx32 = sym_arrays_.col_idx + b;
+            out.l3_size      = static_cast<std::size_t>(e - b);
+            out.l3_dst_tag   = sym_arrays_.dst_type_tag;
+            out.tier         = 3;
+        }
+        topology_tier_counters::record(topology_tier_counters::Source::L3_SIDECAR,
+                                       out.l3_size);
+        return out;
     }
 
     // Fallback (sym tier not built): out + in merged with the SAME rule as the
@@ -1779,7 +1901,8 @@ FourLevelTopologyStore::dispatch_(
     const L1HashCache&                                  l1,
     const L2CompactCsr&                                 l2,
     const GQL::Projection::TopologySnapshotReader*     l3,
-    const L4Lookup&                                     l4) const
+    const L4Lookup&                                     l4,
+    uint64_t                                            l3_dst_tag_fallback) const
 {
     Neighbors out;
 
@@ -1814,6 +1937,8 @@ FourLevelTopologyStore::dispatch_(
         if (l4) {
             out.l4_owned = l4(v);
             out.tier     = 4;
+            topology_tier_counters::record(topology_tier_counters::Source::L4_BPTREE,
+                                           out.l4_owned.size());
             return out;
         }
         throw std::out_of_range(
@@ -1832,6 +1957,8 @@ FourLevelTopologyStore::dispatch_(
             // the lookup hits the entry that build() materialised.
             out.l1   = l1.get(row_idx);
             out.tier = 1;
+            topology_tier_counters::record(topology_tier_counters::Source::L1_HASH,
+                                           out.l1.size);
             return out;
         }
         case 2: {
@@ -1846,6 +1973,8 @@ FourLevelTopologyStore::dispatch_(
             // "no corresponding feature row") — silent sample corruption.
             out.l2_dst_tag = l2.dst_type_tag();
             out.tier       = 2;
+            topology_tier_counters::record(topology_tier_counters::Source::L2_CSR,
+                                           out.l2_size);
             return out;
         }
         case 3: {
@@ -1862,6 +1991,7 @@ FourLevelTopologyStore::dispatch_(
                     out.l3_col_idx32 = l3->col_idx32_row(row_idx);
                     out.l3_dst_tag =
                         static_cast<uint64_t>(l3->dst_type_tag()) << 56;
+                    if (out.l3_dst_tag == 0) out.l3_dst_tag = l3_dst_tag_fallback;
                     if (l3->has_edge_ids()) {
                         out.l3_edge_ids32 = l3->edge_ids32_row(row_idx);
                         out.l3_eid_tag =
@@ -1878,11 +2008,15 @@ FourLevelTopologyStore::dispatch_(
                     }
                 }
                 out.tier = 3;
+                topology_tier_counters::record(topology_tier_counters::Source::L3_SIDECAR,
+                                               out.l3_size);
                 return out;
             }
             if (l4) {
                 out.l4_owned = l4(v);
                 out.tier     = 4;
+                topology_tier_counters::record(topology_tier_counters::Source::L4_BPTREE,
+                                               out.l4_owned.size());
                 return out;
             }
             throw std::runtime_error(
@@ -1894,6 +2028,8 @@ FourLevelTopologyStore::dispatch_(
             if (l4) {
                 out.l4_owned = l4(v);
                 out.tier     = 4;
+                topology_tier_counters::record(topology_tier_counters::Source::L4_BPTREE,
+                                               out.l4_owned.size());
                 return out;
             }
             throw std::runtime_error(

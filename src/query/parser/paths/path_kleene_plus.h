@@ -34,8 +34,9 @@ public:
         return os;
     }
 
+    // One or more paths of a nullable expression include the empty one.
     bool nullable() const override {
-        return false;
+        return path->nullable();
     }
 
     RPQ_NFA get_rpq_base_automaton() const override {

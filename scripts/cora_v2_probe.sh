@@ -9,8 +9,8 @@
 # against the canonical bit-identical constant 0.8574939. EXPECT=skip disables,
 # EXPECT=<float> overrides.
 set -u -o pipefail
-REPO="${MDB_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-MDB="$REPO/build/Release/bin/mdb"
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$REPO/scripts/lib/mdb_bin.sh"   # sets MDB: $MDB_BIN if given, else $REPO/build/Release/bin/mdb
 CORA_GQL="$REPO/data/example/gql/cora/cora.gql"; CORA_NPY="$REPO/data/example/gql/cora/cora_features.npy"
 PORT="${PORT:-7886}"; WORKERS="${WORKERS:-1}"; ODIRECT="${ODIRECT:-0}"; DROPOUT="${DROPOUT:-0.5}"; BAKE="${BAKE:-0}"; PACKFULL="${PACKFULL:-0}"; EXPECT="${EXPECT:-auto}"
 [ "$PACKFULL" = "1" ] && BAKE=1
@@ -40,7 +40,7 @@ acc_check(){ # $1=acc $2=label $3=body — refuse NaN; canonical check when appl
     || fail "$2: testAccuracy=$1 != expected $exp (canonical N=1 dropout=0 gate)"
 }
 "$MDB" import "$CORA_GQL" "$DB" --with-tensors "$CORA_NPY" >/dev/null 2>&1 || { echo IMPORT_FAIL; exit 1; }
-for p in $(pgrep -f "bin/mdb server .*-p $PORT" 2>/dev/null||true); do kill -9 "$p" 2>/dev/null; done
+. "$REPO/scripts/lib/servidores_mdb.sh" || exit 1; for p in $(stale_servers --mine "$PORT"); do kill -9 "$p" 2>/dev/null; done
 MDB_GNN_L4_O_DIRECT="$ODIRECT" "$MDB" server "$DB" -p $PORT -t 600 --browser false >"$DB/server.log" 2>&1 & SRVPID=$!
 for _ in $(seq 1 30); do gql "RETURN 1" 2>/dev/null|grep -q 1 && break; kill -0 $SRVPID 2>/dev/null||{ echo SERVER_DIED; exit 1; }; sleep 0.5; done
 b=$(gql "CALL graph_project('cora','Paper','CITES',{orientation:'UNDIRECTED',includeFeatures:'node_features',labelProperty:'label'}) YIELD nodeCount RETURN *"); chk "$b" project

@@ -18,8 +18,8 @@
 //   - Staleness rejection on hash / size mismatch.
 //   - Parallel reader safety.
 
+#include <array>
 #include <cstdint>
-#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -49,16 +49,7 @@ namespace {
 // Creates a hermetic, unique temporary directory. Cleaned in TearDown.
 class TopologySnapshotWriterTest : public ::testing::Test {
 protected:
-    // The directional tests describe the uint64 layout. The writer picks the
-    // uint32 layout by default whenever the ids fit, and MDB_GNN_TOPOLOGY_UINT32=0
-    // keeps the uint64 one, so the fixture sets it for every test and restores
-    // the prior value afterwards. The symmetric writer is narrow either way.
     void SetUp() override {
-        if (const char* prev = std::getenv("MDB_GNN_TOPOLOGY_UINT32")) {
-            had_width_env_ = true;
-            width_env_     = prev;
-        }
-        ::setenv("MDB_GNN_TOPOLOGY_UINT32", "0", /*overwrite=*/1);
         auto base = std::filesystem::temp_directory_path();
         std::random_device rd;
         // Re-seed between tests to avoid collisions if two test cases run in
@@ -75,11 +66,6 @@ protected:
     }
 
     void TearDown() override {
-        if (had_width_env_) {
-            ::setenv("MDB_GNN_TOPOLOGY_UINT32", width_env_.c_str(), 1);
-        } else {
-            ::unsetenv("MDB_GNN_TOPOLOGY_UINT32");
-        }
         if (!dir_.empty()) {
             std::error_code ec;
             std::filesystem::remove_all(dir_, ec);  // best-effort
@@ -137,8 +123,6 @@ protected:
     }
 
     std::filesystem::path dir_;
-    bool                  had_width_env_ = false;
-    std::string           width_env_;
 };
 
 // Shorthand.
@@ -626,4 +610,138 @@ TEST_F(TopologySnapshotWriterTest, SymmetricWriterBodyIsPlainCsrNoEdgeIds) {
     EXPECT_EQ(col[1], 2u);
     EXPECT_EQ(col[2], 0u);
     EXPECT_EQ(col[3], 0u);
+}
+
+// ---------------------------------------------------------------------------
+// Deferred ROW_PTR and the large-read source hash
+// ---------------------------------------------------------------------------
+
+namespace {
+
+std::array<uint8_t, 32> sha256_of_strings(const std::vector<std::string>& parts) {
+    EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+    EVP_DigestInit_ex(ctx, EVP_sha256(), nullptr);
+    for (const auto& p : parts) EVP_DigestUpdate(ctx, p.data(), p.size());
+    std::array<uint8_t, 32> d{};
+    unsigned int len = 0;
+    EVP_DigestFinal_ex(ctx, d.data(), &len);
+    EVP_MD_CTX_free(ctx);
+    return d;
+}
+
+std::string pseudo_random_bytes(std::size_t n, uint64_t seed) {
+    std::mt19937_64 rng(seed);
+    std::string s(n, '\0');
+    for (std::size_t i = 0; i < n; ++i) s[i] = static_cast<char>(rng() & 0xFF);
+    return s;
+}
+
+}  // namespace
+
+// The deferred-ROW_PTR writer, fed the same rows in any block order, writes
+// the same bytes as the degrees-first symmetric writer.
+TEST_F(TopologySnapshotWriterTest, DeferredRowPtrWritesSameBytesAsDegreesFirst) {
+    write_fake_source_leaf(TopologySnapshotWriter::Direction::FORWARD, "fwd-leaf-bytes");
+    write_fake_source_leaf(TopologySnapshotWriter::Direction::REVERSE, "rev-leaf-bytes");
+    const std::vector<std::filesystem::path> sources{dir_ / "from_to_edge.leaf",
+                                                     dir_ / "to_from_edge.leaf"};
+    // N = 5; rows: 0 -> {1,2}, 1 -> {}, 2 -> {0,3,4}, 3 -> {2}, 4 -> {2}.
+    const std::vector<uint64_t> degrees{2, 0, 3, 1, 1};
+    const std::vector<uint64_t> col{1, 2, 0, 3, 4, 2, 2};
+    {
+        TopologySnapshotWriter a(dir_, "a.csr", sources, 5, degrees,
+                                 /*include_edge_ids=*/false, /*symmetric_format=*/true);
+        a.append_subrange(0, 3, std::vector<uint64_t>(col.begin(), col.begin() + 5), {});
+        a.append_subrange(3, 5, std::vector<uint64_t>(col.begin() + 5, col.end()), {});
+        a.finalize();
+    }
+    {
+        TopologySnapshotWriter b(dir_, "b.csr", sources, 5,
+                                 TopologySnapshotWriter::DeferredRowPtr{},
+                                 /*symmetric_format=*/true);
+        const std::vector<uint32_t> tail{2, 2};
+        const std::vector<uint32_t> head{1, 2, 0, 3, 4};
+        b.append_narrow_at(5, tail.data(), tail.size());   // later block first
+        b.append_narrow_at(0, head.data(), head.size());
+        b.finalize_deferred(degrees);
+        EXPECT_EQ(b.bytes_written(), 64u + 8u * 6u + 4u * 7u);
+    }
+    EXPECT_EQ(read_all(dir_ / "a.csr"), read_all(dir_ / "b.csr"));
+}
+
+// A graph whose last nodes have no entries still gets its exact file size.
+TEST_F(TopologySnapshotWriterTest, DeferredRowPtrSizesFileWithEmptyTail) {
+    TopologySnapshotWriter w(dir_, "t.csr", {}, 3,
+                             TopologySnapshotWriter::DeferredRowPtr{},
+                             /*symmetric_format=*/true);
+    w.finalize_deferred({0, 0, 0});
+    EXPECT_EQ(std::filesystem::file_size(dir_ / "t.csr"), 64u + 8u * 4u);
+}
+
+TEST_F(TopologySnapshotWriterTest, DeferredRowPtrRejectsDegreesFirstAppends) {
+    TopologySnapshotWriter w(dir_, "r.csr", {}, 2,
+                             TopologySnapshotWriter::DeferredRowPtr{},
+                             /*symmetric_format=*/true);
+    EXPECT_THROW(w.append_edge(oid(0), oid(1), ObjectId()), std::logic_error);
+    EXPECT_THROW(w.append_subrange(0, 1, {1}, {}), std::logic_error);
+    EXPECT_THROW(TopologySnapshotWriter(dir_, "x.csr", {}, 2,
+                                        TopologySnapshotWriter::DeferredRowPtr{},
+                                        /*symmetric_format=*/false),
+                 std::invalid_argument);
+}
+
+// The large-read hash chains the files in order and equals the digest of the
+// concatenated bytes, for sizes below, at and across the 8 MiB block and the
+// 4 KiB alignment, in the temp dir and in the working directory of the test,
+// which may sit on another file system.
+TEST_F(TopologySnapshotWriterTest, LargeReadHashEqualsChainedDigest) {
+    const std::size_t kMiB = std::size_t{1} << 20;
+    const std::vector<std::vector<std::size_t>> cases{
+        {0}, {5000}, {4096, 0}, {8 * kMiB}, {8 * kMiB + 4096 + 17, 3 * kMiB + 1},
+        {16 * kMiB, 8 * kMiB - 1}};
+    std::vector<std::filesystem::path> roots{dir_};
+    std::error_code ec;
+    const auto local = std::filesystem::current_path(ec) / dir_.filename();
+    if (!ec && std::filesystem::create_directories(local, ec)) roots.push_back(local);
+
+    uint64_t seed = 1;
+    for (const auto& root : roots) {
+        for (const auto& sizes : cases) {
+            std::vector<std::filesystem::path> paths;
+            std::vector<std::string> contents;
+            for (std::size_t i = 0; i < sizes.size(); ++i) {
+                contents.push_back(pseudo_random_bytes(sizes[i], seed++));
+                paths.push_back(root / ("src_" + std::to_string(i) + ".leaf"));
+                std::ofstream f(paths.back(), std::ios::binary | std::ios::trunc);
+                f.write(contents.back().data(),
+                        static_cast<std::streamsize>(contents.back().size()));
+            }
+            // Threshold 0 reads every file with O_DIRECT, the default reads
+            // these small files through the page cache.
+            for (const uint64_t direct_min : {uint64_t{0}, TopologySnapshotWriter::kHashDirectMinBytes}) {
+                EXPECT_EQ(TopologySnapshotWriter::sha256_of_sources_large_reads(paths, nullptr, direct_min),
+                          sha256_of_strings(contents))
+                    << root << " with " << sizes.size() << " files, direct_min " << direct_min;
+            }
+        }
+    }
+    if (roots.size() > 1) std::filesystem::remove_all(local, ec);
+    EXPECT_THROW(TopologySnapshotWriter::sha256_of_sources_large_reads({dir_ / "missing.leaf"}),
+                 std::runtime_error);
+}
+
+// A writer abandoned before finalize stops its background hash and removes
+// its temporary file.
+TEST_F(TopologySnapshotWriterTest, AbandonedSymmetricWriterStopsItsHash) {
+    write_fake_source_leaf(TopologySnapshotWriter::Direction::FORWARD,
+                           pseudo_random_bytes(20 * (std::size_t{1} << 20), 7));
+    write_fake_source_leaf(TopologySnapshotWriter::Direction::REVERSE, "r");
+    {
+        TopologySnapshotWriter w(dir_, "topology_sym.csr",
+                                 {dir_ / "from_to_edge.leaf", dir_ / "to_from_edge.leaf"},
+                                 1, {0}, /*include_edge_ids=*/false,
+                                 /*symmetric_format=*/true);
+    }
+    EXPECT_FALSE(std::filesystem::exists(dir_ / "topology_sym.csr.tmp"));
+    EXPECT_FALSE(std::filesystem::exists(dir_ / "topology_sym.csr"));
 }

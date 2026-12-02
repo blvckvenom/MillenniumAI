@@ -18,8 +18,8 @@
 # Exit 0 = PASS.
 set -u -o pipefail
 
-REPO="${MDB_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-MDB="$REPO/build/Release/bin/mdb"
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$REPO/scripts/lib/mdb_bin.sh"   # sets MDB: $MDB_BIN if given, else $REPO/build/Release/bin/mdb
 DSET="$REPO/data/example/gql/ogbn-arxiv/ogbn-arxiv"
 GQL="$DSET/ogbn_arxiv.gql"
 NPY="$DSET/ogbn_arxiv_features.npy"
@@ -63,7 +63,7 @@ except Exception: print('')
 t0=$(now)
 "$MDB" import "$GQL" "$DB" --with-tensors "$NPY" >/dev/null 2>&1 || fail "import failed"
 t1=$(now); say "import: $(dur "$t0" "$t1")s"
-for p in $(pgrep -f "build/Release/bin/mdb server .*-p $PORT" 2>/dev/null || true); do kill -9 "$p" 2>/dev/null || true; done
+. "$REPO/scripts/lib/servidores_mdb.sh" || exit 1; for p in $(stale_servers --mine "$PORT"); do kill -9 "$p" 2>/dev/null || true; done
 "$MDB" server "$DB" -p $PORT -t 1800 --browser false >"$LOG" 2>&1 &
 SRVPID=$!
 ready=0

@@ -14,25 +14,25 @@
 #include "gnn/sampling/sample_fingerprint.h"
 #include "gnn/storage/block_store.h"
 #include "gnn/storage/direct_io_reader.h"
+#include "misc/ablation_registry.h"
 
 namespace mdb::gnn {
 
 namespace {
-// Truthy boolean env values for the MDB_GNN_* flag family: "1"/"true"/"yes"
-// (matches MDB_GNN_NO_FADVISE in page_cache_hint.h so every boolean toggle
-// consumed by this file parses identically).
-bool env_flag_enabled(const char* name) {
-    const char* e = std::getenv(name);
-    return e && (std::strcmp(e, "1") == 0 || std::strcmp(e, "true") == 0 ||
-                 std::strcmp(e, "yes") == 0);
+// Truthy values for the MDB_GNN_* flag family: "1"/"true"/"yes" (matches
+// MDB_GNN_NO_FADVISE in page_cache_hint.h so every boolean toggle consumed by
+// this file parses identically). The caller passes the raw value that
+// Ablation::watch returned, so the switch is declared where it is read.
+bool env_flag_enabled(const std::string& e) {
+    return e == "1" || e == "true" || e == "yes";
 }
 
-// Nested (DGL-block) aggregation default, read once from the environment.
+// Nested (DGL-block) aggregation default, read on each construction.
 // MDB_GNN_NESTED_AGG=1/true/yes => every node within k hops re-aggregates its
 // sampled neighbours at conv k (standard nested-neighbourhood message passing);
 // unset/0 => legacy per-hop wiring (seeds aggregate only at the final conv).
 bool nested_agg_env_default() {
-    return env_flag_enabled("MDB_GNN_NESTED_AGG");
+    return env_flag_enabled(Ablation::watch("MDB_GNN_NESTED_AGG", "0"));
 }
 } // namespace
 
@@ -83,7 +83,7 @@ BatchAssembler::BatchAssembler(
 // =============================================================================
 
 void BatchAssembler::init_blocks_() {
-    // Read the block-mode env toggles once and delegate the actual mode
+    // Read the block-mode switches on each construction and delegate the actual mode
     // selection to apply_block_mode_, which is shared with the per-call
     // override setter set_block_mode_override(). With no env var set (the
     // default), the booleans are all false and the selected flags are
@@ -92,9 +92,9 @@ void BatchAssembler::init_blocks_() {
     //   MDB_GNN_NO_SELF_CONTAINED=1/true/yes -> force Option-A per-batch blocks
     //                                           (still reads batches.dat in
     //                                           assemble_from_sample).
-    const bool env_no_blocks         = env_flag_enabled("MDB_GNN_NO_BLOCKS");
-    const bool env_no_self_contained = env_flag_enabled("MDB_GNN_NO_SELF_CONTAINED");
-    const bool env_no_packed_full    = env_flag_enabled("MDB_GNN_NO_PACKED_FULL");
+    const bool env_no_blocks         = env_flag_enabled(Ablation::watch("MDB_GNN_NO_BLOCKS", "0"));
+    const bool env_no_self_contained = env_flag_enabled(Ablation::watch("MDB_GNN_NO_SELF_CONTAINED", "0"));
+    const bool env_no_packed_full    = env_flag_enabled(Ablation::watch("MDB_GNN_NO_PACKED_FULL", "0"));
     apply_block_mode_(env_no_blocks, env_no_self_contained, env_no_packed_full);
 }
 
@@ -149,7 +149,15 @@ void BatchAssembler::apply_block_mode_(bool no_blocks, bool no_self_contained, b
     if (use_blocks_ && !nested_aggregation_ && feature_store_ != nullptr) {
         if (!no_self_contained) {
             uint64_t catalog_fp = samples_.get_catalog().sample_content_fp;
+            // The store takes the v2 path only when its own gate holds: the
+            // addr-table switch is on, and L1 is resident on the GPU, since the
+            // v2 gather reads its L1 rows on the device. Otherwise the tables
+            // count as absent: self-contained mode would hand the store a
+            // placeholder sample it cannot serve, and every batch would be
+            // gathered twice.
             bool addr_present =
+                FourLevelStore::addr_table_gather_enabled() &&
+                feature_store_->addr_table_v2_available() &&
                 std::filesystem::exists(samples_.get_path() / "addr_tables", ec);
             // Packed-full probe: features come from the consolidated pack (NO
             // addr_tables needed). Keyed by the MIXED feature-store fingerprint

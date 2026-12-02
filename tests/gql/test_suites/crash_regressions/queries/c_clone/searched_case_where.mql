@@ -1,0 +1,3 @@
+MATCH (n:R)
+WHERE CASE WHEN n.k = 1 THEN true END
+RETURN n.k

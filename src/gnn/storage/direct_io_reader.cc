@@ -100,8 +100,8 @@ DirectIoReader::DirectIoReader(const fs::path& file_path) {
     // set this variable per-test and assert EXPECT_FALSE(is_io_uring()), which
     // needs the environment re-read on every construction. A memoised answer
     // would freeze whatever the first reader in the process saw.
-    const char* no_uring = std::getenv("MDB_GNN_NO_IO_URING");
-    if (!(no_uring && std::strcmp(no_uring, "0") != 0)) {
+    const std::string no_uring = Ablation::watch("MDB_GNN_NO_IO_URING", "");
+    if (!(!no_uring.empty() && no_uring != "0")) {
         for (auto& slot : rings_) {
             if (::io_uring_queue_init(QUEUE_DEPTH, &slot.ring, 0) == 0) {
                 slot.initialized  = true;

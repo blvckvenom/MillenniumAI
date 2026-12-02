@@ -1,0 +1,1 @@
+SELECT ?s ?o WHERE { ?s <http://www.path.com/one>{0,99999999999999999999999} ?o }

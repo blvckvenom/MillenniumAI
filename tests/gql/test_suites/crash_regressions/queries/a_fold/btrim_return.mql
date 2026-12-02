@@ -1,0 +1,2 @@
+MATCH (n:R)
+RETURN n.k, BTRIM('xxaxx', n.c) AS t

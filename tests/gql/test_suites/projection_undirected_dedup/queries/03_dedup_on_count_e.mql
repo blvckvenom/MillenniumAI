@@ -1,0 +1,1 @@
+USE dd_on MATCH (a)-[e]-(b) RETURN count(DISTINCT e) AS edge_count

@@ -14,6 +14,7 @@
 #include "query/parser/op/sparql/op_visitor.h"
 #include "query/parser/op/sparql/ops.h"
 #include "query/rewriter/sparql/op/rewrite_rules/rewrite_rule.h"
+#include "query/rewriter/sparql/op/rewrite_rules/union_distribution_budget.h"
 
 namespace SPARQL {
 /**
@@ -37,9 +38,9 @@ private:
     ExprRewriteRuleVisitor expr_visitor;
 
 public:
-    ExprIntoNormalForm() {
+    explicit ExprIntoNormalForm(UnionDistributionBudget& budget) {
         expr_visitor.add_rule<RemoveOptionalsFromExists>();
-        expr_visitor.add_rule<DistributeOrIntoAnd>();
+        expr_visitor.add_rule<DistributeOrIntoAnd>(budget);
         expr_visitor.add_rule<DistributeNot>();
         expr_visitor.add_rule<LiteralSimplification>();
         expr_visitor.add_rule<BooleanLiteralSimplification<ExprAnd>>();

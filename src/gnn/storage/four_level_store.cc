@@ -17,6 +17,9 @@
 #include <vector>
 
 #include <fcntl.h>
+#if defined(__GLIBC__)
+#include <malloc.h>
+#endif
 #include <sys/stat.h>
 #include <sys/resource.h>  // getrlimit/setrlimit — raise NOFILE for the per-batch-fd partitioned packed_slim writer
 
@@ -74,8 +77,9 @@ namespace {
 // AddrTableWriter::build is templated on CacheA/CacheB and calls only
 // find_index(oid) -> std::optional<uint32_t>. We need the mapping from
 // an OID to its row index in the cache file. GpuCache/CpuCache::build()
-// sorts entries by FeatureMatrix row before writing to disk, so the cache
-// file's OID table (not the original l1_nodes/l2_nodes input order) is
+// sorts entries by FeatureMatrix row before writing to disk (unless
+// MDB_GNN_CACHE_FILL_ROW_ORDER is off, which keeps the input order), so the
+// cache file's OID table (not the original l1_nodes/l2_nodes input order) is
 // the ground truth for what find_index() returns. We read that table
 // directly at addr-table build time rather than loading the full cache
 // (which would allocate GPU memory and take seconds).
@@ -328,6 +332,20 @@ uint64_t build_packed_full_(SampleStorage& samples, const FeatureMatrix& fm,
     return ec ? 0 : static_cast<uint64_t>(sz);
 }
 
+// Whether the RowMapping index prewarms run (env MDB_GNN_ROWMAP_PREWARM,
+// default on). RowMapping::find builds its sorted index under std::call_once
+// on its first call, so the prewarm calls it once on the procedure thread
+// before any worker spawns, and no worker pays the O(N log N) sort while the
+// others wait on the barrier. Off, the first find() builds the same index on
+// whichever thread calls it first; call_once makes every waiter see the built
+// index, so the results are identical and only where the time is spent moves.
+// Shared by the addr-table stage and the L4 packer so both read one answer.
+bool rowmap_prewarm_enabled() {
+    static const bool on =
+        Ablation::flag("MDB_GNN_ROWMAP_PREWARM", true);
+    return on;
+}
+
 // ---------------------------------------------------------------------------
 // build_addr_tables_ — the addr-table stage of FourLevelStore::build()
 //
@@ -389,7 +407,7 @@ void build_addr_tables_(
             return rm_ptr->find(oid);
         };
         // Warm the RowMapping lazy index before workers spawn.
-        if (reordered_rm_holder->size() > 0) {
+        if (rowmap_prewarm_enabled() && reordered_rm_holder->size() > 0) {
             (void) rm_ptr->find(rm_ptr->get(0));
         }
     } else {
@@ -570,6 +588,30 @@ bool FourLevelStore::store_matches_sample_fp(
         sample_content_fp, feature_name, meta.feature_dim, meta.dtype);
     uint64_t have = read_store_fp(store_fp_path);
     return want != 0 && have == want;
+}
+
+// Off, the store never serves a batch through the addr tables, even when
+// addr_tables/ exists, so every batch takes the legacy path: the whole slim
+// file read, a hash map of its OID table, a per-node L1->L2->L4->L3
+// classification and a staging vector before the pinned copy. Self-contained
+// blocks depend on the v2 path, so BatchAssembler reads this too and falls
+// back to per-batch blocks; otherwise each batch would gather a placeholder
+// sample and then gather again from batches.dat.
+bool FourLevelStore::addr_table_gather_enabled() {
+    static const bool on =
+        Ablation::flag("MDB_GNN_ADDR_TABLE_GATHER", true);
+    return on;
+}
+
+bool FourLevelStore::addr_table_v2_available() const {
+    // Gate: v2 only when the GPU assembler path is active. The CPU-only path
+    // (no gpu_cache, or non-float32 dtype) is served by legacy_ to avoid
+    // duplicating the memcpy assembly logic.
+    return use_addr_tables_
+           && (assembler_ != nullptr)
+           && (dtype_ == GnnDtype::FLOAT32)
+           && gpu_cache_
+           && gpu_cache_->is_on_gpu();
 }
 
 // =============================================================================
@@ -777,8 +819,9 @@ uint64_t FourLevelStore::rebuild_addr_tables(const fs::path& db_folder,
     // After the addr-table build completes, this instance's v2 dispatch can serve
     // load_batch_features() immediately. (The runtime ctor would have
     // disabled use_addr_tables_ if addr_tables/ was absent at construction
-    // time — flip it on now that we've created the sidecars.)
-    use_addr_tables_ = true;
+    // time — flip it on now that we've created the sidecars, unless the
+    // addr-table gather is switched off for this process.)
+    use_addr_tables_ = addr_table_gather_enabled();
     expected_meta_sha_head_ = meta_sha_head;
 
     return out_bytes;
@@ -1122,8 +1165,16 @@ TierPlan classify_nodes_into_tiers(
             sorted_nodes.push_back({i, freq_dense[i]});
         }
     }
-    std::sort(sorted_nodes.begin(), sorted_nodes.end(),
-              [](const auto& a, const auto& b) { return a.freq > b.freq; });
+    // MDB_GNN_STORE_FREQUENCY_TIERS=0 skips the sort, so sorted_nodes keeps
+    // the ascending row order it was built in and L1/L2 take the accessed
+    // nodes with the lowest row ids under the same budgets. Read before the
+    // sort and outside any loop, so every build declares it.
+    static const bool by_frequency =
+        Ablation::flag("MDB_GNN_STORE_FREQUENCY_TIERS", true);
+    if (by_frequency) {
+        std::sort(sorted_nodes.begin(), sorted_nodes.end(),
+                  [](const auto& a, const auto& b) { return a.freq > b.freq; });
+    }
 
     // Determine cache capacities
     bool gpu_available = torch::cuda::is_available();
@@ -1225,6 +1276,33 @@ void build_or_defer_l1_l2_caches(
     }
 }
 
+// MDB_GNN_STORE_PHASE_RELEASE, one resolution for build() and the stage helpers.
+// true (default): each phase of the build hands back what the next ones do
+// not read. The dense frequencies (8 bytes per node) are freed once the tiers
+// are drawn, the L1/L2 node lists once the cache files are written, the
+// MinHash state (8 + 1 bytes per node) once the permutation is drawn and the
+// L1+L2 membership set once the slim packer is done; and the heap is trimmed
+// (malloc_trim) after the caches, the permutation, the reorder, the slim
+// packer and the addr tables. The packer's inverted index is a few hundred
+// vectors of tens of MB, under glibc's largest mmap threshold (32 MiB), so
+// once freed they can stay in the arenas and the next phases run with them
+// resident or swapped out. false: everything lives until its scope ends and
+// no trim runs, as before the switch. Only the peak changes, not a byte
+// written.
+bool store_phase_release_enabled()
+{
+    static const bool on = Ablation::flag("MDB_GNN_STORE_PHASE_RELEASE", true);
+    return on;
+}
+
+// malloc_trim(0) when MDB_GNN_STORE_PHASE_RELEASE is on; nothing otherwise.
+void trim_after_store_phase()
+{
+#if defined(__GLIBC__)
+    if (store_phase_release_enabled()) malloc_trim(0);
+#endif
+}
+
 // Step 4 of build(): (re)create the MinHash-reordered L3 artifacts
 // (reordered.fmat + reordered.rmap) from the source FeatureMatrix, stamping
 // them with cur_fp. Precondition: the caller decided the existing pair is
@@ -1257,7 +1335,9 @@ void rebuild_reordered_artifacts(
         fs::remove(fs::path(reordered_rmap.string() + ".idx"), rec);
     }
     log_phase("L3 MinHash build_access_graph start");
-    MinHashReorderer reorderer(config.minhash);
+    std::optional<MinHashReorderer> reorderer_holder;
+    reorderer_holder.emplace(config.minhash);
+    MinHashReorderer& reorderer = *reorderer_holder;
     // The co-access graph only needs all_unique_nodes per batch, never the
     // per-layer edges. Skip the edge arrays on this re-read so the reorder
     // pass streams only the node portions of batches.dat (on papers100M:
@@ -1267,8 +1347,16 @@ void rebuild_reordered_artifacts(
     // builds (which DO need edges) read full samples. `samples` is opened
     // fresh for the build with edges enabled, and the reorder is the first
     // read, so restoring to false (the default) after the pass is correct.
-    samples.set_skip_edges_on_read(true);
-    samples.set_skip_edge_ids_on_read(true);
+    // MDB_GNN_MINHASH_SKIP_EDGES=0 leaves the skip unset, so this pass
+    // deserializes every batch in full, edges included, to measure what the
+    // skip saves; the access graph and the permutation are the same either
+    // way, and the restore below is then a no-op.
+    static const bool skip_edges =
+        Ablation::flag("MDB_GNN_MINHASH_SKIP_EDGES", true);
+    if (skip_edges) {
+        samples.set_skip_edges_on_read(true);
+        samples.set_skip_edge_ids_on_read(true);
+    }
     reorderer.build_access_graph(catalog.total_batches,
         [&](uint64_t batch_id) -> std::vector<uint64_t> {
             auto sample = samples.read_sample(batch_id);
@@ -1285,6 +1373,11 @@ void rebuild_reordered_artifacts(
     log_phase("L3 MinHash compute_permutation start");
     auto perm = reorderer.compute_permutation(N);
     log_phase("L3 MinHash compute_permutation done");
+    if (store_phase_release_enabled()) {
+        // The reorder and the row mapping below need only the permutation.
+        reorderer_holder.reset();
+    }
+    trim_after_store_phase();
 
     log_phase("L3 FeatureMatrix::create_reordered start");
     FeatureMatrix::create_reordered(features, perm, reordered_fmat, cur_fp);
@@ -2135,6 +2228,13 @@ FourLevelStore::BuildResult FourLevelStore::build(
     const auto& cached_oid_set = tiers.cached_oid_set;
     const bool  gpu_available  = tiers.gpu_available;
 
+    // MDB_GNN_STORE_PHASE_RELEASE: see store_phase_release_enabled().
+    const bool phase_release = store_phase_release_enabled();
+    auto trim_after_phase = [] { trim_after_store_phase(); };
+    if (phase_release) {
+        std::vector<uint64_t>().swap(freq_dense);
+    }
+
     // Track which artifacts THIS invocation (re)writes so the failure-cleanup
     // catch below removes only this run's partial outputs. Artifacts reused
     // fresh (e.g. a fingerprint-matched reordered.fmat) survive a later-phase
@@ -2154,6 +2254,11 @@ FourLevelStore::BuildResult FourLevelStore::build(
     wrote_caches = true;
     build_or_defer_l1_l2_caches(config, tiers, features, row_mapping,
                                 paths, feature_name, log_phase);
+    if (phase_release) {
+        std::vector<ObjectId>().swap(tiers.l1_nodes);
+        std::vector<ObjectId>().swap(tiers.l2_nodes);
+    }
+    trim_after_phase();
 
     // --- Step 4: Ensure L3 reordered FM exists ---
     const FeatureMatrix* active_fm = &features;
@@ -2168,6 +2273,7 @@ FourLevelStore::BuildResult FourLevelStore::build(
         rebuild_reordered_artifacts(features, row_mapping, samples, catalog,
                                     config, N, cur_fp, reordered_fmat,
                                     reordered_rmap, log_phase);
+        trim_after_phase();
     } else if (config.reorder) {
         log_phase("L3 reorder fresh (fingerprint match) — reusing reordered.fmat");
     } else {
@@ -2198,8 +2304,9 @@ FourLevelStore::BuildResult FourLevelStore::build(
     // Touch RowMapping index once before workers spawn — RowMapping::find()
     // lazy-builds a sorted index under std::call_once on first call. If we
     // didn't force-init here, the first worker pays an O(N log N) sort
-    // while the rest stall on the call_once barrier.
-    if (N > 0) {
+    // while the rest stall on the call_once barrier. The switch is evaluated
+    // first so every build declares it, including an empty one.
+    if (rowmap_prewarm_enabled() && N > 0) {
         (void) active_rm->find(active_rm->get(0));
     }
 
@@ -2245,6 +2352,11 @@ FourLevelStore::BuildResult FourLevelStore::build(
     // The per-batch fds are closed now — drop the NOFILE raise immediately
     // (the RAII destructor also covers the throw paths above).
     nofile_restore.restore();
+    if (phase_release) {
+        // The packer was the last reader of the L1+L2 membership set.
+        std::unordered_set<uint64_t>().swap(tiers.cached_oid_set);
+    }
+    trim_after_phase();
 
     log_phase("L4 packed_slim done, fsync_directory next");
     // Each batch file's data pages were fsync'd at write time; this directory
@@ -2263,6 +2375,7 @@ FourLevelStore::BuildResult FourLevelStore::build(
                              write_consolidated ? &cons_offsets : nullptr,
                              write_consolidated ? &cons_lengths : nullptr,
                              result, log_phase);
+        trim_after_phase();
     }
 
     // The source FM and reordered FM are no longer needed by this procedure.
@@ -2340,8 +2453,16 @@ static void lazy_build_deferred_caches(
     for (uint64_t i = 0; i < N; ++i) {
         if (i < freq.size() && freq[i] > 0) sorted_nodes.push_back({i, freq[i]});
     }
-    std::sort(sorted_nodes.begin(), sorted_nodes.end(),
-              [](const NF& a, const NF& b) { return a.freq > b.freq; });
+    // Same switch as classify_nodes_into_tiers, resolved once for both. Off,
+    // the caches take the accessed rows in ascending order; the rows here are
+    // those of the REORDERED matrix, so that is MinHash order, not the source
+    // row order build() would use.
+    static const bool by_frequency =
+        Ablation::flag("MDB_GNN_STORE_FREQUENCY_TIERS", true);
+    if (by_frequency) {
+        std::sort(sorted_nodes.begin(), sorted_nodes.end(),
+                  [](const NF& a, const NF& b) { return a.freq > b.freq; });
+    }
 
     // Budgets from THIS host (the train host) — the host-adaptive part.
     auto res = mdb::gpu::detect_resources();
@@ -2473,6 +2594,10 @@ FourLevelStore::FourLevelStore(
                          " validation DISABLED.\n";
         }
     }
+    // Read on every construction, whether or not addr_tables/ exists, so every
+    // training run declares the switch. Off, the probes above still run and
+    // only the dispatch is denied the v2 path.
+    if (!addr_table_gather_enabled()) use_addr_tables_ = false;
 
     // If build() deferred the L1/L2 caches (noCacheBin marker present and the
     // .bin absent), build them now sized for THIS host's VRAM/RAM. Built once,
@@ -2718,15 +2843,8 @@ torch::Tensor FourLevelStore::load_batch_features(const GraphSample& sample,
     // the shared last_used_v2_ flag remains telemetry-only.
     if (out_used_v2) *out_used_v2 = false;
 
-    // Gate: v2 only when the GPU assembler path is active. The CPU-only path
-    // (no gpu_cache, or non-float32 dtype) is served by legacy_ to avoid
-    // duplicating the memcpy assembly logic.
-    bool assembler_gate = (assembler_ != nullptr)
-                          && (dtype_ == GnnDtype::FLOAT32)
-                          && gpu_cache_
-                          && gpu_cache_->is_on_gpu();
-
-    if (use_addr_tables_ && assembler_gate) {
+    // The v2 gate (addr_table_v2_available) is shared with the BatchAssembler.
+    if (addr_table_v2_available()) {
         char fname[32];
         std::snprintf(fname, sizeof(fname), "batch_%06lu.addr",
                       static_cast<unsigned long>(sample.batch_id));
@@ -2779,6 +2897,20 @@ static bool fused_assembler_enabled() {
     // Memoised for the same reason as the O_DIRECT probe above: per-batch path.
     static const bool on =
         Ablation::choice("MDB_GNN_FUSED_ASSEMBLER", "0", {"1", "true", "yes"}) != "0";
+    return on;
+}
+
+// Direct pinned assembly (env MDB_GNN_DIRECT_PINNED_ASSEMBLY, default ON). On,
+// the v2 assemble path writes every L2/L3/L4 row straight into the worker's
+// pinned buffer in one pass. Off, it stages the rows in a heap vector first and
+// then copies that vector into the pinned buffer, the two-pass layout the v2
+// path had before. Same rows, order and positions in both, so the output is
+// byte-identical; the off arm exists to measure what the second pass costs.
+static bool direct_pinned_assembly_enabled() {
+    // Memoised for the same reason as the two probes above: per-batch path,
+    // called concurrently by the prefetch workers.
+    static const bool on =
+        Ablation::flag("MDB_GNN_DIRECT_PINNED_ASSEMBLY", true);
     return on;
 }
 
@@ -3636,16 +3768,18 @@ torch::Tensor FourLevelStore::assemble_batch_gpu_v2_(
 {
     // --- Step 4+5 (v2): assemble L2 + L3 + L4 directly into the pinned buffer ---
     //
-    // Previously this built a std::vector<float> cpu_combined (row-by-row
-    // insert, reallocating as it grew) and then memcpy'd the whole thing into
-    // the worker pinned buffer — two ~(cpu_total×D) passes over hundreds of MB
-    // per batch on papers100M. We now size the pinned destination up front and
-    // write each tier's rows STRAIGHT into it (one pass), mirroring DiskGNN's
-    // read→scatter-by-precomputed-index pattern. Byte-identical output: same
-    // rows, same order (L2→L3→L4), same positions; only the intermediate vector
-    // + the final memcpy are gone. Falls back to a heap buffer when a pinned
-    // destination is unavailable (CPU-only build / pinned alloc failure) — that
-    // fallback path is byte-identical to the pre-refactor heap path.
+    // Previously this built a std::vector<float> cpu_combined (reserved to its
+    // full size, then filled row by row with insert) and then memcpy'd the
+    // whole thing into the worker pinned buffer — two ~(cpu_total×D) passes
+    // over hundreds of MB per batch on papers100M. We now size the pinned
+    // destination up front and write each tier's rows STRAIGHT into it (one
+    // pass), mirroring DiskGNN's read→scatter-by-precomputed-index pattern.
+    // Byte-identical output: same rows, same order (L2→L3→L4), same positions;
+    // only the intermediate vector + the final memcpy are gone. Falls back to a
+    // heap buffer when a pinned destination is unavailable (CPU-only build /
+    // pinned alloc failure) — that fallback path is byte-identical to the
+    // pre-refactor heap path. MDB_GNN_DIRECT_PINNED_ASSEMBLY=0 brings the
+    // two-pass layout back, so the cost of the second pass can be measured.
     std::vector<uint32_t> cpu_combined_positions;
 
     // Fused L2-direct. When enabled and the CPU cache is pinned, L2 rows
@@ -3668,24 +3802,42 @@ torch::Tensor FourLevelStore::assemble_batch_gpu_v2_(
     cpu_combined_positions.reserve(cpu_total);
 
     const size_t cpu_total_floats = cpu_total * feature_dim_;
+    const bool direct = direct_pinned_assembly_enabled();
     float* dst = nullptr;                 // contiguous [rows,D] destination
     std::vector<float> cpu_fallback;      // used only when pinned is unavailable
+    // Two-pass staging vector, used only when direct assembly is off. Reserved
+    // to the full size up front, so it never reallocates while rows go in.
+    std::vector<float> cpu_combined;
+    if (direct) {
 #ifdef GNN_CUDA_ENABLED
-    void* worker_pinned = nullptr;
-    const size_t cpu_total_bytes = cpu_total_floats * sizeof(float);
-    if (cpu_total_bytes > 0
-        && ensure_pinned_capacity_for_worker_(cpu_total_bytes, worker_pinned)
-        && worker_pinned != nullptr) {
-        // Per-worker pinned buffer: sized once, pointer is stable for the
-        // whole assembly (no realloc between here and assemble()).
-        dst = reinterpret_cast<float*>(worker_pinned);
-    }
+        void* worker_pinned = nullptr;
+        const size_t cpu_total_bytes = cpu_total_floats * sizeof(float);
+        if (cpu_total_bytes > 0
+            && ensure_pinned_capacity_for_worker_(cpu_total_bytes, worker_pinned)
+            && worker_pinned != nullptr) {
+            // Per-worker pinned buffer: sized once, pointer is stable for the
+            // whole assembly (no realloc between here and assemble()).
+            dst = reinterpret_cast<float*>(worker_pinned);
+        }
 #endif
-    if (dst == nullptr && cpu_total_floats > 0) {
-        cpu_fallback.resize(cpu_total_floats);
-        dst = cpu_fallback.data();
+        if (dst == nullptr && cpu_total_floats > 0) {
+            cpu_fallback.resize(cpu_total_floats);
+            dst = cpu_fallback.data();
+        }
+    } else {
+        cpu_combined.reserve(cpu_total_floats);
     }
     size_t cursor = 0;  // running float offset into dst (advances in row order)
+    // Appends one D-float row in output order: at the cursor of the pinned
+    // destination when direct, at the end of the staging vector otherwise.
+    auto put_row = [&](const float* src) {
+        if (direct) {
+            std::memcpy(dst + cursor, src, feature_dim_ * sizeof(float));
+            cursor += feature_dim_;
+        } else {
+            cpu_combined.insert(cpu_combined.end(), src, src + feature_dim_);
+        }
+    };
 
     // L2: copy rows from cpu_cache_ by pre-resolved cache indices.
     if (addr.header.num_l2 > 0) {
@@ -3712,8 +3864,7 @@ torch::Tensor FourLevelStore::assemble_batch_gpu_v2_(
                 cpu_combined_positions.push_back(addr.l2_positions[h]);
                 const float* row_ptr_f = static_cast<const float*>(
                     cpu_cache_->row_ptr(l2_idx));
-                std::memcpy(dst + cursor, row_ptr_f, feature_dim_ * sizeof(float));
-                cursor += feature_dim_;
+                put_row(row_ptr_f);
             }
         }
         auto t_l2_end = std::chrono::steady_clock::now();
@@ -3730,9 +3881,7 @@ torch::Tensor FourLevelStore::assemble_batch_gpu_v2_(
         const float* l3_data = reinterpret_cast<const float*>(l3_buf.data());
         for (uint32_t j = 0; j < addr.header.num_l3; ++j) {
             cpu_combined_positions.push_back(addr.l3_positions[j]);
-            std::memcpy(dst + cursor, l3_data + j * feature_dim_,
-                        feature_dim_ * sizeof(float));
-            cursor += feature_dim_;
+            put_row(l3_data + j * feature_dim_);
         }
         auto t_l3_copy_end = std::chrono::steady_clock::now();
         last_l3_ns_ += std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -3777,9 +3926,7 @@ torch::Tensor FourLevelStore::assemble_batch_gpu_v2_(
                     + std::to_string(slim_capacity_floats / feature_dim_)
                     + " rows)");
             }
-            std::memcpy(dst + cursor, slim_float + idx * feature_dim_,
-                        feature_dim_ * sizeof(float));
-            cursor += feature_dim_;
+            put_row(slim_float + idx * feature_dim_);
         }
         auto t_l4_copy_end = std::chrono::steady_clock::now();
         last_l4_ns_ += std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -3792,6 +3939,22 @@ torch::Tensor FourLevelStore::assemble_batch_gpu_v2_(
     // no separate pin/memcpy pass. `dst` is nullptr only when cpu_total==0, in
     // which case assemble() reads zero CPU rows and never dereferences it.
     const float* assembler_data = dst;
+    if (!direct) {
+        // Second pass of the staged layout: copy the whole vector into the
+        // worker's pinned buffer, or hand the heap vector to the assembler
+        // when no pinned buffer is available.
+        assembler_data = cpu_combined.data();
+#ifdef GNN_CUDA_ENABLED
+        const size_t cpu_combined_bytes = cpu_combined.size() * sizeof(float);
+        void* staged_pinned = nullptr;
+        if (cpu_combined_bytes > 0
+            && ensure_pinned_capacity_for_worker_(cpu_combined_bytes, staged_pinned)
+            && staged_pinned != nullptr) {
+            std::memcpy(staged_pinned, cpu_combined.data(), cpu_combined_bytes);
+            assembler_data = static_cast<const float*>(staged_pinned);
+        }
+#endif
+    }
 
     // I1: set the flag AFTER assemble() returns successfully.  If assemble()
     // throws, the flag stays false so the dispatcher's catch block and any

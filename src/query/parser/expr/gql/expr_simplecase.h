@@ -47,7 +47,7 @@ public:
         return std::make_unique<ExprSimpleCase>(
             case_operand->clone(),
             std::move(cloned_when_clauses),
-            else_expr->clone()
+            else_expr != nullptr ? else_expr->clone() : nullptr
         );
     }
 
@@ -56,62 +56,16 @@ public:
         visitor.visit(*this);
     }
 
-    bool has_aggregation() const override
+    void describe(ExprParts& parts) const override
     {
-        if (case_operand && case_operand->has_aggregation()) {
-            return true;
-        }
-
+        parts.slot(case_operand);
         for (const auto& clause : when_clauses) {
-            for (const auto& expr : clause.first.second) {
-                if (expr && expr->has_aggregation()) {
-                    return true;
-                }
+            for (const auto& operand : clause.first.second) {
+                parts.slot(operand);
             }
-            if (clause.second && clause.second->has_aggregation()) {
-                return true;
-            }
+            parts.slot(clause.second);
         }
-
-        if (else_expr && else_expr->has_aggregation()) {
-            return true;
-        }
-
-        return false;
-    }
-
-    std::set<VarId> get_all_vars() const override
-    {
-        std::set<VarId> res;
-
-        if (case_operand) {
-            for (auto& var : case_operand->get_all_vars()) {
-                res.insert(var);
-            }
-        }
-
-        for (const auto& clause : when_clauses) {
-            for (const auto& expr : clause.first.second) {
-                if (expr) {
-                    for (auto& var : expr->get_all_vars()) {
-                        res.insert(var);
-                    }
-                }
-            }
-            if (clause.second) {
-                for (auto& var : clause.second->get_all_vars()) {
-                    res.insert(var);
-                }
-            }
-        }
-
-        if (else_expr) {
-            for (auto& var : else_expr->get_all_vars()) {
-                res.insert(var);
-            }
-        }
-
-        return res;
+        parts.optional_slot(else_expr);
     }
 };
 } // namespace GQL

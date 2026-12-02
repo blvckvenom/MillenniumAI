@@ -185,7 +185,26 @@ public:
                 "directional free (the kernel peak counter was reset post-free). "
                 "Compare with rssPeakBeforeFreeBytes to see the RAM relief."},
             YieldField{"rssCurrentEndBytes", YieldType::INT,
-                "Current resident set size (VmRSS) at the end of the run."}
+                "Current resident set size (VmRSS) at the end of the run."},
+            YieldField{"topoL1Lookups", YieldType::INT,
+                "Neighbor-list lookups of the CPU sampler served by the L1 hub hash "
+                "of the four-level topology store (0 on the GPU kernel path)."},
+            YieldField{"topoL2Lookups", YieldType::INT,
+                "Lookups served by the L2 compact CSR of the four-level store."},
+            YieldField{"topoL3Lookups", YieldType::INT,
+                "Lookups served by the L3 mmap'd CSR sidecar of the four-level store."},
+            YieldField{"topoL4Lookups", YieldType::INT,
+                "Lookups served by the L4 B+Tree fallback of the four-level store."},
+            YieldField{"topoCacheLookups", YieldType::INT,
+                "Lookups served by the in-memory adjacency cache (four-level store off)."},
+            YieldField{"topoCsrLookups", YieldType::INT,
+                "Lookups served by the mmap'd topology CSR sidecar with both caches off."},
+            YieldField{"topoBptreeLookups", YieldType::INT,
+                "Per-node B+Tree range lookups with both caches off and no sidecar."},
+            YieldField{"topoSeekNodes", YieldType::INT,
+                "Frontier nodes handed to the SEEK batch sampler (B+Tree seeks)."},
+            YieldField{"topoSweepNodes", YieldType::INT,
+                "Frontier nodes handed to the SWEEP batch sampler (B+Tree sweep)."}
         };
     }
 

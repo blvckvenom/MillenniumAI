@@ -1,0 +1,3 @@
+MATCH (n:S)
+WHERE n.w = 'zzz' OR TRIM(n.w) = 'hi'
+RETURN n.w

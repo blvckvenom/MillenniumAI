@@ -11,6 +11,7 @@
 #include <string>
 
 #include <fcntl.h>
+#include <sys/mman.h>
 #include <unistd.h>
 
 #include "gnn/common/posix_io.h"
@@ -819,6 +820,19 @@ void generate_packed_batches_partitioned(
 
     const uint64_t progress_step = std::max<uint64_t>(num_partitions / 20, 4);
 
+    // MDB_GNN_SOURCE_SCAN_RELEASE: the partitions are copied out of the
+    // mapping once each, in ascending row order. Advised MADV_SEQUENTIAL, the
+    // mapped pages do not count as recent use, and each partition's rows are
+    // dropped from the page tables once copied, so a matrix larger than RAM
+    // passes through the page cache without making reclaim swap anonymous
+    // memory to keep it. The copied bytes are the same either way.
+    const bool scan_release = source_scan_release_enabled();
+    struct AdviceGuard {
+        const FeatureMatrix* fm;
+        ~AdviceGuard() { if (fm != nullptr) fm->advise_mapping(MADV_NORMAL); }
+    } advice_guard { scan_release ? &features : nullptr };
+    if (scan_release) features.advise_mapping(MADV_SEQUENTIAL);
+
     try {
         for (uint64_t p = 0; p < num_partitions; ++p) {
             auto& refs = inverted[p];
@@ -831,6 +845,7 @@ void generate_packed_batches_partitioned(
 
             load_and_sort_partition(features, row_start, this_bytes,
                                     partition_buf, refs);
+            if (scan_release) features.drop_mapped_rows(row_start, row_end);
 
             size_t i = 0;
             while (i < refs.size()) {

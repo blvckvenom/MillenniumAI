@@ -1,0 +1,3 @@
+MATCH (n:R)
+WHERE n.k = NULL
+RETURN n.k

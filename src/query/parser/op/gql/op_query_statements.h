@@ -17,7 +17,7 @@ public:
         std::vector<std::unique_ptr<Op>> result;
 
         for (auto& op : ops) {
-            result.push_back(op->clone());
+            result.push_back(op != nullptr ? op->clone() : nullptr);
         }
         return std::make_unique<OpQueryStatements>(std::move(result));
     }

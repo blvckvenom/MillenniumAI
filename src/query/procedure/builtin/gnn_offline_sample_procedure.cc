@@ -227,6 +227,22 @@ SamplingConfig::SymmetricTopologyMode parse_symmetric_topology_mode(
     return SamplingConfig::SymmetricTopologyMode::AUTO;
 }
 
+// Maps the batchStrategy option string (case-insensitive 'auto' / 'per_node'
+// / 'seek' / 'sweep') onto the batch-strategy enum. Unlike samplingBackend an
+// unknown value is refused: the strategy decides which reads the sampler
+// issues, so a typo must not silently fall back to the default.
+BatchStrategy parse_batch_strategy(const std::string& batch_strategy_str) {
+    std::string bs = batch_strategy_str;
+    std::transform(bs.begin(), bs.end(), bs.begin(), ::tolower);
+    if (bs == "auto")     return BatchStrategy::AUTO;
+    if (bs == "per_node") return BatchStrategy::PER_NODE;
+    if (bs == "seek")     return BatchStrategy::SEEK;
+    if (bs == "sweep")    return BatchStrategy::SWEEP;
+    throw std::runtime_error(
+        "batchStrategy must be 'auto', 'per_node', 'seek' or 'sweep', got: '" +
+        batch_strategy_str + "'");
+}
+
 // Folded feature-store build (opt-in, default OFF). With buildFeatureStore:true
 // in the options map, the four-level feature store is built right after the
 // sample is written, so the data-dependent reorder / address-tables / blocks
@@ -374,6 +390,27 @@ void yield_sampling_results(
     ctx.yield("rssCurrentEndBytes", ctx.create_int(
         static_cast<int64_t>(result.rss_current_end_bytes)));
 
+    // Lookups of the CPU sampler per topology source during the batch loop:
+    // the four tiers of the four-level store, then the accessor paths used
+    // when it is off, then the layers handed to the batch samplers. All zero
+    // when the GPU kernel sampled.
+    {
+        using topology_tier_counters::Source;
+        const auto& t = result.topology_tiers;
+        auto yield_count = [&](const char* name, Source s) {
+            ctx.yield(name, ctx.create_int(static_cast<int64_t>(t.lookups_of(s))));
+        };
+        yield_count("topoL1Lookups",     Source::L1_HASH);
+        yield_count("topoL2Lookups",     Source::L2_CSR);
+        yield_count("topoL3Lookups",     Source::L3_SIDECAR);
+        yield_count("topoL4Lookups",     Source::L4_BPTREE);
+        yield_count("topoCacheLookups",  Source::CACHE);
+        yield_count("topoCsrLookups",    Source::CSR);
+        yield_count("topoBptreeLookups", Source::BPTREE);
+        yield_count("topoSeekNodes",     Source::SEEK);
+        yield_count("topoSweepNodes",    Source::SWEEP);
+    }
+
     // Folded feature-store build telemetry (only present when buildFeatureStore:true).
     if (build_feature_store_done) {
         ctx.yield("buildFeatureStoreOk", ctx.create_bool(true));
@@ -468,6 +505,7 @@ void GnnOfflineSampleProcedure::execute(ProcedureContext& ctx) {
                 "  - useL3MmapSidecar (BOOL): mmap'd topology CSR sidecar as L3 (default: true)\n"
                 "  - fanoutsNearestFirst (BOOL): read fanouts in hop order, first element = hop adjacent to seeds (default: false = DGL order)\n"
                 "  - useSymmetricTopology (STRING): 'auto'|'on'|'off' single pre-merged undirected slice (default: 'auto')\n"
+                "  - batchStrategy (STRING): 'auto'|'per_node'|'seek'|'sweep' neighbor reads of a layer when neither topology cache is on (default: 'auto')\n"
                 "  - force (BOOL): Drop + re-create an existing sample set (default: false)\n\n"
                 "Example:\n"
                 "  CALL gnn_offline_sample('proj', 'samples', [15, 10], {\n"
@@ -528,6 +566,17 @@ void GnnOfflineSampleProcedure::execute(ProcedureContext& ctx) {
                                         use_predefined_splits_explicit,
                                         db_folder, projection_name);
 
+    // batchStrategy is read here rather than in parse_options: it only matters
+    // when neither the four-level store nor the adjacency cache is on (both
+    // force per-node reads), so it is kept apart from their options.
+    std::string batch_strategy_str = "auto";
+    if (ctx.arguments.size() >= 4) {
+        DictOptions strategy_opts(ctx.get_argument(3));
+        if (auto v = strategy_opts.get_string("batchStrategy")) {
+            batch_strategy_str = *v;
+        }
+    }
+
     // Step 9: Build SamplingConfig
     SamplingConfig config;
     config.projection_name = projection_name;
@@ -541,6 +590,7 @@ void GnnOfflineSampleProcedure::execute(ProcedureContext& ctx) {
     config.orientation = orientation;
     config.sampling_backend = parse_sampling_backend_choice(sampling_backend_str);
     config.use_symmetric_topology = parse_symmetric_topology_mode(symmetric_topology_str);
+    config.batch_strategy = parse_batch_strategy(batch_strategy_str);
     config.use_predefined_splits = use_predefined_splits;
     config.use_adjacency_cache = use_adjacency_cache;
     config.use_four_level_topology_store = use_four_level_topology_store;

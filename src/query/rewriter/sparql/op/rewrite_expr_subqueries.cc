@@ -38,7 +38,7 @@ void RewriteExprSubqueries::visit(OpFilter& op_filter)
 {
     op_filter.op->accept_visitor(*this);
 
-    RewriteExprSubqueriesExpr rewriter;
+    RewriteExprSubqueriesExpr rewriter(union_budget);
     for (auto& filter : op_filter.filters) {
         filter->accept_visitor(rewriter);
     }
@@ -77,7 +77,7 @@ void RewriteExprSubqueries::visit(OpHaving& op_having)
 
 void RewriteExprSubqueries::visit(OpProcedure& op_procedure)
 {
-    RewriteExprSubqueriesExpr rewriter;
+    RewriteExprSubqueriesExpr rewriter(union_budget);
     for (auto& expr : op_procedure.argument_exprs) {
         expr->accept_visitor(rewriter);
     }
@@ -241,12 +241,12 @@ void RewriteExprSubqueriesExpr::visit(ExprNotIn& expr)
 
 void RewriteExprSubqueriesExpr::visit(ExprExists& expr)
 {
-    expr.op = QueryParser::rewrite(std::move(expr.op));
+    expr.op = QueryParser::rewrite(std::move(expr.op), union_budget);
 }
 
 void RewriteExprSubqueriesExpr::visit(ExprNotExists& expr)
 {
-    expr.op = QueryParser::rewrite(std::move(expr.op));
+    expr.op = QueryParser::rewrite(std::move(expr.op), union_budget);
 }
 
 void RewriteExprSubqueriesExpr::visit(ExprAggAvg& expr)

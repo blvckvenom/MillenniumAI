@@ -78,13 +78,47 @@ public:
         return blank_node_count++;
     }
 
-    void insert_triple(uint64_t s, uint64_t p, uint64_t o);
+    // How an update changes the counts of the catalog. The update keeps it
+    // apart while it runs and the catalog takes it only when the update
+    // commits, so an update rolled back leaves the counts as they were.
+    struct CountChanges {
+        int64_t triples = 0;
+        int64_t equal_spo = 0;
+        int64_t equal_sp = 0;
+        int64_t equal_so = 0;
+        int64_t equal_po = 0;
+        boost::unordered_flat_map<uint64_t, int64_t> predicates;
 
-    void delete_triple(uint64_t s, uint64_t p, uint64_t o);
+        void insert_triple(uint64_t s, uint64_t p, uint64_t o);
+
+        void delete_triple(uint64_t s, uint64_t p, uint64_t o);
+    };
+
+    void apply(const CountChanges& changes);
 
     IriPrefixes prefixes;
     std::vector<std::string> datatypes;
     std::vector<std::string> languages;
+
+    // Datatypes and languages that the running update adds. Each one gets
+    // the id after those of `datatypes` or `languages` as soon as the update
+    // needs it, but joins them only when the update commits, so an update
+    // rolled back leaves both lists as they were. Only the update, which
+    // holds the server's update mutex, writes or reads these: other queries
+    // can meet such an id only in data of the update, which they see after
+    // its commit, when the tag is in its list.
+    std::vector<std::string> new_datatypes;
+    std::vector<std::string> new_languages;
+
+    // The datatype or the language with that id, committed or new.
+    const std::string& get_datatype(uint64_t id) const;
+    const std::string& get_language(uint64_t id) const;
+
+    // Moves the new datatypes and languages into their lists.
+    void commit_new_tags();
+
+    // Forgets the new datatypes and languages.
+    void discard_new_tags();
 
     // Possible values for permutations:
     // 3: SPO, POS, OSP

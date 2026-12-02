@@ -94,6 +94,25 @@ TEST(SamplingBackendPlan, FitsRamAndVramPicksVramCopy) {
     EXPECT_GT(plan.estimated_vram_bytes, 0u);
 }
 
+TEST(SamplingBackendPlan, VramCopyDisallowedPicksUva) {
+    // Same inputs as FitsRamAndVramPicksVramCopy, with the device-resident copy
+    // ruled out (MDB_GNN_SAMPLING_GPU_VIEW=uva): the CSR still fits VRAM, so
+    // only the switch can move the plan to UVA, and the reason must say so.
+    auto res = make_res(true, 80, /*vram=*/2'000'000'000, /*ram=*/100'000'000);
+    const auto base = plan_sampling_backend(res, EdgeOrientation::NATURAL, dims(100, 5000),
+                                            DirCsrDims{}, SamplingBackendChoice::AUTO,
+                                            cfg_min_edges(1000));
+    SamplingBackendConfig cfg = cfg_min_edges(1000);
+    cfg.allow_vram_copy = false;
+    const auto plan = plan_sampling_backend(res, EdgeOrientation::NATURAL, dims(100, 5000),
+                                            DirCsrDims{}, SamplingBackendChoice::AUTO, cfg);
+    ASSERT_EQ(base.backend, SamplingBackend::GPU_VRAM_COPY);
+    EXPECT_EQ(plan.backend, SamplingBackend::GPU_UVA);
+    EXPECT_EQ(plan.directions, base.directions);
+    EXPECT_EQ(plan.estimated_vram_bytes, base.estimated_vram_bytes);
+    EXPECT_NE(plan.reason.find("disabled"), std::string::npos) << "reason: " << plan.reason;
+}
+
 TEST(SamplingBackendPlan, FitsRawVramEvenIfDeratedRejects) {
     // The CSR + headroom fit the RAW free VRAM (2 GB) even though the derated
     // free_vram (1 MB) would reject it: the VRAM admission check must key on
@@ -145,15 +164,53 @@ TEST(SamplingBackendPlan, UndirectedBothFit) {
     EXPECT_EQ(plan.directions, GpuDirections::BOTH);
 }
 
-TEST(SamplingBackendPlan, UndirectedOnlyOneDirectionFits) {
+TEST(SamplingBackendPlan, UndirectedWithOneDirectionFittingFallsToCpu) {
+    // An undirected sample is the union of both directions, and the GPU
+    // kernel builds it only from the CSRs it is handed: one direction alone
+    // would sample a directed graph, with no host path for the other. So when
+    // the two do not fit together the plan is the CPU sampler, which forms
+    // the union itself, and the reason says why.
+    //
     // small fwd: csr = 808 + 2000*4 = 8808; large rev: 808 + 20000*4 = 80808.
-    // headroom = 0.60*100000 = 60000 => only fwd fits (rev does not, both do not).
+    // headroom = 0.60*100000 = 60000 => fwd fits alone, both (89616) do not.
     auto res  = make_res(true, 80, /*vram=*/100'000'000, /*ram=*/100'000);
     auto plan = plan_sampling_backend(res, EdgeOrientation::UNDIRECTED,
                                       dims(100, 2000), dims(100, 20000),
                                       SamplingBackendChoice::AUTO, cfg_min_edges(1000));
-    EXPECT_NE(plan.backend, SamplingBackend::CPU_OUT_OF_CORE);
-    EXPECT_EQ(plan.directions, GpuDirections::FORWARD_ONLY);
+    EXPECT_EQ(plan.backend, SamplingBackend::CPU_OUT_OF_CORE) << "reason: " << plan.reason;
+    EXPECT_EQ(plan.directions, GpuDirections::NONE);
+    EXPECT_NE(plan.reason.find("both directions"), std::string::npos)
+        << "reason: " << plan.reason;
+
+    // The same two directions with the RAM to hold both: the GPU serves BOTH.
+    auto roomy = make_res(true, 80, /*vram=*/100'000'000, /*ram=*/1'000'000);
+    auto both  = plan_sampling_backend(roomy, EdgeOrientation::UNDIRECTED,
+                                       dims(100, 2000), dims(100, 20000),
+                                       SamplingBackendChoice::AUTO, cfg_min_edges(1000));
+    EXPECT_NE(both.backend, SamplingBackend::CPU_OUT_OF_CORE) << "reason: " << both.reason;
+    EXPECT_EQ(both.directions, GpuDirections::BOTH);
+    EXPECT_EQ(both.estimated_vram_bytes, 8808u + 80808u);
+}
+
+TEST(SamplingBackendPlan, UndirectedWithOneSidecarMissingFallsToCpu) {
+    // The forward sidecar is pinnable and fits with room to spare, the
+    // reverse one is absent: the GPU could serve only one direction, so the
+    // undirected request goes to the CPU sampler too.
+    auto res  = make_res(true, 80, /*vram=*/2'000'000'000, /*ram=*/100'000'000);
+    auto plan = plan_sampling_backend(res, EdgeOrientation::UNDIRECTED,
+                                      dims(100, 5000), DirCsrDims{},
+                                      SamplingBackendChoice::AUTO, cfg_min_edges(1000));
+    EXPECT_EQ(plan.backend, SamplingBackend::CPU_OUT_OF_CORE) << "reason: " << plan.reason;
+    EXPECT_EQ(plan.directions, GpuDirections::NONE);
+    EXPECT_NE(plan.reason.find("reverse direction"), std::string::npos)
+        << "reason: " << plan.reason;
+
+    // NATURAL on the same forward sidecar still runs on the GPU.
+    auto natural = plan_sampling_backend(res, EdgeOrientation::NATURAL,
+                                         dims(100, 5000), DirCsrDims{},
+                                         SamplingBackendChoice::AUTO, cfg_min_edges(1000));
+    EXPECT_EQ(natural.backend, SamplingBackend::GPU_VRAM_COPY) << "reason: " << natural.reason;
+    EXPECT_EQ(natural.directions, GpuDirections::FORWARD_ONLY);
 }
 
 TEST(SamplingBackendPlan, AbsentSidecarFallsToCpu) {

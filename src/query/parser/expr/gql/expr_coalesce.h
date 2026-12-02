@@ -29,29 +29,9 @@ public:
         visitor.visit(*this);
     }
 
-    bool has_aggregation() const override
+    void describe(ExprParts& parts) const override
     {
-        bool agg = false;
-        for (const auto& expr : exprs) {
-            if (expr->has_aggregation()) {
-                agg = true;
-                break;
-            }
-        }
-        return agg;
-    }
-
-    std::set<VarId> get_all_vars() const override
-    {
-        std::set<VarId> res;
-        for (const auto& expr : exprs) {
-            if (expr != nullptr) {
-                for (auto& var : expr->get_all_vars()) {
-                    res.insert(var);
-                }
-            }
-        }
-        return res;
+        parts.slots(exprs);
     }
 };
 } // namespace GQL

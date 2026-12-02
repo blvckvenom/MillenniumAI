@@ -6,7 +6,13 @@
 #ifdef GNN_CUDA_ENABLED
 #include <cuda_runtime.h>
 
+#include <algorithm>
+#include <chrono>
+#include <iostream>
+#include <string>
+
 #include "gnn/core/cuda_context.h"  // CUDA_CHECK / CudaException
+#include "gnn/projection/sequential_range_read.h"
 #endif
 
 namespace mdb::gnn {
@@ -25,6 +31,82 @@ bool gpu_present_() noexcept {
         return false;
     }
     return count > 0;
+}
+
+// Uploads bytes [offset, offset + bytes) of `path` to `d_dst` with two pinned
+// staging buffers: while one is filled by a large sequential read, the other is
+// copied to the device asynchronously, so the PCIe transfer hides behind the
+// disk read. Returns false, after waiting for every copy it issued, on any read
+// or CUDA failure; the caller then redoes the whole upload from the mapping,
+// which overwrites whatever this one wrote.
+bool upload_file_range_to_device_(const std::string& path, std::uint64_t offset,
+                                  std::size_t bytes, void* d_dst,
+                                  SequentialReadStats* stats, std::string* why) {
+    // 64 MiB per read is the block size at which a direct read of the slice
+    // reached the device's sequential rate on this host; two of them are
+    // enough because the device copy is faster than the read that feeds it.
+    // A small slice gets buffers no larger than itself (plus the alignment
+    // slack at both ends): pinning costs time in proportion to the size.
+    constexpr std::size_t kMaxBlock = std::size_t(64) << 20;
+    constexpr std::size_t kBuffers  = 2;
+    const std::size_t kBlock = std::min<std::size_t>(
+        kMaxBlock, (bytes + 3 * kSequentialReadAlign - 1) / kSequentialReadAlign
+                       * kSequentialReadAlign);
+
+    cudaStream_t  stream = nullptr;
+    std::uint8_t* bufs[kBuffers]    = {};
+    cudaEvent_t   done[kBuffers]    = {};
+    bool          pending[kBuffers] = {};
+    cudaError_t   cuda_err          = cudaSuccess;
+
+    auto cleanup = [&]() noexcept {
+        if (stream != nullptr) cudaStreamSynchronize(stream);
+        for (std::size_t i = 0; i < kBuffers; ++i) {
+            if (done[i] != nullptr) cudaEventDestroy(done[i]);
+            if (bufs[i] != nullptr) cudaFreeHost(bufs[i]);
+        }
+        if (stream != nullptr) cudaStreamDestroy(stream);
+        cudaGetLastError();  // leave no sticky error behind for the fallback
+    };
+
+    cuda_err = cudaStreamCreateWithFlags(&stream, cudaStreamNonBlocking);
+    for (std::size_t i = 0; i < kBuffers && cuda_err == cudaSuccess; ++i) {
+        void* p = nullptr;
+        cuda_err = cudaHostAlloc(&p, kBlock, cudaHostAllocDefault);
+        bufs[i] = static_cast<std::uint8_t*>(p);
+        if (cuda_err == cudaSuccess) {
+            cuda_err = cudaEventCreateWithFlags(&done[i], cudaEventDisableTiming);
+        }
+    }
+    if (cuda_err != cudaSuccess) {
+        *why = std::string("staging setup failed: ") + cudaGetErrorString(cuda_err);
+        cleanup();
+        return false;
+    }
+
+    auto wait = [&](std::size_t i) {
+        if (pending[i] && cuda_err == cudaSuccess) {
+            cuda_err = cudaEventSynchronize(done[i]);
+        }
+        pending[i] = false;
+    };
+    auto consume = [&](std::size_t i, const std::uint8_t* data, std::size_t len,
+                       std::uint64_t range_offset) {
+        if (cuda_err != cudaSuccess) return;
+        cuda_err = cudaMemcpyAsync(static_cast<std::uint8_t*>(d_dst) + range_offset,
+                                   data, len, cudaMemcpyHostToDevice, stream);
+        if (cuda_err == cudaSuccess) cuda_err = cudaEventRecord(done[i], stream);
+        pending[i] = cuda_err == cudaSuccess;
+    };
+
+    const bool read_ok = stream_file_range(path, offset, bytes, bufs, kBuffers,
+                                           kBlock, wait, consume, stats, why);
+    if (cuda_err == cudaSuccess) cuda_err = cudaStreamSynchronize(stream);
+    if (read_ok && cuda_err != cudaSuccess) {
+        *why = std::string("device copy failed: ") + cudaGetErrorString(cuda_err);
+    }
+    cleanup();
+    return read_ok && cuda_err == cudaSuccess;
 }
 
 }  // namespace
@@ -237,7 +319,30 @@ void PinnedTopologyView::register_dir_resident_(const HostCsrArrays& src,
     // a heap buffer (MADV_DONTNEED zero-fills anonymous pages), and the faulted
     // mmap pages are reclaimable + this upload is one-time.
     CUDA_CHECK(cudaMemcpy(d_row, src.row_ptr, row_bytes, cudaMemcpyHostToDevice));
-    {
+    bool col_uploaded = false;
+    if (!src.col_file_path.empty() && col_bytes > 0) {
+        // The source is a file section: read it sequentially instead of
+        // faulting it in page by page through the mapping. Same bytes, so the
+        // device CSR and every sample drawn from it are unchanged.
+        const auto t0 = std::chrono::steady_clock::now();
+        SequentialReadStats st;
+        std::string why;
+        col_uploaded = upload_file_range_to_device_(src.col_file_path,
+                                                    src.col_file_offset, col_bytes,
+                                                    d_col, &st, &why);
+        const double ms = std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - t0).count();
+        if (col_uploaded) {
+            std::cerr << "[PinnedTopologyView] resident COL_IDX upload: " << col_bytes
+                      << " bytes read sequentially from " << src.col_file_path
+                      << " (" << (st.direct ? "O_DIRECT" : "buffered") << ", "
+                      << st.reads << " reads) in " << ms << " ms\n";
+        } else {
+            std::cerr << "[PinnedTopologyView] sequential COL_IDX upload failed ("
+                      << why << "); copying from the mapping instead\n";
+        }
+    }
+    if (!col_uploaded) {
         auto* cdst = reinterpret_cast<uint8_t*>(d_col);
         const auto* csrc = reinterpret_cast<const uint8_t*>(src.col_idx);
         const std::size_t CHUNK = std::size_t(256) << 20;  // 256 MB

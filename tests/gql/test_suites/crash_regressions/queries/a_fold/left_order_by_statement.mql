@@ -1,0 +1,4 @@
+MATCH (n:R)
+LET k = n.k
+ORDER BY LEFT('abc', k)
+RETURN k

@@ -11,9 +11,11 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -22,10 +24,13 @@
 
 #include "gnn/projection/edge_orientation.h"
 #include "gnn/projection/topology_accessor.h"
+#include "graph_models/gql/projection/projection_catalog.h"
 #include "graph_models/gql/projection/projection_manager.h"
 #include "graph_models/gql/projection/projection_storage.h"
 #include "graph_models/gql/projection/topology_snapshot.h"
+#include "graph_models/gql/projection/topology_symmetric_merge.h"
 #include "graph_models/object_id.h"
+#include "misc/ablation_registry.h"
 #include "query/procedure/builtin/gnn_build_topology_snapshot_procedure.h"
 
 #include "gnn_projection_test_fixture.h"
@@ -35,6 +40,58 @@ using gnn_test_fixture::build_small_projection;
 using gnn_test_fixture::MdbFixture;
 using gnn_test_fixture::open_projection;
 using Proc = GQL::Procedures::GnnBuildTopologySnapshotProcedure;
+
+namespace {
+
+// The registry's line for one switch, or "" when nothing has resolved it.
+std::string ablation_line(const std::string& name) {
+    std::ostringstream os;
+    Ablation::report(os);
+    std::istringstream in(os.str());
+    std::string line;
+    std::string found;
+    while (std::getline(in, line)) {
+        if (line.rfind("[ABLATION] " + name + "=", 0) == 0) found = line;
+    }
+    return found;
+}
+
+// Builds a projection from a directed edge list (from, to, edge_id), the way
+// the multigraph and mutual-edge tests below build theirs inline.
+std::string build_edge_list_projection(
+        const std::string& name, uint64_t num_nodes,
+        const std::vector<std::tuple<uint64_t, uint64_t, uint64_t>>& edges) {
+    auto& mgr = GQL::ProjectionManager::get_instance();
+    std::string dir = mgr.create_projection(name);
+    GQL::ProjectionStorage s(dir, MdbFixture::instance().db_folder(), name);
+    s.init();
+    for (uint64_t i = 0; i < num_nodes; ++i) {
+        GQL::ProjectedNode n;
+        n.node_id = ObjectId(i);
+        s.add_node(n);
+    }
+    for (const auto& [from, to, id] : edges) {
+        GQL::ProjectedEdge x;
+        x.from_node = ObjectId(from);
+        x.to_node = ObjectId(to);
+        x.edge_id = ObjectId(id);
+        x.is_directed = true;
+        s.add_edge(x);
+    }
+    s.flush();
+    return dir;
+}
+
+std::size_t count_of(const std::string& haystack, const std::string& needle) {
+    std::size_t n = 0;
+    for (std::size_t at = haystack.find(needle); at != std::string::npos;
+         at = haystack.find(needle, at + needle.size())) {
+        ++n;
+    }
+    return n;
+}
+
+}  // namespace
 
 TEST(SymmetricBake, BakedRowsMatchLiveUndirected) {
     (void)MdbFixture::instance();
@@ -253,4 +310,80 @@ TEST(SymmetricMode, DirectionalModeSkipsSym) {
     EXPECT_EQ(bytes, 0u);
     EXPECT_FALSE(refused);
     EXPECT_FALSE(fs::exists(fs::path(dir) / "topology_sym.csr"));
+}
+
+// Every index build ends with the heap trim, so one flush declares its switch.
+// The OFF arm is this same binary run with MDB_PROJECTION_MALLOC_TRIM=0 in the
+// environment, a second CTest entry: the tests above then build every
+// projection without the trim and must pass unchanged, because no index byte
+// depends on it.
+TEST(IndexBuildHeapTrim, DeclaredByTheFirstIndexBuild) {
+    (void)MdbFixture::instance();
+    (void)build_small_projection("heap_trim_declared");
+    const std::string line = ablation_line("MDB_PROJECTION_MALLOC_TRIM");
+    ASSERT_FALSE(line.empty()) << "a flush must declare the trim switch";
+
+    const char* raw = std::getenv("MDB_PROJECTION_MALLOC_TRIM");
+#if defined(__GLIBC__)
+    if (raw == nullptr) {
+        EXPECT_NE(line.find("MDB_PROJECTION_MALLOC_TRIM=true source=default"),
+                  std::string::npos) << line;
+    } else if (std::string(raw) == "0") {
+        EXPECT_NE(line.find("MDB_PROJECTION_MALLOC_TRIM=false source=env"),
+                  std::string::npos) << line;
+    }
+#else
+    // Without glibc there is no malloc_trim, so the switch is declared inert.
+    (void)raw;
+    EXPECT_NE(line.find("honoured=no"), std::string::npos) << line;
+#endif
+}
+
+// has_parallel_edges answers from the catalog byte by default, and from a scan
+// of from_to_edge on every call when MDB_PROJECTION_CATALOG_PARALLEL_EDGES=0
+// (a further CTest entry runs this binary so). Both sources must agree on a
+// multigraph (byte 2) and on a simple graph with real edge ids and a mutual
+// edge (byte 1): a disagreement would change whether the sampler keeps
+// parallel neighbours. In the scan arm each call scans and prints its own
+// line; the catalog arm announces once per thread, so its lines are not
+// counted.
+TEST(ParallelEdgesSource, ScanAgreesWithCatalogByte) {
+    (void)MdbFixture::instance();
+    struct Case {
+        const char* name;
+        uint64_t    num_nodes;
+        std::vector<std::tuple<uint64_t, uint64_t, uint64_t>> edges;
+        uint8_t     byte;
+    };
+    const std::vector<Case> cases = {
+        {"par_edges_multi", 2, {{0, 1, 100}, {0, 1, 101}}, 2},
+        {"par_edges_simple", 3, {{0, 1, 100}, {1, 0, 101}, {0, 2, 102}}, 1},
+    };
+    const char* raw = std::getenv("MDB_PROJECTION_CATALOG_PARALLEL_EDGES");
+    const bool scan_arm = raw != nullptr && std::string(raw) == "0";
+
+    for (const auto& c : cases) {
+        const std::string dir = build_edge_list_projection(c.name, c.num_nodes, c.edges);
+        GQL::ProjectionCatalog catalog(dir);
+        EXPECT_EQ(catalog.get_parallel_edges(), c.byte) << c.name;
+
+        auto storage = open_projection(dir);
+        const bool scanned = GQL::Projection::detect_parallel_edges(
+            storage->get_from_to_edge_index(), 0);
+        EXPECT_EQ(scanned, c.byte == 2) << c.name;
+
+        if (scan_arm) {
+            testing::internal::CaptureStderr();
+            const bool first = storage->has_parallel_edges();
+            const bool second = storage->has_parallel_edges();
+            const std::string err = testing::internal::GetCapturedStderr();
+            EXPECT_EQ(first, scanned) << c.name;
+            EXPECT_EQ(second, scanned) << c.name;
+            EXPECT_EQ(count_of(err, " source=scan "), 2u) << c.name << ": " << err;
+            EXPECT_NE(err.find(std::string(" catalog=") + (c.byte == 2 ? "present" : "none")),
+                      std::string::npos) << c.name << ": " << err;
+        } else {
+            EXPECT_EQ(storage->has_parallel_edges(), scanned) << c.name;
+        }
+    }
 }

@@ -123,7 +123,9 @@ bool gpu_sort_preconditions_hold(const std::vector<Record<N>>& records) {
 template<std::size_t N>
 static std::size_t write_btree_from_sorted_partitions_bitset_(
     const std::vector<std::string>& sorted_partition_paths,
-    const std::string& base_path)
+    const std::string& base_path,
+    typename GQL::Projection::SortedRunFilter<N>::Widths widths,
+    GQL::Projection::IndexBuildStats* stats_out)
 {
     BPTLeafWriter<N> leaf_writer(base_path + ".leaf");
     BPTDirWriter<N>  dir_writer(base_path + ".dir");
@@ -153,9 +155,10 @@ static std::size_t write_btree_from_sorted_partitions_bitset_(
     std::vector<Record<N>> page_records;
     page_records.reserve(max_records_per_leaf);
 
-    Record<N>   prev_record{};
-    bool        has_prev         = false;
-    std::size_t unique_count     = 0;
+    // One filter spans every partition in bucket order, as the single
+    // previous-record variable did: the partitions concatenate into one
+    // globally sorted stream, so a repeat can only be adjacent.
+    GQL::Projection::SortedRunFilter<N> filter(widths);
     std::size_t leaf_page_number = 0;
 
     const bool compress_leaves = !GQL::leaf_compression_disabled();
@@ -243,12 +246,9 @@ static std::size_t write_btree_from_sorted_partitions_bitset_(
             if (got == 0) break;
             for (std::size_t i = 0; i < got; ++i) {
                 const Record<N>& r = batch[i];
-                if (has_prev && r == prev_record) {
+                if (!filter.accept(r)) {
                     continue;  // dedup
                 }
-                prev_record = r;
-                has_prev    = true;
-                ++unique_count;
 
                 if (compress_leaves) {
                     if (!page_records.empty() && page_overflows_with(r)) {
@@ -282,7 +282,8 @@ static std::size_t write_btree_from_sorted_partitions_bitset_(
     // Flush the final partial page (marks next_page=0 as terminator).
     write_leaf_page(/*is_last_page=*/true);
 
-    return unique_count;
+    if (stats_out) *stats_out = filter.stats();
+    return filter.unique_count();
 }
 
 // DELTA_VARINT-backed concatenation (V2 leaf format, delta+LEB128-varint
@@ -292,7 +293,9 @@ static std::size_t write_btree_from_sorted_partitions_bitset_(
 template<std::size_t N>
 static std::size_t write_btree_from_sorted_partitions_delta_varint_(
     const std::vector<std::string>& sorted_partition_paths,
-    const std::string& base_path)
+    const std::string& base_path,
+    typename GQL::Projection::SortedRunFilter<N>::Widths widths,
+    GQL::Projection::IndexBuildStats* stats_out)
 {
     BPTLeafV2Writer<N> leaf_writer(base_path + ".leaf");
     BPTDirWriter<N>    dir_writer(base_path + ".dir");
@@ -310,9 +313,7 @@ static std::size_t write_btree_from_sorted_partitions_delta_varint_(
         return 0;
     }
 
-    Record<N>   prev_record{};
-    bool        has_prev     = false;
-    std::size_t unique_count = 0;
+    GQL::Projection::SortedRunFilter<N> filter(widths);
     std::size_t page_count   = 0;   // number of completed page boundary crossings
 
     // Bulk-read partition records into a 4096-record batch (~96 KB at N=3).
@@ -331,12 +332,9 @@ static std::size_t write_btree_from_sorted_partitions_delta_varint_(
             if (got == 0) break;
             for (std::size_t i = 0; i < got; ++i) {
                 const Record<N>& r = batch[i];
-                if (has_prev && r == prev_record) {
+                if (!filter.accept(r)) {
                     continue;  // dedup
                 }
-                prev_record = r;
-                has_prev    = true;
-                ++unique_count;
 
                 const bool started_new_page = leaf_writer.append_record(r);
                 if (started_new_page) {
@@ -354,7 +352,8 @@ static std::size_t write_btree_from_sorted_partitions_delta_varint_(
     // Finalize: flush the tail page with next_leaf = 0.
     leaf_writer.finalize();
 
-    return unique_count;
+    if (stats_out) *stats_out = filter.stats();
+    return filter.unique_count();
 }
 
 // CSR_HYBRID concatenation (v3 leaf format: edge-index B+Tree leaves ARE
@@ -373,7 +372,9 @@ static std::size_t write_btree_from_sorted_partitions_delta_varint_(
 template<std::size_t N>
 static std::size_t write_btree_from_sorted_partitions_csr_(
     const std::vector<std::string>& sorted_partition_paths,
-    const std::string& base_path)
+    const std::string& base_path,
+    typename GQL::Projection::SortedRunFilter<N>::Widths widths,
+    GQL::Projection::IndexBuildStats* stats_out)
 {
     if constexpr (N == 3) {
         // Enable edge_id stream emission on edge indexes (N == 3 only;
@@ -398,9 +399,7 @@ static std::size_t write_btree_from_sorted_partitions_csr_(
             return 0;
         }
 
-        Record<N>   prev_record{};
-        bool        has_prev     = false;
-        std::size_t unique_count = 0;
+        GQL::Projection::SortedRunFilter<N> filter(widths);
 
         // Bulk-read into batches to amortize per-record fread() call overhead.
         constexpr std::size_t kReadBatch = 4096;
@@ -414,10 +413,7 @@ static std::size_t write_btree_from_sorted_partitions_csr_(
                 if (got == 0) break;
                 for (std::size_t i = 0; i < got; ++i) {
                     const Record<N>& r = batch[i];
-                    if (has_prev && r == prev_record) continue;
-                    prev_record = r;
-                    has_prev    = true;
-                    ++unique_count;
+                    if (!filter.accept(r)) continue;
                     leaf_writer.append(r);
                 }
                 if (got < kReadBatch) break;
@@ -425,7 +421,8 @@ static std::size_t write_btree_from_sorted_partitions_csr_(
         }
 
         leaf_writer.flush_finalize();
-        return unique_count;
+        if (stats_out) *stats_out = filter.stats();
+        return filter.unique_count();
     } else {
         // CSR_HYBRID (edge-index B+Tree leaves as CSR) is scoped to edge indexes
         // (N==3). Reaching here is a caller-side invariant violation — radix
@@ -445,20 +442,22 @@ std::size_t write_btree_from_sorted_partitions(
     const std::vector<std::string>& sorted_partition_paths,
     const std::string& base_path,
     BPT::LeafFormat leaf_format,
-    BPT::GraphStorage graph_storage)
+    BPT::GraphStorage graph_storage,
+    typename GQL::Projection::SortedRunFilter<N>::Widths widths,
+    GQL::Projection::IndexBuildStats* stats_out)
 {
     // CSR_HYBRID (edge-index B+Tree leaves as CSR layout) supersedes leaf_format
     // for its scope (edge indexes, N==3). The helper itself gates on N via constexpr.
     if (graph_storage == BPT::GraphStorage::CSR_HYBRID) {
         return write_btree_from_sorted_partitions_csr_<N>(
-            sorted_partition_paths, base_path);
+            sorted_partition_paths, base_path, widths, stats_out);
     }
     if (leaf_format == BPT::LeafFormat::DELTA_VARINT) {
         return write_btree_from_sorted_partitions_delta_varint_<N>(
-            sorted_partition_paths, base_path);
+            sorted_partition_paths, base_path, widths, stats_out);
     }
     return write_btree_from_sorted_partitions_bitset_<N>(
-        sorted_partition_paths, base_path);
+        sorted_partition_paths, base_path, widths, stats_out);
 }
 
 template<std::size_t N>
@@ -504,9 +503,10 @@ RadixPartitionSort<N>::RadixPartitionSort(Config config)
     // Clamp to [1, 8] to keep a bound on contention even on a misconfigured
     // env value. Read once: the count is fixed for this sort's lifetime.
     gpu_concurrency_ = 1;
-    if (const char* env = std::getenv("MDB_PROJECTION_RADIX_GPU_CONCURRENCY")) {
+    const std::string gpu_conc_env = Ablation::watch("MDB_PROJECTION_RADIX_GPU_CONCURRENCY", "");
+    if (!gpu_conc_env.empty()) {
         try {
-            long parsed = std::stol(env);
+            long parsed = std::stol(gpu_conc_env);
             if (parsed < 1) parsed = 1;
             if (parsed > 8) parsed = 8;
             gpu_concurrency_ = static_cast<int>(parsed);
@@ -526,35 +526,30 @@ RadixPartitionSort<N>::~RadixPartitionSort() {
 template<std::size_t N>
 std::uint32_t RadixPartitionSort<N>::radix_bucket(const Record<N>& r) const {
     // Bucket from the high COUNTER bits of record[0], skipping the 8-bit
-    // ObjectId type prefix.
-    //
-    // Pre-fix bug: a naïve `r[0] >> (64 - bit_width)` reads the TOP bits of
-    // the id, but ObjectIds in this codebase reserve bits 56-63 for the
-    // type prefix (MASK_NODE = 0xD4, MASK_DIRECTED_EDGE = 0xE0,
-    // MASK_UNDIRECTED_EDGE = 0xE4, etc. — see object_id.h). All records in a
-    // given index share the same type byte, so the top bits are constant
-    // and every record collapses to a single bucket. Phase 2 sort then runs
-    // on a single populated partition, defeating the parallel design.
-    //
-    // Fix: mask off the type prefix and bucket on the next-most-significant
-    // bits of the 56-bit counter. This is still an ORDER-PRESERVING radix
-    // (records that bucket to b are all < records that bucket to b+1 in
-    // sort key order *within the index's homogeneous type space*), so the
-    // Phase 3 concatenation invariant ("walk partitions in bucket order =
-    // globally sorted output") still holds. For indexes where r[0] is a
-    // label_id with very few distinct values (e.g. label_node, label_edge),
-    // this fix doesn't help — partitioning is fundamentally bounded by the
-    // distinct-value count there. The vast majority of edge / node indexes
-    // benefit fully.
+    // ObjectId type prefix (bits 56-63; all records of one index share it, so
+    // bucketing on the raw top bits would collapse everything into one
+    // bucket). The bucket function must be monotone in the masked key: the
+    // Phase 3 writer concatenates partitions in bucket order and relies on
+    // that being the globally sorted order.
     if (num_partitions_ <= 1) return 0;
-    int bit_width = 64 - __builtin_clzll(static_cast<unsigned long long>(num_partitions_ - 1));
-    // Strip the 8-bit type prefix; counter occupies bits 0-55. Shift so the
-    // top `bit_width` bits of the 56-bit counter become the bucket index.
     constexpr std::uint64_t kCounterMask = 0x00FFFFFFFFFFFFFFULL;
-    std::uint64_t counter_only = r[0] & kCounterMask;
-    int shift = 56 - bit_width;
-    if (shift < 0) shift = 0;  // safety for num_partitions > 2^56 (unreachable)
-    return static_cast<std::uint32_t>(counter_only >> shift);
+    const std::uint64_t counter_only = r[0] & kCounterMask;
+    if (key_shift_ < 0) {
+        // Legacy shift over the full 56-bit counter space. Dense ids never
+        // reach those bits, so this sends every record to bucket 0; kept only
+        // for the A/B arm (Config::balanced_key = false).
+        int bit_width = 64 - __builtin_clzll(static_cast<unsigned long long>(num_partitions_ - 1));
+        int shift = 56 - bit_width;
+        if (shift < 0) shift = 0;
+        return static_cast<std::uint32_t>(counter_only >> shift);
+    }
+    // Balanced shift: the top bit_width bits of the range the keys actually
+    // occupy index the buckets. Keys above the pre-scanned maximum cannot
+    // occur (the pre-scan saw every record), but the clamp keeps the function
+    // total and monotone when num_partitions_ is not a power of two.
+    std::uint64_t bucket = counter_only >> key_shift_;
+    if (bucket >= num_partitions_) bucket = num_partitions_ - 1;
+    return static_cast<std::uint32_t>(bucket);
 }
 
 template<std::size_t N>
@@ -571,6 +566,27 @@ std::size_t RadixPartitionSort<N>::scan_and_partition(
         ? config_.num_scan_threads
         : std::max<std::size_t>(1, std::thread::hardware_concurrency() / 2);
 
+    // Balanced key: one pre-scan over the input for the largest masked key,
+    // from which the bucket shift follows. begin_iteration() rewinds the
+    // buffer, so the partition pass below re-reads it from the start. The
+    // pre-scan costs one sequential read of the input; the collapse it
+    // prevents costs Phase 2 its parallelism entirely.
+    key_shift_    = -1;
+    max_key_seen_ = 0;
+    if (config_.balanced_key && num_partitions_ > 1) {
+        constexpr std::uint64_t kCounterMask = 0x00FFFFFFFFFFFFFFULL;
+        std::uint64_t maxk = 0;
+        input.begin_iteration();
+        while (input.has_next()) {
+            const std::uint64_t c = input.next()[0] & kCounterMask;
+            if (c > maxk) maxk = c;
+        }
+        max_key_seen_ = maxk;
+        const int idbits    = (maxk == 0) ? 1 : (64 - __builtin_clzll(static_cast<unsigned long long>(maxk)));
+        const int bit_width = 64 - __builtin_clzll(static_cast<unsigned long long>(num_partitions_ - 1));
+        key_shift_ = (idbits > bit_width) ? (idbits - bit_width) : 0;
+    }
+
     ParallelScanPartitioner<N> partitioner(
         num_partitions_, scan_threads, config_.scratch_dir,
         [this](const Record<N>& r) { return radix_bucket(r); });
@@ -580,8 +596,8 @@ std::size_t RadixPartitionSort<N>::scan_and_partition(
     // A/B benchmarking and bisecting regressions. The single-thread fallback
     // preserves sequential-fill behavior bit-for-bit.
     bool parallel_phase1 = true;
-    if (const char* env = std::getenv("MDB_PROJECTION_RADIX_PHASE1_PARALLEL")) {
-        if (std::string(env) == "0") parallel_phase1 = false;
+    if (Ablation::watch("MDB_PROJECTION_RADIX_PHASE1_PARALLEL", "") == "0") {
+        parallel_phase1 = false;
     }
     // Tiny inputs don't amortize TBB dispatch — fall back to sequential.
     // Threshold matches the default chunk size (64 K records).
@@ -645,6 +661,9 @@ std::size_t RadixPartitionSort<N>::scan_and_partition(
                   << " max_bytes=" << max_bytes
                   << " total_bytes=" << total_bytes
                   << " imbalance=" << desbalance
+                  << " key=" << (key_shift_ >= 0 ? "balanced" : "legacy")
+                  << " max_key=" << max_key_seen_
+                  << " shift=" << key_shift_
                   << (nonempty <= 1 && num_partitions_ > 1
                           ? "  COLLAPSED: Phase 2 has one unit of work"
                           : "")
@@ -738,7 +757,8 @@ std::size_t RadixPartitionSort<N>::sort_and_write(
     }
     total_written = write_btree_from_sorted_partitions<N>(
         sorted_paths, output_base_path,
-        config_.leaf_format, config_.graph_storage);
+        config_.leaf_format, config_.graph_storage,
+        config_.widths, &last_build_stats_);
 
     // Cleanup intermediate per-partition sorted files — the B+Tree
     // (`.leaf` + `.dir`) is now the authoritative output. Tests may set
@@ -811,11 +831,11 @@ void RadixPartitionSort<N>::sort_partition_in_memory(
 
 #ifdef MDB_GPU_ENABLED
     {
-        const char* gpu_off  = std::getenv("MDB_PROJECTION_RADIX_GPU");
-        const char* cpu_only = std::getenv("MDB_FORCE_CPU_SORT");
-        const bool radix_gpu_disabled =
-            (gpu_off != nullptr && std::string(gpu_off) == "0") ||
-            cpu_only != nullptr;
+        // Both re-read per call and declared volatile: radix_partition_sort_test
+        // flips them between sorts inside one process.
+        const std::string gpu_off  = Ablation::watch("MDB_PROJECTION_RADIX_GPU", "");
+        const std::string cpu_only = Ablation::watch("MDB_FORCE_CPU_SORT", "(unset)");
+        const bool radix_gpu_disabled = gpu_off == "0" || cpu_only != "(unset)";
 
         bool gpu_eligible = !radix_gpu_disabled && !buffer.empty();
         if (gpu_eligible && !gpu_sort_preconditions_hold<N>(buffer)) {
@@ -855,7 +875,9 @@ void RadixPartitionSort<N>::sort_partition_in_memory(
                 };
 
             mdb::gpu::PlannerConfig pcfg;
-            if (const char* min_rec = std::getenv("MDB_PROJECTION_RADIX_GPU_MIN_RECORDS")) {
+            const std::string min_rec =
+                Ablation::watch("MDB_PROJECTION_RADIX_GPU_MIN_RECORDS", "");
+            if (!min_rec.empty()) {
                 try {
                     pcfg.min_records_gpu = std::stoull(min_rec);
                 } catch (...) {
@@ -1043,12 +1065,18 @@ template class RadixPartitionSort<3>;
 // Explicit instantiations for the free-function Phase 3 helper.
 template std::size_t write_btree_from_sorted_partitions<1>(
     const std::vector<std::string>&, const std::string&,
-    BPT::LeafFormat, BPT::GraphStorage);
+    BPT::LeafFormat, BPT::GraphStorage,
+    typename GQL::Projection::SortedRunFilter<1>::Widths,
+    GQL::Projection::IndexBuildStats*);
 template std::size_t write_btree_from_sorted_partitions<2>(
     const std::vector<std::string>&, const std::string&,
-    BPT::LeafFormat, BPT::GraphStorage);
+    BPT::LeafFormat, BPT::GraphStorage,
+    typename GQL::Projection::SortedRunFilter<2>::Widths,
+    GQL::Projection::IndexBuildStats*);
 template std::size_t write_btree_from_sorted_partitions<3>(
     const std::vector<std::string>&, const std::string&,
-    BPT::LeafFormat, BPT::GraphStorage);
+    BPT::LeafFormat, BPT::GraphStorage,
+    typename GQL::Projection::SortedRunFilter<3>::Widths,
+    GQL::Projection::IndexBuildStats*);
 
 }  // namespace GQL

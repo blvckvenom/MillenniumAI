@@ -1,0 +1,3 @@
+CALL graph_project('dd_on', 'Paper', 'CITES', {orientation: 'UNDIRECTED', indexSet: 'GNN_MINIMAL', deduplicateUndirected: true})
+YIELD graphName, relationshipCount
+RETURN graphName, relationshipCount

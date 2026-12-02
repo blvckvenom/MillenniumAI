@@ -63,6 +63,7 @@ add_library(mdb_gnn_core STATIC
     core/cuda_context.cc
     core/sparse_ops.cc
     core/feature_assembler.cc
+    core/torch_cache_release.cc
 
     # GNN Tensor Storage (independent from MDB tensors)
 
@@ -98,11 +99,16 @@ add_library(mdb_gnn_core STATIC
     projection/l1_hash_cache.cc
     projection/l2_compact_csr.cc
     projection/four_level_topology_store.cc
+    projection/topology_tier_counters.cc
     projection/symmetric_snapshot_builder.cc
 
     # Dynamic GPU-UVA sampling: pin the global topology CSR as a device-visible
     # substrate (cudaHostRegister). No-op without CUDA / without a GPU.
     projection/pinned_topology_view.cc
+
+    # Large sequential reads of one file range (O_DIRECT, buffered fallback),
+    # used to copy a whole sidecar section instead of faulting it in.
+    projection/sequential_range_read.cc
 
     # Phase 2: Offline Sampling Engine
     sampling/graph_sample.cc
@@ -139,6 +145,8 @@ add_library(mdb_gnn_core STATIC
     ${CMAKE_SOURCE_DIR}/src/query/procedure/builtin/gnn_hnsw_info_procedure.cc
     ${CMAKE_SOURCE_DIR}/src/query/procedure/builtin/gnn_hnsw_create_property_procedure.cc
     ${CMAKE_SOURCE_DIR}/src/query/procedure/builtin/gnn_hnsw_search_procedure.cc
+    ${CMAKE_SOURCE_DIR}/src/query/procedure/builtin/gnn_hnsw_scan_procedure.cc
+    ${CMAKE_SOURCE_DIR}/src/query/procedure/builtin/gnn_hnsw_seed.cc
 
     # Phase 3: Batch Materialization (L3 reorder + L4 packing)
     ${CMAKE_SOURCE_DIR}/src/query/procedure/builtin/gnn_materialize_batches_procedure.cc
@@ -311,6 +319,12 @@ if(BUILD_TESTING)
             INSTALL_RPATH "${CMAKE_SOURCE_DIR}/third_party/libtorch/lib"
         )
         add_test(NAME GnnStorageTests COMMAND test_gnn_storage)
+        # Same binary with the reorder's pass 1 reading the source in output
+        # order: every reordered row must still match its source row.
+        add_test(NAME GnnStorageReorderSeqOffTests COMMAND test_gnn_storage
+            --gtest_filter=FeatureMatrixTest.CreateReordered*)
+        set_tests_properties(GnnStorageReorderSeqOffTests PROPERTIES
+            ENVIRONMENT "MDB_GNN_REORDER_SEQUENTIAL_SOURCE=0")
 
         # PackedBatchStore tests (L4 per-batch packed features)
         add_executable(test_packed_batch_store
@@ -322,6 +336,11 @@ if(BUILD_TESTING)
             INSTALL_RPATH "${CMAKE_SOURCE_DIR}/third_party/libtorch/lib"
         )
         add_test(NAME PackedBatchStoreTests COMMAND test_packed_batch_store)
+        # Same binary with the partition scan reading the mapping as it is:
+        # every packed batch must hold the same bytes.
+        add_test(NAME PackedBatchStoreScanReleaseOffTests COMMAND test_packed_batch_store)
+        set_tests_properties(PackedBatchStoreScanReleaseOffTests PROPERTIES
+            ENVIRONMENT "MDB_GNN_SOURCE_SCAN_RELEASE=0")
 
         # MinHash Reorderer tests (L3 disk cache reordering)
         add_executable(test_minhash_reorderer
@@ -472,6 +491,93 @@ if(BUILD_TESTING)
             set_property(TEST BatchMaterializerTests PROPERTY
                 ENVIRONMENT "LSAN_OPTIONS=suppressions=${ASAN_SUPP_FILE}")
         endif()
+
+        # Same binary with the v2 assembly staged through a heap vector before
+        # the pinned copy: every round trip must still serve the exact features.
+        add_test(NAME FourLevelStoreDirectPinnedOffTests COMMAND test_four_level_store)
+        set(FLS_DIRECT_PINNED_OFF_ENV "MDB_GNN_DIRECT_PINNED_ASSEMBLY=0")
+        if(EXISTS "${ASAN_SUPP_FILE}")
+            list(APPEND FLS_DIRECT_PINNED_OFF_ENV
+                "LSAN_OPTIONS=suppressions=${ASAN_SUPP_FILE}")
+        endif()
+        set_tests_properties(FourLevelStoreDirectPinnedOffTests PROPERTIES
+            ENVIRONMENT "${FLS_DIRECT_PINNED_OFF_ENV}")
+
+        # Same binary with the addr-table gather off: every batch takes the
+        # legacy classification, and the round trips must still be exact.
+        add_test(NAME FourLevelStoreAddrGatherOffTests COMMAND test_four_level_store)
+        set(FLS_ADDR_GATHER_OFF_ENV "MDB_GNN_ADDR_TABLE_GATHER=0")
+        if(EXISTS "${ASAN_SUPP_FILE}")
+            list(APPEND FLS_ADDR_GATHER_OFF_ENV
+                "LSAN_OPTIONS=suppressions=${ASAN_SUPP_FILE}")
+        endif()
+        set_tests_properties(FourLevelStoreAddrGatherOffTests PROPERTIES
+            ENVIRONMENT "${FLS_ADDR_GATHER_OFF_ENV}")
+
+        # Same binary with the RowMapping index prewarm off and the worker-pool
+        # L4 packer, so the first find() on the fresh reordered mapping runs
+        # on several packer workers at once.
+        add_test(NAME FourLevelStorePrewarmOffTests COMMAND test_four_level_store
+            --gtest_filter=FourLevelStoreCoordTest.LoadBatchFeatures_S4WithReorder)
+        set(FLS_PREWARM_OFF_ENV "MDB_GNN_ROWMAP_PREWARM=0" "MDB_GNN_SLIM_PARTITIONED=0")
+        if(EXISTS "${ASAN_SUPP_FILE}")
+            list(APPEND FLS_PREWARM_OFF_ENV
+                "LSAN_OPTIONS=suppressions=${ASAN_SUPP_FILE}")
+        endif()
+        set_tests_properties(FourLevelStorePrewarmOffTests PROPERTIES
+            ENVIRONMENT "${FLS_PREWARM_OFF_ENV}")
+
+        # Same binary with the MinHash pass reading full samples, edges
+        # included: the permutation and the round trip must not change.
+        add_test(NAME FourLevelStoreMinhashEdgesOffTests COMMAND test_four_level_store
+            --gtest_filter=FourLevelStoreCoordTest.Build_ReorderPermutationIndependentOfEdgeSkip:FourLevelStoreCoordTest.LoadBatchFeatures_S4WithReorder)
+        set(FLS_MINHASH_EDGES_OFF_ENV "MDB_GNN_MINHASH_SKIP_EDGES=0")
+        if(EXISTS "${ASAN_SUPP_FILE}")
+            list(APPEND FLS_MINHASH_EDGES_OFF_ENV
+                "LSAN_OPTIONS=suppressions=${ASAN_SUPP_FILE}")
+        endif()
+        set_tests_properties(FourLevelStoreMinhashEdgesOffTests PROPERTIES
+            ENVIRONMENT "${FLS_MINHASH_EDGES_OFF_ENV}")
+
+        # Same binary with the cache filled in row order instead of by access
+        # frequency: the tier fill flips and the round trips stay exact.
+        add_test(NAME FourLevelStoreFrequencyTiersOffTests COMMAND test_four_level_store
+            --gtest_filter=FourLevelStoreCoordTest.Build_TierFillFollowsFrequencySwitch:FourLevelStoreCoordTest.LoadBatchFeatures_S4*)
+        set(FLS_FREQUENCY_TIERS_OFF_ENV "MDB_GNN_STORE_FREQUENCY_TIERS=0")
+        if(EXISTS "${ASAN_SUPP_FILE}")
+            list(APPEND FLS_FREQUENCY_TIERS_OFF_ENV
+                "LSAN_OPTIONS=suppressions=${ASAN_SUPP_FILE}")
+        endif()
+        set_tests_properties(FourLevelStoreFrequencyTiersOffTests PROPERTIES
+            ENVIRONMENT "${FLS_FREQUENCY_TIERS_OFF_ENV}")
+
+        # Same binary with the cache entries written in the caller's order
+        # instead of source row order: lookups must serve the same values.
+        add_test(NAME FourLevelStoreCacheOrderOffTests COMMAND test_four_level_store
+            --gtest_filter=*CpuCache_*:*GpuCache_*:*CacheFileOrderFollowsFillSwitch*:*S4*)
+        set(FLS_CACHE_ORDER_OFF_ENV "MDB_GNN_CACHE_FILL_ROW_ORDER=0")
+        if(EXISTS "${ASAN_SUPP_FILE}")
+            list(APPEND FLS_CACHE_ORDER_OFF_ENV
+                "LSAN_OPTIONS=suppressions=${ASAN_SUPP_FILE}")
+        endif()
+        set_tests_properties(FourLevelStoreCacheOrderOffTests PROPERTIES
+            ENVIRONMENT "${FLS_CACHE_ORDER_OFF_ENV}")
+
+        # Same binary with the three memory switches of the store build off:
+        # the cache files are gathered into one buffer, the source scans keep
+        # their mapping as it is, and what each phase frees early lives to the
+        # end with no heap trim between phases. The cache bytes and every round
+        # trip must not change.
+        add_test(NAME FourLevelStoreMemorySwitchesOffTests COMMAND test_four_level_store
+            --gtest_filter=*CpuCache_*:*GpuCache_*:*CacheFile*:*S4*)
+        set(FLS_MEMORY_OFF_ENV "MDB_GNN_CACHE_STREAMED_WRITE=0"
+            "MDB_GNN_SOURCE_SCAN_RELEASE=0" "MDB_GNN_STORE_PHASE_RELEASE=0")
+        if(EXISTS "${ASAN_SUPP_FILE}")
+            list(APPEND FLS_MEMORY_OFF_ENV
+                "LSAN_OPTIONS=suppressions=${ASAN_SUPP_FILE}")
+        endif()
+        set_tests_properties(FourLevelStoreMemorySwitchesOffTests PROPERTIES
+            ENVIRONMENT "${FLS_MEMORY_OFF_ENV}")
 
         # DirectIoReader tests (O_DIRECT + io_uring, with pread fallback)
         add_executable(test_direct_io
@@ -767,6 +873,21 @@ if(BUILD_TESTING)
             add_test(NAME EmbeddingWriterTests COMMAND test_embedding_writer)
             if(EXISTS "${ASAN_SUPP_FILE}")
                 set_property(TEST EmbeddingWriterTests PROPERTY
+                    ENVIRONMENT "LSAN_OPTIONS=suppressions=${ASAN_SUPP_FILE}")
+            endif()
+            # Same binary with the writer building its TopologyAccessor in the
+            # constructor: the switch is read once per process, so the other
+            # side of it needs a process of its own. A new test inherits no
+            # property from EmbeddingWriterTests, so its environment is set
+            # here; the suppression file is appended below because the eager
+            # build reaches the CUDA context, whose leak it covers.
+            add_test(NAME EmbeddingWriterEagerTopologyTests
+                COMMAND test_embedding_writer
+                    --gtest_filter=EmbeddingWriterTest.EagerTopologyOnlyWhenLazySwitchIsOff)
+            set_property(TEST EmbeddingWriterEagerTopologyTests PROPERTY
+                ENVIRONMENT "MDB_GNN_WRITER_LAZY_TOPOLOGY=0")
+            if(EXISTS "${ASAN_SUPP_FILE}")
+                set_property(TEST EmbeddingWriterEagerTopologyTests APPEND PROPERTY
                     ENVIRONMENT "LSAN_OPTIONS=suppressions=${ASAN_SUPP_FILE}")
             endif()
         endif()

@@ -6,6 +6,7 @@
 #include "query/parser/op/gql/op.h"
 
 namespace GQL {
+class Expr;
 
 class ExprPrinter : public ExprVisitor {
 public:
@@ -15,6 +16,11 @@ public:
     ExprPrinter(std::ostream& os) :
         os(os)
     { }
+
+    // Prints child, or a marker when it is empty. The initial plan of a query is
+    // printed before the query is checked, so it may still hold an expression the
+    // query builder left empty, and the query is refused right after.
+    void print_child(Expr* child);
 
     void visit(ExprOr&) override;
     void visit(ExprAnd&) override;

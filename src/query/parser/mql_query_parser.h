@@ -7,6 +7,7 @@
 #include "query/parser/grammar/mql/query_is_update_visitor.h"
 #include "query/parser/grammar/mql/query_visitor.h"
 #include "query/parser/op/mql/op.h"
+#include "query/plan_interruption.h"
 #include "query/rewriter/mql/op/check_var_names.h"
 #include "query/rewriter/mql/op/evaluate_constants.h"
 #include "query/rewriter/mql/op/push_where_properties.h"
@@ -66,9 +67,13 @@ public:
             res->accept_visitor(replace_parameters);
         }
 
+        // Each rewriting pass walks the whole plan, and before each one the
+        // query stops if it was interrupted.
+        PlanInterruption::check();
         EvaluateConstants evaluate_constants;
         res->accept_visitor(evaluate_constants);
 
+        PlanInterruption::check();
         CheckVarNames check_var_names;
         res->accept_visitor(check_var_names);
 
@@ -80,6 +85,7 @@ public:
         // OptimizeOptionalTree optimize_optional_tree;
         // res->accept_visitor(optimize_optional_tree);
 
+        PlanInterruption::check();
         PushWhereProperties push_where_properties;
         res->accept_visitor(push_where_properties);
 

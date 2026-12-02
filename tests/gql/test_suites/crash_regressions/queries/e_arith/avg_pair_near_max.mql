@@ -1,0 +1,2 @@
+MATCH (n:Pair)
+RETURN 'avg ' || CAST(AVG(n.v) AS STRING) AS a

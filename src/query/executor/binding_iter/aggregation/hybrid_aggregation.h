@@ -21,6 +21,10 @@ public:
         }
     };
 
+    // Bytes for the aggregate states of the groups kept in memory. Groups that
+    // do not fit go to the ordered group, so every group's states must fit.
+    static constexpr size_t BUFFER_SIZE = 1024 * 1024;
+
     HybridAggregation(
         std::unique_ptr<BindingIter> child,
         std::map<VarId, std::unique_ptr<Agg>>&& aggregations,

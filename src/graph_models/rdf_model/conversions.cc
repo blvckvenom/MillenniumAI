@@ -1079,7 +1079,7 @@ std::pair<std::string, std::string> Conversions::unpack_string_lang(ObjectId oid
         lang = str.substr(found+1);
         str = str.substr(0,found);
     } else {
-        lang = rdf_model.catalog.languages[lang_id];
+        lang = rdf_model.catalog.get_language(lang_id);
     }
     return std::make_pair(std::move(lang), std::move(str));
 }
@@ -1168,7 +1168,7 @@ std::pair<std::string, std::string> Conversions::unpack_string_datatype(ObjectId
         datatype = str.substr(found+1);
         str = str.substr(0,found);
     } else {
-        datatype = rdf_model.catalog.datatypes[datatype_id];
+        datatype = rdf_model.catalog.get_datatype(datatype_id);
     }
     return std::make_pair(std::move(datatype), std::move(str));
 }

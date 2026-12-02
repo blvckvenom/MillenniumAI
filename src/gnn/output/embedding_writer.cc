@@ -6,26 +6,37 @@
 #include "gnn/output/embedding_writer.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <iostream>
+#include <map>
 #include <memory>
+#include <mutex>
 #include <numeric>
+#include <optional>
 #include <random>
 #include <sstream>
 #include <stdexcept>
+#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
+
+#include <fcntl.h>
+#include <unistd.h>
 
 #include <torch/torch.h>
 
 #include "gnn/storage/feature_matrix.h"
 #include "graph_models/gql/projection/projection_catalog.h"
 #include "graph_models/gql/projection/projection_storage.h"
+#include "graph_models/gql/projection/topology_snapshot_reader.h"
 #include "graph_models/object_id.h"
 #include "misc/ablation_registry.h"
 #include "misc/available_ram.h"
@@ -55,6 +66,24 @@ EmbeddingWriter::EmbeddingWriter(
     , projection_storage_(projection_storage)
     , rng_(42)  // deterministic seed for reproducible inference
 {
+    // The TopologyAccessor is built on demand because nothing in the writer
+    // reads it, and its constructor is not free: it opens the CSR sidecar
+    // readers, whose staleness gate hashes both edge-index leaf files in
+    // full (tens of GiB on papers100M) unless an earlier open in this
+    // process already did. Turning MDB_GNN_WRITER_LAZY_TOPOLOGY off builds
+    // it here instead, at the point the writer used to, before write_all()
+    // and its coverage gate run, and leaves it unused, so the output does
+    // not change. Only that arm prints the timing line, which gives it the
+    // cost of starting a write directly.
+    static const bool lazy_topology = Ablation::flag("MDB_GNN_WRITER_LAZY_TOPOLOGY", true);
+    if (!lazy_topology) {
+        const auto t0 = std::chrono::steady_clock::now();
+        get_topology_();
+        const double ms = std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - t0).count();
+        std::cerr << "[EmbeddingWriter] TopologyAccessor built eagerly in "
+                  << static_cast<int>(ms) << " ms" << std::endl;
+    }
 }
 
 // =============================================================================
@@ -111,8 +140,9 @@ void EmbeddingWriter::check_all_coverage_fits_() const {
 
     // The estimate is deliberately generous: it charges the Phase B adjacency
     // cache in full even though build_adjacency_cache_() only ever runs when
-    // some node is missing an embedding, and it rounds every per-entry
-    // overhead up.  Refusing on a bare `required > mem_available` would put a
+    // some node is missing an embedding and MDB_GNN_WRITER_ADJ_CACHE is on,
+    // and it rounds every per-entry overhead up.  Refusing on a bare
+    // `required > mem_available` would put a
     // products-scale write (about 5.1 GB estimated, of which ~2.2 GB is that
     // possibly-unbuilt cache) one memory dip away from failing a run that
     // completes today.  Refuse only past a 2x margin: papers100M still clears
@@ -215,6 +245,11 @@ EmbeddingWriter::Result EmbeddingWriter::write_all() {
         auto write_end = std::chrono::steady_clock::now();
         result.write_ms = std::chrono::duration<double, std::milli>(
             write_end - write_start).count();
+    }
+
+    // --- Extra nodes: Phase B and C for a seeded draw of non-seed nodes ------
+    if (config_.coverage == Coverage::SEEDS && config_.extra_nodes > 0) {
+        write_extra_nodes_(emb_map, result);
     }
 
     return result;
@@ -486,7 +521,21 @@ GraphSample EmbeddingWriter::build_graph_sample(
     // Build the adjacency cache (directions selected by config_.orientation)
     // on first use. Subsequent chunks re-use the cached hash map so the
     // O(|E|) scan is amortised across Phase B.
-    if (!adj_cache_built_) {
+    //
+    // Turning MDB_GNN_WRITER_ADJ_CACHE off skips the map: every node then
+    // reads its neighbours with one B+Tree range query per direction. The
+    // lists hold the same pairs in the same order, so the sampled
+    // neighbourhoods do not change; what the switch isolates is the cost of
+    // a root-to-leaf descent per node against one sequential scan and the
+    // O(|E|) map. That holds on BTREE storage only: a CSR_HYBRID edge index
+    // has a directory without keys, so each lookup starts at the first leaf
+    // and reads every record ahead of the node, O(|E|) per node, so the off
+    // arm is only worth timing on BTREE projections. Read once per
+    // process: the branch below sits in the per-node loop.
+    // check_all_coverage_fits_() still charges the cache, so both settings
+    // refuse the same runs.
+    static const bool use_adj_cache = Ablation::flag("MDB_GNN_WRITER_ADJ_CACHE", true);
+    if (use_adj_cache && !adj_cache_built_) {
         build_adjacency_cache_();
     }
 
@@ -501,6 +550,11 @@ GraphSample EmbeddingWriter::build_graph_sample(
     std::vector<std::unordered_map<uint64_t, std::vector<std::pair<ObjectId, ObjectId>>>>
         sampled_edges(K);
 
+    // Neighbour list of the current node when the cache is off. Reused
+    // across nodes: `selected` below copies what it keeps before the next
+    // lookup refills it.
+    std::vector<AdjEntry> lookup_buf;
+
     // Sample layer by layer
     for (size_t k = 0; k < K; ++k) {
         uint64_t fanout = config_.fanouts[k];
@@ -512,8 +566,13 @@ GraphSample EmbeddingWriter::build_graph_sample(
             // performance path — see EmbeddingWriter::build_adjacency_cache_
             // for rationale). This replaces the per-call B+Tree range query,
             // which is O(page_tuples) under CSR_HYBRID v3 storage and
-            // dominates wall-clock time on arxiv-scale graphs.
-            const auto& cached = get_neighbors_cached_(node_id.id);
+            // dominates wall-clock time on arxiv-scale graphs. With the
+            // cache off, that range query is what runs here.
+            if (!use_adj_cache) {
+                lookup_neighbors_by_range(projection_storage_, config_.orientation,
+                                          node_id.id, lookup_buf);
+            }
+            const auto& cached = use_adj_cache ? get_neighbors_cached_(node_id.id) : lookup_buf;
             const size_t n = cached.size();
             if (n == 0) {
                 continue;
@@ -704,13 +763,8 @@ uint64_t EmbeddingWriter::resolve_property_key_id(
     return key_id_raw;
 }
 
-uint64_t EmbeddingWriter::write_to_projection(
-    const std::unordered_map<uint64_t, torch::Tensor>& emb_map)
+EmbeddingWriter::PropertyTarget EmbeddingWriter::prepare_property_write_()
 {
-    if (emb_map.empty()) {
-        return 0;
-    }
-
     // -------------------------------------------------------------------------
     // Step 1: Resolve (or allocate + register) the property key
     // -------------------------------------------------------------------------
@@ -743,121 +797,95 @@ uint64_t EmbeddingWriter::write_to_projection(
     // buffers have pending records (they don't; we use direct inserts).
     projection_storage_.flush();
 
-    // -------------------------------------------------------------------------
-    // Step 3: For each embedding, serialize -> TensorManager -> B+Tree insert
-    // -------------------------------------------------------------------------
+    return {key_oid, nkv_index, kvn_index};
+}
 
-    uint64_t written = 0;
+void EmbeddingWriter::write_property_record_(const PropertyTarget& target,
+                                             ObjectId              node_oid,
+                                             const char*           bytes,
+                                             size_t                num_bytes)
+{
+    // 3c. Store in TensorManager (deduplicates identical tensors)
+    uint64_t tensor_id = tensor_manager.get_or_create_id(bytes, num_bytes);
 
-    try {
-        for (const auto& [row_index, emb_tensor] : emb_map) {
-            // 3a. Get node ObjectId from RowMapping
-            ObjectId node_oid = row_mapping_.get(row_index);
-            if (node_oid.is_null()) {
-                // Defensive: skip invalid row indices
-                continue;
-            }
+    // 3d. Build tensor ObjectId (float extern)
+    ObjectId tensor_oid(ObjectId::MASK_TENSOR_FLOAT_EXTERN | tensor_id);
 
-            // 3b. Serialize embedding to contiguous float bytes
-            torch::Tensor emb_cpu = emb_tensor.cpu().contiguous().to(torch::kFloat32);
-            const auto* bytes = reinterpret_cast<const char*>(emb_cpu.data_ptr<float>());
-            size_t num_bytes = static_cast<size_t>(emb_cpu.numel()) * sizeof(float);
+    // 3e. Delete any existing records for this (node, key) BEFORE
+    //     inserting.  get_node_property() returns the first record in
+    //     the (node, key) range, so a leftover record from a previous
+    //     write (smaller tensor id sorts first) would shadow the new
+    //     value.  Property indexes are v1-mutable, so delete_record is
+    //     supported.  Stale values are collected first so the range
+    //     iterator is destroyed before the tree is mutated.
+    std::vector<uint64_t> stale_value_ids;
+    {
+        Record<3> min_record = { node_oid.id, target.key_oid.id, 0 };
+        Record<3> max_record = { node_oid.id, target.key_oid.id, UINT64_MAX };
 
-            // 3c. Store in TensorManager (deduplicates identical tensors)
-            uint64_t tensor_id = tensor_manager.get_or_create_id(bytes, num_bytes);
-
-            // 3d. Build tensor ObjectId (float extern)
-            ObjectId tensor_oid(ObjectId::MASK_TENSOR_FLOAT_EXTERN | tensor_id);
-
-            // 3e. Delete any existing records for this (node, key) BEFORE
-            //     inserting.  get_node_property() returns the first record in
-            //     the (node, key) range, so a leftover record from a previous
-            //     write (smaller tensor id sorts first) would shadow the new
-            //     value.  Property indexes are v1-mutable, so delete_record is
-            //     supported.  Stale values are collected first so the range
-            //     iterator is destroyed before the tree is mutated.
-            std::vector<uint64_t> stale_value_ids;
-            {
-                Record<3> min_record = { node_oid.id, key_oid.id, 0 };
-                Record<3> max_record = { node_oid.id, key_oid.id, UINT64_MAX };
-
-                bool interruption_requested = false;
-                auto iter = nkv_index->get_range(&interruption_requested,
-                                                 min_record, max_record);
-                const Record<3>* rec;
-                while ((rec = iter.next()) != nullptr) {
-                    stale_value_ids.push_back((*rec)[2]);
-                }
-            }
-            //     A record carrying exactly the value we are about to write is
-            //     not stale, it is already the target state.  Remember that so
-            //     the inserts below can tell "already present" (legitimate on
-            //     a re-run) apart from "refused", which is a defect.
-            bool already_present = false;
-            for (uint64_t stale_value_id : stale_value_ids) {
-                if (stale_value_id == tensor_oid.id) {
-                    already_present = true;
-                    continue;  // identical record; the insert below is a no-op
-                }
-                Record<3> stale_nkv = { node_oid.id, key_oid.id, stale_value_id };
-                nkv_index->delete_record(stale_nkv);
-
-                Record<3> stale_kvn = { key_oid.id, stale_value_id, node_oid.id };
-                kvn_index->delete_record(stale_kvn);
-            }
-
-            // 3f. Insert into both B+Tree property indexes, back-to-back so a
-            //     failure leaves at most the FINAL (node, key) pair ragged
-            //     (nkv inserted, kvn not).  The delete-before-insert pass in
-            //     3e repairs such a pair on re-run.
-            //     Primary: (node_id, key_id, value_id) -- for node property lookups
-            Record<3> nkv_record;
-            nkv_record[0] = node_oid.id;
-            nkv_record[1] = key_oid.id;
-            nkv_record[2] = tensor_oid.id;
-            const bool nkv_inserted = nkv_index->insert(nkv_record);
-
-            //     Auxiliary: (key_id, value_id, node_id) -- for property -> node lookups
-            Record<3> kvn_record;
-            kvn_record[0] = key_oid.id;
-            kvn_record[1] = tensor_oid.id;
-            kvn_record[2] = node_oid.id;
-            const bool kvn_inserted = kvn_index->insert(kvn_record);
-
-            //     BPlusTree::insert returns false only when the identical
-            //     record was already in the tree.  After the pass above that
-            //     can be true only for the record we deliberately kept, so any
-            //     other refusal is a write that did NOT happen -- surface it
-            //     instead of counting it.  `written` is the value reported as
-            //     nodesWritten, and it must never exceed what is on disk.
-            if ((!nkv_inserted || !kvn_inserted) && !already_present) {
-                throw std::runtime_error(
-                    "property record refused by the index for node "
-                    + std::to_string(node_oid.id)
-                    + " (node_key_value inserted="
-                    + (nkv_inserted ? "true" : "false")
-                    + ", key_value_node inserted="
-                    + (kvn_inserted ? "true" : "false") + ")");
-            }
-
-            ++written;
+        bool interruption_requested = false;
+        auto iter = target.nkv->get_range(&interruption_requested,
+                                         min_record, max_record);
+        const Record<3>* rec;
+        while ((rec = iter.next()) != nullptr) {
+            stale_value_ids.push_back((*rec)[2]);
         }
-    } catch (const std::exception& e) {
-        // Persist the records inserted before the failure so the on-disk
-        // B+Trees match the already-saved catalog, then surface the partial
-        // progress so the user knows a re-run is needed (re-runs are
-        // self-healing via the 3e upsert).
-        try {
-            projection_storage_.flush();
-        } catch (...) {
-            // keep the original error — it names the actionable failure
+    }
+    //     A record carrying exactly the value we are about to write is
+    //     not stale, it is already the target state.  Remember that so
+    //     the inserts below can tell "already present" (legitimate on
+    //     a re-run) apart from "refused", which is a defect.
+    bool already_present = false;
+    for (uint64_t stale_value_id : stale_value_ids) {
+        if (stale_value_id == tensor_oid.id) {
+            already_present = true;
+            continue;  // identical record; the insert below is a no-op
         }
-        throw std::runtime_error(
-            "EmbeddingWriter::write_to_projection: failed after writing "
-            + std::to_string(written) + " of "
-            + std::to_string(emb_map.size()) + " embeddings: " + e.what());
+        Record<3> stale_nkv = { node_oid.id, target.key_oid.id, stale_value_id };
+        target.nkv->delete_record(stale_nkv);
+
+        Record<3> stale_kvn = { target.key_oid.id, stale_value_id, node_oid.id };
+        target.kvn->delete_record(stale_kvn);
     }
 
+    // 3f. Insert into both B+Tree property indexes, back-to-back so a
+    //     failure leaves at most the FINAL (node, key) pair ragged
+    //     (nkv inserted, kvn not).  The delete-before-insert pass in
+    //     3e repairs such a pair on re-run.
+    //     Primary: (node_id, key_id, value_id) -- for node property lookups
+    Record<3> nkv_record;
+    nkv_record[0] = node_oid.id;
+    nkv_record[1] = target.key_oid.id;
+    nkv_record[2] = tensor_oid.id;
+    const bool nkv_inserted = target.nkv->insert(nkv_record);
+
+    //     Auxiliary: (key_id, value_id, node_id) -- for property -> node lookups
+    Record<3> kvn_record;
+    kvn_record[0] = target.key_oid.id;
+    kvn_record[1] = tensor_oid.id;
+    kvn_record[2] = node_oid.id;
+    const bool kvn_inserted = target.kvn->insert(kvn_record);
+
+    //     BPlusTree::insert returns false only when the identical
+    //     record was already in the tree.  After the pass above that
+    //     can be true only for the record we deliberately kept, so any
+    //     other refusal is a write that did NOT happen -- surface it
+    //     instead of counting it.  `written` is the value reported as
+    //     nodesWritten, and it must never exceed what is on disk.
+    if ((!nkv_inserted || !kvn_inserted) && !already_present) {
+        throw std::runtime_error(
+            "property record refused by the index for node "
+            + std::to_string(node_oid.id)
+            + " (node_key_value inserted="
+            + (nkv_inserted ? "true" : "false")
+            + ", key_value_node inserted="
+            + (kvn_inserted ? "true" : "false") + ")");
+    }
+}
+
+void EmbeddingWriter::finish_property_write_(const PropertyTarget& target,
+                                             uint64_t              written)
+{
     // -------------------------------------------------------------------------
     // Step 4: Persist catalog with new key mapping
     //
@@ -899,8 +927,8 @@ uint64_t EmbeddingWriter::write_to_projection(
     {
         std::ostringstream nkv_report;
         std::ostringstream kvn_report;
-        const bool nkv_sane = nkv_index->check(nkv_report);
-        const bool kvn_sane = kvn_index->check(kvn_report);
+        const bool nkv_sane = target.nkv->check(nkv_report);
+        const bool kvn_sane = target.kvn->check(kvn_report);
 
         if (!nkv_sane || !kvn_sane) {
             throw std::runtime_error(
@@ -915,6 +943,61 @@ uint64_t EmbeddingWriter::write_to_projection(
                 + (kvn_sane ? std::string("ok") : kvn_report.str()));
         }
     }
+}
+
+uint64_t EmbeddingWriter::write_to_projection(
+    const std::unordered_map<uint64_t, torch::Tensor>& emb_map)
+{
+    if (emb_map.empty()) {
+        return 0;
+    }
+
+    // Steps 1 and 2: the key and the property indexes.
+    const PropertyTarget target = prepare_property_write_();
+
+    // -------------------------------------------------------------------------
+    // Step 3: For each embedding, serialize -> TensorManager -> B+Tree insert
+    // -------------------------------------------------------------------------
+
+    uint64_t written = 0;
+
+    try {
+        for (const auto& [row_index, emb_tensor] : emb_map) {
+            // 3a. Get node ObjectId from RowMapping
+            ObjectId node_oid = row_mapping_.get(row_index);
+            if (node_oid.is_null()) {
+                // Defensive: skip invalid row indices
+                continue;
+            }
+
+            // 3b. Serialize embedding to contiguous float bytes
+            torch::Tensor emb_cpu = emb_tensor.cpu().contiguous().to(torch::kFloat32);
+            const auto* bytes = reinterpret_cast<const char*>(emb_cpu.data_ptr<float>());
+            size_t num_bytes = static_cast<size_t>(emb_cpu.numel()) * sizeof(float);
+
+            // 3c to 3f.
+            write_property_record_(target, node_oid, bytes, num_bytes);
+
+            ++written;
+        }
+    } catch (const std::exception& e) {
+        // Persist the records inserted before the failure so the on-disk
+        // B+Trees match the already-saved catalog, then surface the partial
+        // progress so the user knows a re-run is needed (re-runs are
+        // self-healing via the 3e upsert).
+        try {
+            projection_storage_.flush();
+        } catch (...) {
+            // keep the original error — it names the actionable failure
+        }
+        throw std::runtime_error(
+            "EmbeddingWriter::write_to_projection: failed after writing "
+            + std::to_string(written) + " of "
+            + std::to_string(emb_map.size()) + " embeddings: " + e.what());
+    }
+
+    // Steps 4 and 5: persist the catalog and check both indexes.
+    finish_property_write_(target, written);
 
     return written;
 }
@@ -1015,6 +1098,712 @@ EmbeddingWriter::get_neighbors_cached_(uint64_t node_id) const
         return adj_empty_sentinel_;
     }
     return it->second;
+}
+
+void EmbeddingWriter::lookup_neighbors_by_range(GQL::ProjectionStorage& storage,
+                                                EdgeOrientation         orientation,
+                                                uint64_t                node_id,
+                                                std::vector<AdjEntry>&  out)
+{
+    out.clear();
+
+    auto scan = [&](BPlusTree<3>* index) {
+        if (!index) return;
+        Record<3> min_record = {node_id, 0, 0};
+        Record<3> max_record = {node_id, UINT64_MAX, UINT64_MAX};
+        bool interruption_requested = false;
+        auto it = index->get_range(&interruption_requested,
+                                   min_record, max_record);
+        const Record<3>* rec;
+        while ((rec = it.next()) != nullptr) {
+            // Under CSR_HYBRID the edge directory holds no keys, so the range
+            // starts at the first leaf and yields every record that sorts
+            // before this node's; they satisfy the bound check against max
+            // but are not this node's edges.
+            if (std::get<0>(*rec) != node_id) {
+                continue;
+            }
+            out.push_back({std::get<1>(*rec), std::get<2>(*rec)});
+        }
+    };
+
+    // Same directions, in the same order, as build_adjacency_cache_(): the
+    // forward records before the reverse ones, so each list matches the
+    // cache entry for this node pair by pair.
+    if (orientation == EdgeOrientation::NATURAL
+        || orientation == EdgeOrientation::UNDIRECTED)
+    {
+        scan(storage.get_from_to_edge_index());
+    }
+    if (orientation == EdgeOrientation::REVERSE
+        || orientation == EdgeOrientation::UNDIRECTED)
+    {
+        scan(storage.get_to_from_edge_index());
+    }
+}
+
+// =============================================================================
+// Extra nodes: a seeded draw of non-seed nodes, inferred and written after
+// the seeds (Coverage::SEEDS with extra_nodes > 0)
+// =============================================================================
+
+namespace {
+
+// splitmix64 (Steele, Lea and Flood, "Fast splittable pseudorandom number
+// generators", OOPSLA 2014): one 64-bit state, advanced by a Weyl constant
+// and finalised by two xor-shift-multiply rounds. It is cheap to seed, which
+// matters because the extra-node sampler starts one stream per expanded node.
+inline uint64_t splitmix64_next(uint64_t& state) {
+    uint64_t z = (state += 0x9E3779B97F4A7C15ULL);
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+    return z ^ (z >> 31);
+}
+
+inline uint64_t mix64(uint64_t x) {
+    return splitmix64_next(x);
+}
+
+// A value in [0, range) from 64 random bits by the multiply-shift reduction.
+// Its bias is below range / 2^64, far under anything a fanout of a few dozen
+// draws can show.
+inline uint64_t bounded(uint64_t bits, uint64_t range) {
+    return static_cast<uint64_t>(
+        (static_cast<unsigned __int128>(bits) * range) >> 64);
+}
+
+// Neighbours from topology_sym.csr, the merged undirected sidecar the GPU
+// sampler reads, indexed by the node's bare value as its ROW_PTR is. Every
+// method is const on the reader, so one reader serves every worker.
+class SymCsrNeighbors final : public EmbeddingWriter::NeighborSource {
+public:
+    explicit SymCsrNeighbors(const GQL::Projection::TopologySnapshotReader& reader)
+        : reader_(reader)
+        , narrow_(reader.id_width() == 4)
+        , has_eids_(reader.has_edge_ids())
+        , dst_tag_(static_cast<uint64_t>(reader.dst_type_tag()) << 56)
+        , edge_tag_(static_cast<uint64_t>(reader.edge_type_tag()) << 56)
+    { }
+
+    uint64_t degree(uint64_t node_id) override {
+        const uint64_t v = node_id & ObjectId::VALUE_MASK;
+        return v < reader_.num_nodes() ? reader_.degree(v) : 0;
+    }
+
+    // The symmetric bake stores tag-less ordinals with a zero dst tag in its
+    // header, so a neighbour without a type tag takes the tag of the node it
+    // was reached from: both ends of a projection edge are projection nodes,
+    // which the row mapping keys by their full ObjectId.
+    EmbeddingWriter::AdjEntry at(uint64_t node_id, uint64_t j) override {
+        const uint64_t v = node_id & ObjectId::VALUE_MASK;
+        uint64_t dst;
+        uint64_t eid = 0;
+        if (narrow_) {
+            dst = dst_tag_ | reader_.col_idx32_row(v)[j];
+            if (has_eids_) eid = edge_tag_ | reader_.edge_ids32_row(v)[j];
+        } else {
+            dst = reader_.neighbors(v)[j];
+            if (has_eids_) eid = reader_.edge_ids(v)[j];
+        }
+        if ((dst & ObjectId::TYPE_MASK) == 0) {
+            dst |= node_id & ObjectId::TYPE_MASK;
+        }
+        return {dst, eid};
+    }
+
+private:
+    const GQL::Projection::TopologySnapshotReader& reader_;
+    const bool     narrow_;
+    const bool     has_eids_;
+    const uint64_t dst_tag_;
+    const uint64_t edge_tag_;
+};
+
+// Neighbours from the edge B+Trees, one range query per node and direction,
+// the lists lookup_neighbors_by_range() returns. The last list is kept, since
+// the sampler asks for the degree and then for a few entries of one node.
+class BptNeighbors final : public EmbeddingWriter::NeighborSource {
+public:
+    BptNeighbors(GQL::ProjectionStorage& storage, EdgeOrientation orientation)
+        : storage_(storage), orientation_(orientation) { }
+
+    uint64_t degree(uint64_t node_id) override {
+        load_(node_id);
+        return buf_.size();
+    }
+
+    EmbeddingWriter::AdjEntry at(uint64_t node_id, uint64_t j) override {
+        load_(node_id);
+        return buf_[j];
+    }
+
+private:
+    void load_(uint64_t node_id) {
+        if (!loaded_ || node_id != node_) {
+            EmbeddingWriter::lookup_neighbors_by_range(storage_, orientation_, node_id, buf_);
+            node_   = node_id;
+            loaded_ = true;
+        }
+    }
+
+    GQL::ProjectionStorage&                storage_;
+    EdgeOrientation                        orientation_;
+    std::vector<EmbeddingWriter::AdjEntry> buf_;
+    uint64_t                               node_   = 0;
+    bool                                   loaded_ = false;
+};
+
+// written_ids.npy and written_embeddings.npy, sized up front and filled by
+// row with pwrite, so rows can arrive in any order and the files hold the
+// same bytes whatever the order was.
+class WrittenExport {
+public:
+    WrittenExport(const std::filesystem::path& dir, uint64_t rows, uint64_t dim)
+        : rows_(rows), dim_(dim)
+    {
+        std::filesystem::create_directories(dir);
+        ids_fd_ = open_(dir / "written_ids.npy", "<u8", "(" + std::to_string(rows) + ",)",
+                        rows * sizeof(uint64_t), ids_off_);
+        emb_fd_ = open_(dir / "written_embeddings.npy", "<f4",
+                        "(" + std::to_string(rows) + ", " + std::to_string(dim) + ")",
+                        rows * dim * sizeof(float), emb_off_);
+    }
+
+    ~WrittenExport() {
+        if (ids_fd_ >= 0) ::close(ids_fd_);
+        if (emb_fd_ >= 0) ::close(emb_fd_);
+    }
+
+    WrittenExport(const WrittenExport&) = delete;
+    WrittenExport& operator=(const WrittenExport&) = delete;
+
+    void put(uint64_t row, uint64_t node_value, const float* emb) {
+        if (row >= rows_) {
+            throw std::out_of_range("EmbeddingWriter export: row " + std::to_string(row)
+                                    + " past " + std::to_string(rows_));
+        }
+        write_all_(ids_fd_, &node_value, sizeof(uint64_t), ids_off_ + row * sizeof(uint64_t));
+        write_all_(emb_fd_, emb, dim_ * sizeof(float), emb_off_ + row * dim_ * sizeof(float));
+    }
+
+    void finish() {
+        for (int fd : {ids_fd_, emb_fd_}) {
+            if (::fsync(fd) != 0) {
+                throw std::runtime_error("EmbeddingWriter export: fsync failed");
+            }
+        }
+    }
+
+private:
+    // The NPY 1.0 layout: magic, version, a little-endian uint16 header
+    // length, and a header dict padded with spaces and ended by a newline so
+    // that the data starts on a multiple of 64 bytes.
+    static int open_(const std::filesystem::path& path, const std::string& descr,
+                     const std::string& shape, uint64_t data_bytes, uint64_t& data_off)
+    {
+        std::string dict = "{'descr': '" + descr + "', 'fortran_order': False, 'shape': "
+                         + shape + ", }";
+        const size_t pre = 10;
+        size_t total = pre + dict.size() + 1;
+        const size_t pad = (64 - total % 64) % 64;
+        dict.append(pad, ' ');
+        dict.push_back('\n');
+        std::string header("\x93NUMPY\x01\x00", 8);
+        const uint16_t hlen = static_cast<uint16_t>(dict.size());
+        header.push_back(static_cast<char>(hlen & 0xFF));
+        header.push_back(static_cast<char>(hlen >> 8));
+        header += dict;
+        data_off = header.size();
+
+        const int fd = ::open(path.c_str(), O_CREAT | O_TRUNC | O_RDWR, 0644);
+        if (fd < 0) {
+            throw std::runtime_error("EmbeddingWriter export: cannot create " + path.string());
+        }
+        write_all_(fd, header.data(), header.size(), 0);
+        if (::ftruncate(fd, static_cast<off_t>(data_off + data_bytes)) != 0) {
+            ::close(fd);
+            throw std::runtime_error("EmbeddingWriter export: cannot size " + path.string());
+        }
+        return fd;
+    }
+
+    static void write_all_(int fd, const void* data, size_t n, uint64_t off) {
+        const char* p = static_cast<const char*>(data);
+        while (n > 0) {
+            const ssize_t w = ::pwrite(fd, p, n, static_cast<off_t>(off));
+            if (w <= 0) {
+                throw std::runtime_error("EmbeddingWriter export: pwrite failed");
+            }
+            p   += w;
+            n   -= static_cast<size_t>(w);
+            off += static_cast<uint64_t>(w);
+        }
+    }
+
+    uint64_t rows_;
+    uint64_t dim_;
+    int      ids_fd_ = -1;
+    int      emb_fd_ = -1;
+    uint64_t ids_off_ = 0;
+    uint64_t emb_off_ = 0;
+};
+
+} // namespace
+
+std::vector<uint64_t> EmbeddingWriter::select_extra_rows(uint64_t                     num_rows,
+                                                         const std::vector<uint64_t>& seed_rows,
+                                                         uint64_t                     count,
+                                                         uint64_t                     seed)
+{
+    std::vector<bool> is_seed(num_rows, false);
+    for (uint64_t r : seed_rows) {
+        if (r < num_rows) {
+            is_seed[r] = true;
+        }
+    }
+
+    // The pool holds row indices; 32 bits cover every projection below four
+    // billion rows and halve the pool's memory (438 MB on papers100M).
+    auto draw = [&](auto zero) {
+        using Row = decltype(zero);
+        std::vector<Row> pool;
+        pool.reserve(num_rows);
+        for (uint64_t r = 0; r < num_rows; ++r) {
+            if (!is_seed[r]) {
+                pool.push_back(static_cast<Row>(r));
+            }
+        }
+        if (count > pool.size()) {
+            throw std::invalid_argument(
+                "extraNodes asks for " + std::to_string(count) + " nodes but the projection has "
+                + std::to_string(pool.size()) + " non-seed nodes");
+        }
+        std::mt19937_64 rng(seed);
+        const uint64_t n = pool.size();
+        for (uint64_t i = 0; i < count; ++i) {
+            std::uniform_int_distribution<uint64_t> dist(i, n - 1);
+            std::swap(pool[i], pool[dist(rng)]);
+        }
+        std::vector<uint64_t> out(pool.begin(), pool.begin() + static_cast<std::ptrdiff_t>(count));
+        std::sort(out.begin(), out.end());
+        return out;
+    };
+
+    if (num_rows <= (uint64_t{1} << 32)) {
+        return draw(uint32_t{0});
+    }
+    return draw(uint64_t{0});
+}
+
+uint64_t EmbeddingWriter::keyed_stream_seed(uint64_t seed, uint64_t layer, uint64_t node_id)
+{
+    return mix64(mix64(mix64(seed) ^ layer) ^ node_id);
+}
+
+void EmbeddingWriter::keyed_choose(uint64_t n, uint64_t f, uint64_t stream_seed,
+                                   std::vector<uint64_t>& out)
+{
+    out.clear();
+    if (f >= n) {
+        for (uint64_t i = 0; i < n; ++i) {
+            out.push_back(i);
+        }
+        return;
+    }
+    // Floyd's algorithm: for j from n - f to n - 1, draw t in [0, j] and keep
+    // t, or j when t was already kept. Every f-subset comes out with the same
+    // probability, and it needs f draws and no array of size n, which a hub
+    // with a long list would otherwise cost on every expansion.
+    uint64_t state = stream_seed;
+    for (uint64_t j = n - f; j < n; ++j) {
+        const uint64_t t = bounded(splitmix64_next(state), j + 1);
+        if (std::find(out.begin(), out.end(), t) == out.end()) {
+            out.push_back(t);
+        } else {
+            out.push_back(j);
+        }
+    }
+}
+
+GraphSample EmbeddingWriter::build_keyed_sample(const std::vector<ObjectId>& seeds,
+                                                uint64_t                     batch_id,
+                                                const std::vector<uint64_t>& fanouts,
+                                                uint64_t                     seed,
+                                                NeighborSource&              source)
+{
+    GraphSample sample;
+    sample.batch_id = batch_id;
+    sample.split    = SplitType::TRAIN;  // irrelevant for inference
+
+    if (seeds.empty() || fanouts.empty()) {
+        sample.nodes_per_layer.push_back(seeds);
+        return sample;
+    }
+
+    const size_t K = fanouts.size();
+    sample.nodes_per_layer.resize(K + 1);
+    sample.nodes_per_layer[0] = seeds;
+    sample.edges_per_layer.resize(K);
+
+    std::vector<uint64_t> picks;
+    for (size_t k = 0; k < K; ++k) {
+        const auto& current = sample.nodes_per_layer[k];
+        auto&       next    = sample.nodes_per_layer[k + 1];
+        auto&       edges   = sample.edges_per_layer[k];
+        // Layer k+1 lists its nodes in the order they are first drawn, and
+        // edges_per_layer[k] goes from that layer (src) to layer k (dst), as
+        // build_graph_sample() lays them out.
+        std::unordered_map<uint64_t, int32_t> next_index;
+
+        for (size_t d = 0; d < current.size(); ++d) {
+            const uint64_t u = current[d].id;
+            const uint64_t n = source.degree(u);
+            if (n == 0) {
+                continue;
+            }
+            keyed_choose(n, fanouts[k], keyed_stream_seed(seed, k, u), picks);
+            for (uint64_t p : picks) {
+                const AdjEntry e = source.at(u, p);
+                auto [it, inserted] = next_index.emplace(e.node_id, static_cast<int32_t>(next.size()));
+                if (inserted) {
+                    next.emplace_back(e.node_id);
+                }
+                edges.src_indices.push_back(it->second);
+                edges.dst_indices.push_back(static_cast<int32_t>(d));
+                edges.edge_ids.emplace_back(e.edge_id);
+            }
+        }
+    }
+
+    sample.rebuild_unique_nodes();
+    return sample;
+}
+
+void EmbeddingWriter::write_extra_nodes_(
+    const std::unordered_map<uint64_t, torch::Tensor>& seed_map,
+    Result& result)
+{
+    using clock = std::chrono::steady_clock;
+    using ms    = std::chrono::duration<double, std::milli>;
+    const auto t_start = clock::now();
+
+    if (config_.fanouts.empty()) {
+        throw std::runtime_error(
+            "EmbeddingWriter: extraNodes needs the sample's fanouts to infer the extra nodes");
+    }
+
+    // --- Which nodes ----------------------------------------------------------
+    std::vector<uint64_t> seed_rows;
+    seed_rows.reserve(seed_map.size());
+    for (const auto& kv : seed_map) {
+        seed_rows.push_back(kv.first);
+    }
+    std::sort(seed_rows.begin(), seed_rows.end());
+    const std::vector<uint64_t> extra =
+        select_extra_rows(row_mapping_.size(), seed_rows, config_.extra_nodes,
+                          config_.extra_nodes_seed);
+
+    const uint64_t dim = static_cast<uint64_t>(model_.config().hidden_dim);
+    const uint64_t num_seeds = seed_rows.size();
+
+    std::unique_ptr<WrittenExport> exporter;
+    const auto t_seed_export = clock::now();
+    if (!config_.export_dir.empty()) {
+        exporter = std::make_unique<WrittenExport>(config_.export_dir, num_seeds + extra.size(), dim);
+        for (uint64_t i = 0; i < num_seeds; ++i) {
+            torch::Tensor e = seed_map.at(seed_rows[i]).cpu().contiguous().to(torch::kFloat32);
+            exporter->put(i, row_mapping_.get(seed_rows[i]).get_value(), e.data_ptr<float>());
+        }
+    }
+    const double seed_export_ms = ms(clock::now() - t_seed_export).count();
+
+    // --- Where the neighbours come from --------------------------------------
+    // The symmetric sidecar is what the training sample was drawn from on the
+    // GPU, and an mmap that any thread can read. Without it the edge B+Trees
+    // answer, and only on this thread: their pages go through the buffer
+    // manager, whose use from worker threads this path has not been shown to
+    // be safe for.
+    auto reader = GQL::Projection::TopologySnapshotReader::open_symmetric(
+        projection_storage_.get_projection_dir());
+    const bool use_csr = reader.has_data() && config_.orientation == EdgeOrientation::UNDIRECTED;
+    const uint64_t threads = use_csr ? std::max<uint64_t>(1, config_.inference_threads) : 0;
+    const uint64_t chunk = config_.batch_size > 0 ? config_.batch_size : 512;
+    const uint64_t total_chunks = (extra.size() + chunk - 1) / chunk;
+
+    std::cerr << "[EmbeddingWriter] extra nodes: " << extra.size() << " drawn with seed "
+              << config_.extra_nodes_seed << " from " << (row_mapping_.size() - num_seeds)
+              << " non-seed nodes, " << total_chunks << " chunks of " << chunk << ", "
+              << (use_csr ? std::to_string(threads) + " threads, neighbours from topology_sym.csr"
+                          : std::string("calling thread, neighbours from the edge B+Trees"))
+              << std::endl;
+
+    // --- Where the features come from ----------------------------------------
+    FeatureMatrix fm = FeatureMatrix::open(config_.feature_matrix_path);
+    std::optional<FeatureMatrix> fm_reordered;
+    std::optional<RowMapping>    rm_reordered;
+    if (config_.extra_reordered_features) {
+        const auto dir  = config_.feature_matrix_path.parent_path();
+        const auto stem = config_.feature_matrix_path.stem().string();
+        const auto rf   = dir / (stem + "_reordered.fmat");
+        const auto rr   = dir / (stem + "_reordered.rmap");
+        if (std::filesystem::exists(rf) && std::filesystem::exists(rr)) {
+            fm_reordered.emplace(FeatureMatrix::open(rf));
+            rm_reordered.emplace(RowMapping::open(rr));
+            // The copy is only usable if it holds the same rows: check the
+            // sizes and a spread of nodes against the base matrix.
+            bool same = fm_reordered->num_rows() == fm.num_rows()
+                     && fm_reordered->num_cols() == fm.num_cols()
+                     && fm_reordered->dtype() == fm.dtype()
+                     && rm_reordered->size() == row_mapping_.size();
+            const uint64_t probes = std::min<uint64_t>(256, row_mapping_.size());
+            for (uint64_t i = 0; same && i < probes; ++i) {
+                const uint64_t row = i * (row_mapping_.size() / probes);
+                const auto other = rm_reordered->find(row_mapping_.get(row));
+                same = other.has_value()
+                    && std::memcmp(fm.row(row), fm_reordered->row(*other), fm.row_bytes()) == 0;
+            }
+            if (!same) {
+                std::cerr << "[EmbeddingWriter] " << rf.string()
+                          << " does not hold the rows of the base matrix; using the base matrix"
+                          << std::endl;
+                fm_reordered.reset();
+                rm_reordered.reset();
+            }
+        }
+    }
+    FeatureMatrix&    gather_fm = fm_reordered ? *fm_reordered : fm;
+    const RowMapping& gather_rm = rm_reordered ? *rm_reordered : row_mapping_;
+    gather_fm.advise_random_rows();
+    std::cerr << "[EmbeddingWriter] extra-node features from " << gather_fm.path().string()
+              << std::endl;
+
+    torch::Device device(torch::kCPU);
+    if (!model_.parameters().empty()) {
+        device = model_.parameters().begin()->device();
+    }
+    model_.eval();
+    torch::NoGradGuard no_grad;
+
+    const PropertyTarget target = prepare_property_write_();
+    double   write_ms  = 0.0;
+    double   export_ms = seed_export_ms;
+    uint64_t written   = 0;
+
+    auto chunk_seeds = [&](uint64_t c) {
+        std::vector<ObjectId> oids;
+        const uint64_t b = c * chunk;
+        const uint64_t e = std::min<uint64_t>(b + chunk, extra.size());
+        oids.reserve(e - b);
+        for (uint64_t i = b; i < e; ++i) {
+            oids.push_back(row_mapping_.get(extra[i]));
+        }
+        return oids;
+    };
+
+    // Forward pass of one chunk, then its records and its export rows. The
+    // embeddings come back in seed order, row i for extra[c * chunk + i].
+    auto consume = [&](uint64_t c, MiniBatch& mini) {
+        if (!device.is_cpu()) {
+            mini.features = mini.features.to(device);
+            for (auto& ei : mini.edge_indices) ei = ei.to(device);
+            for (auto& ai : mini.active_indices_per_layer) ai = ai.to(device);
+        }
+        torch::Tensor emb = model_.get_embeddings(
+            mini.features, mini.edge_indices, mini.active_sizes_per_layer);
+        emb = emb.cpu().contiguous().to(torch::kFloat32);
+        const float* data = emb.data_ptr<float>();
+        const uint64_t b = c * chunk;
+        const uint64_t n = static_cast<uint64_t>(emb.size(0));
+        for (uint64_t i = 0; i < n; ++i) {
+            const uint64_t row = extra[b + i];
+            const ObjectId node_oid = row_mapping_.get(row);
+            const float* v = data + i * dim;
+            const auto tw = clock::now();
+            write_property_record_(target, node_oid, reinterpret_cast<const char*>(v),
+                                   dim * sizeof(float));
+            const auto te = clock::now();
+            write_ms += ms(te - tw).count();
+            if (exporter) {
+                exporter->put(num_seeds + b + i, node_oid.get_value(), v);
+                export_ms += ms(clock::now() - te).count();
+            }
+            ++written;
+        }
+    };
+
+    auto progress = [&, last_pct = -1](uint64_t done) mutable {
+        const int pct = static_cast<int>(100 * done / std::max<uint64_t>(1, total_chunks));
+        if (pct / 5 != last_pct / 5 || done == total_chunks) {
+            last_pct = pct;
+            const double el = ms(clock::now() - t_start).count() / 1000.0;
+            std::cerr << "[EmbeddingWriter] extra chunk " << done << "/" << total_chunks
+                      << " (" << pct << "%) elapsed=" << static_cast<int>(el) << "s"
+                      << std::endl;
+        }
+    };
+
+    const uint64_t base_batch_id = catalog_.total_batches;
+
+    // What the chunks cost, for the closing line: neighbour lists read (the
+    // nodes expanded at every hop), feature rows gathered, and the CPU time
+    // of sampling and of gathering, summed over the threads that did them.
+    std::atomic<uint64_t> expanded{0}, rows{0}, sample_ns{0}, gather_ns{0};
+    auto build_chunk = [&](uint64_t c, NeighborSource& source, BatchAssembler& assembler) {
+        const auto t0 = clock::now();
+        GraphSample s = build_keyed_sample(chunk_seeds(c), base_batch_id + c,
+                                           config_.fanouts, config_.extra_nodes_seed, source);
+        const auto t1 = clock::now();
+        MiniBatch mini = assembler.assemble_from_sample(s);
+        const auto t2 = clock::now();
+        uint64_t e = 0;
+        for (size_t k = 0; k + 1 < s.nodes_per_layer.size(); ++k) e += s.nodes_per_layer[k].size();
+        expanded  += e;
+        rows      += s.all_unique_nodes.size();
+        sample_ns += static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count());
+        gather_ns += static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(t2 - t1).count());
+        return mini;
+    };
+
+    try {
+        if (threads == 0) {
+            BptNeighbors source(projection_storage_, config_.orientation);
+            BatchAssembler assembler(gather_fm, sample_storage_, nullptr, nullptr, gather_rm);
+            assembler.set_block_mode_override(true, true);
+            for (uint64_t c = 0; c < total_chunks; ++c) {
+                MiniBatch mini = build_chunk(c, source, assembler);
+                consume(c, mini);
+                progress(c + 1);
+            }
+        } else {
+            // Workers claim chunks in increasing order and build their
+            // batches on the CPU; this thread runs them through the model in
+            // chunk order. A worker waits before claiming a chunk more than
+            // `capacity` ahead of the one being consumed, which bounds the
+            // batches held in memory, and cannot deadlock: the chunk this
+            // thread waits for is always within the window.
+            const uint64_t capacity = threads;
+            std::vector<std::unique_ptr<BatchAssembler>> assemblers;
+            for (uint64_t t = 0; t < threads; ++t) {
+                assemblers.push_back(std::make_unique<BatchAssembler>(
+                    gather_fm, sample_storage_, nullptr, nullptr, gather_rm));
+                assemblers.back()->set_block_mode_override(true, true);
+            }
+            SymCsrNeighbors csr(reader);
+
+            std::mutex              mu;
+            std::condition_variable cv;
+            std::map<uint64_t, MiniBatch> ready;
+            uint64_t           next_claim   = 0;
+            uint64_t           next_consume = 0;
+            bool               stop         = false;
+            std::exception_ptr worker_error;
+
+            auto worker = [&](uint64_t t) {
+                try {
+                    while (true) {
+                        uint64_t c;
+                        {
+                            std::unique_lock<std::mutex> lk(mu);
+                            cv.wait(lk, [&] {
+                                return stop || next_claim >= total_chunks
+                                    || next_claim < next_consume + capacity;
+                            });
+                            if (stop || next_claim >= total_chunks) return;
+                            c = next_claim++;
+                        }
+                        MiniBatch mini = build_chunk(c, csr, *assemblers[t]);
+                        {
+                            std::lock_guard<std::mutex> lk(mu);
+                            ready.emplace(c, std::move(mini));
+                        }
+                        cv.notify_all();
+                    }
+                } catch (...) {
+                    std::lock_guard<std::mutex> lk(mu);
+                    if (!worker_error) worker_error = std::current_exception();
+                    stop = true;
+                    cv.notify_all();
+                }
+            };
+
+            std::vector<std::thread> pool;
+            for (uint64_t t = 0; t < threads; ++t) {
+                pool.emplace_back(worker, t);
+            }
+            auto stop_pool = [&] {
+                {
+                    std::lock_guard<std::mutex> lk(mu);
+                    stop = true;
+                }
+                cv.notify_all();
+                for (auto& th : pool) {
+                    if (th.joinable()) th.join();
+                }
+            };
+
+            try {
+                for (uint64_t c = 0; c < total_chunks; ++c) {
+                    MiniBatch mini;
+                    {
+                        std::unique_lock<std::mutex> lk(mu);
+                        cv.wait(lk, [&] { return worker_error || ready.count(c) > 0; });
+                        if (worker_error) break;
+                        mini = std::move(ready.at(c));
+                        ready.erase(c);
+                    }
+                    consume(c, mini);
+                    {
+                        std::lock_guard<std::mutex> lk(mu);
+                        next_consume = c + 1;
+                    }
+                    cv.notify_all();
+                    progress(c + 1);
+                }
+            } catch (...) {
+                stop_pool();
+                throw;
+            }
+            stop_pool();
+            if (worker_error) {
+                std::rethrow_exception(worker_error);
+            }
+        }
+    } catch (const std::exception& e) {
+        try {
+            projection_storage_.flush();
+        } catch (...) {
+            // keep the original error
+        }
+        throw std::runtime_error(
+            "EmbeddingWriter: extra-node write failed after " + std::to_string(written)
+            + " of " + std::to_string(extra.size()) + " nodes: " + e.what());
+    }
+
+    const auto tf = clock::now();
+    finish_property_write_(target, written);
+    const auto tx = clock::now();
+    write_ms += ms(tx - tf).count();
+    if (exporter) {
+        exporter->finish();
+        export_ms += ms(clock::now() - tx).count();
+    }
+
+    {
+        const double n = static_cast<double>(std::max<uint64_t>(1, written));
+        std::cerr << "[EmbeddingWriter] extra nodes done: " << written << " nodes in "
+                  << static_cast<int>(ms(clock::now() - t_start).count() / 1000.0) << " s; per node "
+                  << static_cast<double>(expanded.load()) / n << " lists read, "
+                  << static_cast<double>(rows.load()) / n << " feature rows, "
+                  << static_cast<double>(sample_ns.load()) / n / 1000.0 << " us sampling and "
+                  << static_cast<double>(gather_ns.load()) / n / 1000.0
+                  << " us gathering (thread time); property writes " << static_cast<int>(write_ms)
+                  << " ms, export " << static_cast<int>(export_ms) << " ms" << std::endl;
+    }
+
+    result.nodes_written  += written;
+    result.nodes_inferred  = written;
+    result.inference_ms    = ms(clock::now() - t_start).count() - write_ms - export_ms;
+    result.write_ms       += write_ms;
 }
 
 } // namespace mdb::gnn

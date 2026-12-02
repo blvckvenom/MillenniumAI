@@ -14,7 +14,11 @@ public:
 
     OpFilter(std::vector<std::unique_ptr<Expr>>&& expr_list) :
         exprs(std::move(expr_list))
-    { }
+    {
+        for (const auto& expr : exprs) {
+            require_expr(expr);
+        }
+    }
 
     virtual std::unique_ptr<Op> clone() const override
     {
@@ -45,7 +49,7 @@ public:
 
         for (auto& expr : exprs) {
             os << std::string(indent + 2, ' ');
-            expr->accept_visitor(printer);
+            printer.print_child(expr.get());
             os << "\n";
         }
 

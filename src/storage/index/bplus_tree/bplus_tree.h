@@ -5,6 +5,7 @@
 #include <ostream>
 #include <string>
 
+#include "query/interruption_flag.h"
 #include "storage/file_id.h"
 #include "storage/index/bplus_tree/bplus_tree_dir.h"
 #include "storage/index/bplus_tree/bplus_tree_leaf.h"
@@ -21,6 +22,7 @@ public:
     // This exists only to allow reserving space and then reassign to a valid BptIter
     BptIter() noexcept :
         interruption_requested (nullptr),
+        current_record         {},
         leaf_format_           (BPT::LeafFormat::BITSET) { }
 
     // Constructs a polymorphic BptIter. `leaf_format` mirrors the owning
@@ -30,7 +32,7 @@ public:
     // directory-layer search path is V1-only for the BITSET encoding; the
     // V1 is moved into the polymorphic unique_ptr here. Wiring the
     // DELTA_VARINT encoding through the directory layer is deferred work.
-    BptIter(bool* interruption_requested,
+    BptIter(InterruptionFlag interruption_requested,
             SearchLeafResult<N>&& leaf_and_pos,
             const Record<N>& max,
             BPT::LeafFormat leaf_format = BPT::LeafFormat::BITSET,
@@ -52,7 +54,7 @@ public:
     }
 
 private:
-    bool* interruption_requested;
+    InterruptionFlag interruption_requested;
     uint_fast32_t current_pos;
     Record<N> current_record;
     Record<N> max;
@@ -132,7 +134,7 @@ public:
     // returns false if an error in the BPT is found
     bool check(std::ostream& os) const;
 
-    BptIter<N> get_range(bool* interruption_requested,
+    BptIter<N> get_range(InterruptionFlag interruption_requested,
                          const Record<N>& min,
                          const Record<N>& max) const noexcept;
 

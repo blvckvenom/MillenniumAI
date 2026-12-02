@@ -13,24 +13,40 @@ namespace GQL {
 
 class LiteralSimplification : public ExprRewriteRule {
 private:
-    Binding binding;
     ObjectId resulting_object_id;
 
 public:
     bool is_possible_to_regroup(std::unique_ptr<Expr>& unknown_expr) override
     {
-        if (unknown_expr->get_all_vars().size() == 0 && !unknown_expr->has_aggregation()) {
-            // Already simplified.
-            if (is_castable_to<ExprTerm>(unknown_expr))
-                return false;
-
-            ExprToBindingExpr expr_to_binding_expr;
-            unknown_expr->accept_visitor(expr_to_binding_expr);
-            auto binding_expr = std::move(expr_to_binding_expr.tmp);
-            resulting_object_id = binding_expr->eval(binding);
-            return true;
+        // Already simplified.
+        if (is_castable_to<ExprTerm>(unknown_expr)) {
+            return false;
         }
-        return false;
+        if (!unknown_expr->get_all_vars().empty() || unknown_expr->has_aggregation()) {
+            return false;
+        }
+
+        // Second check, independent of the argument list get_all_vars reads:
+        // the conversion that builds what eval runs refuses every expression
+        // that reads a binding. It works on a copy because it moves strings out
+        // of the expression it converts, and the fold may still be declined.
+        auto copy = unknown_expr->clone();
+        ExprToBindingExpr expr_to_binding_expr;
+        expr_to_binding_expr.constant_only = true;
+        try {
+            copy->accept_visitor(expr_to_binding_expr);
+        } catch (const ExprToBindingExpr::NotConstant&) {
+            return false;
+        }
+
+        // Both checks passed, so nothing reads the binding and it stays empty.
+        Binding empty_binding;
+        // A conversion that leaves nothing to evaluate cannot be folded.
+        if (expr_to_binding_expr.tmp == nullptr) {
+            return false;
+        }
+        resulting_object_id = expr_to_binding_expr.tmp->eval(empty_binding);
+        return true;
     }
 
     std::unique_ptr<Expr> regroup(std::unique_ptr<Expr>) override

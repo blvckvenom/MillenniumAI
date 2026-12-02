@@ -16,6 +16,17 @@ enum class SortStrategy {
     EXTERNAL_SORT
 };
 
+inline const char* strategy_name(SortStrategy s) {
+    switch (s) {
+        case SortStrategy::GPU_FULL:       return "GPU_FULL";
+        case SortStrategy::GPU_CHUNKED:    return "GPU_CHUNKED";
+        case SortStrategy::CPU_PARALLEL:   return "CPU_PARALLEL";
+        case SortStrategy::CPU_SEQUENTIAL: return "CPU_SEQUENTIAL";
+        case SortStrategy::EXTERNAL_SORT:  return "EXTERNAL_SORT";
+    }
+    return "UNKNOWN";
+}
+
 struct SortPlan {
     SortStrategy strategy            = SortStrategy::EXTERNAL_SORT;
     size_t       gpu_memory_needed   = 0;

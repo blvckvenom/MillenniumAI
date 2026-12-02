@@ -9,6 +9,7 @@
 
 // DENULL(EXPR*) => EXPR
 // DENULL(EXPR?) => EXPR
+// DENULL(EXPR+) => DENULL(EXPR)
 // DENULL(E1 / E2) => DENULL(E1) | DENULL(E2) if E1 and E2 are nullables
 //                 => E1 / E2                 if E1 and E2 are not nullables
 // DENULL(E1 | E2) => DENULL(E1) | DENULL(E2) if E1 or E2 is nullable
@@ -16,8 +17,14 @@
 // E.g:
 // (A*)* => A*
 // (A?)* => A*
+// (A+)* => A*
+// ((A?)+)* => A*
 // (A* / B*)* => (A | B)*
 // (A* | B*)* => (A | B)*
+
+// (EXPR+)* and EXPR* accept the same paths, so the plus goes. Each rule
+// recurses only into a part of its expression, so the recursion is as deep
+// as the expression at most.
 
 // There is another simplification when constructing a PathOptional
 // but it's not the responsibility of PathDenull to do this.
@@ -30,6 +37,7 @@ class RegularPathExpr;
 class PathAlternatives;
 class PathAtom;
 class PathCheck;
+class PathKleenePlus;
 class PathKleeneStar;
 class PathOptional;
 class PathSequence;
@@ -42,9 +50,13 @@ public:
 private:
     static std::unique_ptr<RegularPathExpr> accept_denull(std::unique_ptr<RegularPathExpr>);
 
+    // Every type of expression needs its own overload: a pointer to a type
+    // without one converts to the generic overload, which dispatches on the
+    // type back to the same call and recurses until the stack overflows.
     static std::unique_ptr<RegularPathExpr> denull(std::unique_ptr<PathAlternatives>);
     static std::unique_ptr<RegularPathExpr> denull(std::unique_ptr<PathAtom>);
     static std::unique_ptr<RegularPathExpr> denull(std::unique_ptr<PathCheck>);
+    static std::unique_ptr<RegularPathExpr> denull(std::unique_ptr<PathKleenePlus>);
     static std::unique_ptr<RegularPathExpr> denull(std::unique_ptr<PathKleeneStar>);
     static std::unique_ptr<RegularPathExpr> denull(std::unique_ptr<PathOptional>);
     static std::unique_ptr<RegularPathExpr> denull(std::unique_ptr<PathSequence>);

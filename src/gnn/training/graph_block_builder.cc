@@ -4,6 +4,9 @@
 #include <cstring>
 #include <stdexcept>
 #include <string>
+#include <unordered_set>
+
+#include "misc/ablation_registry.h"
 
 namespace mdb::gnn::graph_block {
 
@@ -16,6 +19,15 @@ build_active_indices(
     const GraphSample& sample,
     const std::unordered_map<uint64_t, int64_t>& oid_to_global)
 {
+    // Off, every batch goes through the hash-set builder further down
+    // instead. Resolved once: this runs per batch on every prefetch worker and
+    // bake thread, and a function-local static costs one guard load per call,
+    // where the registry itself would take a global lock each time.
+    static const bool alloc_free = Ablation::flag("MDB_GNN_ALLOC_FREE_BLOCK_BUILDER", true);
+    if (!alloc_free) {
+        return build_active_indices_legacy(sample, oid_to_global);
+    }
+
     // K+1 active sets for K-layer sample: A_0 .. A_K.
     const size_t  K = sample.edges_per_layer.size();
     const int64_t N = static_cast<int64_t>(sample.all_unique_nodes.size());
@@ -114,6 +126,102 @@ build_active_indices(
         oid_to_local.reserve(Mk);
         for (int64_t local_idx = 0; local_idx < static_cast<int64_t>(Mk); ++local_idx) {
             const int64_t global_pos = sorted_positions[static_cast<size_t>(local_idx)];
+            oid_to_local[sample.all_unique_nodes[static_cast<size_t>(global_pos)].id] =
+                local_idx;
+        }
+        out.oid_to_local_per_layer.push_back(std::move(oid_to_local));
+    }
+
+    return out;
+}
+
+// =============================================================================
+// build_active_indices_legacy
+// =============================================================================
+
+// The builder the bitmap one replaced, kept as the OFF side of
+// MDB_GNN_ALLOC_FREE_BLOCK_BUILDER. It dedups through a hash set, sorts the
+// cumulative positions after every layer, copies each A_k into a fresh
+// tensor, and builds an ObjectId.id -> local-index hash map for each of the
+// K+1 layers. Those maps send build_edge_indices down its hash path, two
+// lookups per edge. Every allocation here happens per batch on every worker,
+// and that allocator traffic is what the switch measures. The result is the
+// same as the fast builder's: the sorted prefix [0, M_k) equals the arange,
+// and the maps give each node its position, which equals its local index.
+ActiveIndicesResult
+build_active_indices_legacy(
+    const GraphSample& sample,
+    const std::unordered_map<uint64_t, int64_t>& oid_to_global)
+{
+    // K+1 active sets for K-layer sample: A_0 .. A_K.
+    const size_t K = sample.edges_per_layer.size();
+    ActiveIndicesResult out;
+    out.indices_per_layer.reserve(K + 1);
+    out.sizes_per_layer.reserve(K + 1);
+    out.oid_to_local_per_layer.reserve(K + 1);
+    // The maps are populated, so this is never the identity fast path,
+    // whatever order the positions come in.
+    out.identity_prefix = false;
+
+    // Accumulating active set. By the rebuild_unique_nodes ordering
+    // invariant, layer-k nodes always have higher positions than
+    // layer-(k-1) nodes (modulo cross-layer duplicates which are
+    // already deduped during rebuild). So adding layer k's positions
+    // in order produces a monotonically non-decreasing sequence —
+    // no explicit sort needed for the prefix invariant to hold.
+    std::vector<int64_t>         active_positions;
+    std::unordered_set<int64_t>  active_set;
+    active_positions.reserve(sample.all_unique_nodes.size());
+    active_set.reserve(sample.all_unique_nodes.size());
+
+    for (size_t k = 0; k <= K; ++k) {
+        // Add nodes_per_layer[k] to the cumulative active set.
+        if (k < sample.nodes_per_layer.size()) {
+            for (const auto& oid : sample.nodes_per_layer[k]) {
+                auto it = oid_to_global.find(oid.id);
+                if (it == oid_to_global.end()) {
+                    throw std::runtime_error(
+                        "graph_block::build_active_indices: node at layer " +
+                        std::to_string(k) + " not in all_unique_nodes (oid=" +
+                        std::to_string(oid.id) + ")"
+                    );
+                }
+                if (active_set.insert(it->second).second) {
+                    active_positions.push_back(it->second);
+                }
+            }
+        }
+
+        // Sort for deterministic order (matches the model's gather pattern;
+        // also defensive in case future sampler changes break the
+        // monotone-insertion property).
+        std::sort(active_positions.begin(), active_positions.end());
+
+        // Build tensor for A_k.
+        auto t = torch::empty(
+            {static_cast<int64_t>(active_positions.size())},
+            torch::kInt64
+        );
+        if (!active_positions.empty()) {
+            std::memcpy(t.data_ptr<int64_t>(),
+                        active_positions.data(),
+                        active_positions.size() * sizeof(int64_t));
+        }
+        out.sizes_per_layer.push_back(static_cast<int64_t>(active_positions.size()));
+        out.indices_per_layer.push_back(std::move(t));
+
+        // Build the ObjectId.id -> local-A_k-index hash table for this
+        // layer. Walk active_positions (= sorted global positions in A_k)
+        // and pull the ObjectId from sample.all_unique_nodes[global_pos].
+        // The resulting map lets build_edge_indices skip the
+        // oid->global->local two-hop dance.
+        std::unordered_map<uint64_t, int64_t> oid_to_local;
+        oid_to_local.reserve(active_positions.size());
+        for (int64_t local_idx = 0;
+             local_idx < static_cast<int64_t>(active_positions.size());
+             ++local_idx)
+        {
+            const int64_t global_pos = active_positions[static_cast<size_t>(local_idx)];
             oid_to_local[sample.all_unique_nodes[static_cast<size_t>(global_pos)].id] =
                 local_idx;
         }

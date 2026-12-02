@@ -26,11 +26,14 @@
 // filesystem-qualified message. The `.tmp` file is best-effort removed on
 // destruction if `finalize()` did not run.
 
+#include <array>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <filesystem>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "graph_models/object_id.h"
@@ -92,6 +95,25 @@ public:
                            bool                                     include_edge_ids,
                            bool                                     symmetric_format);
 
+    /// Tag for the deferred-ROW_PTR constructor below.
+    struct DeferredRowPtr {};
+
+    /// Deferred-ROW_PTR ctor (symmetric slice, one pass over its sources).
+    /// The COL_IDX offset depends only on N (header + 8 * (N + 1) bytes), so a
+    /// caller that learns the degrees while it writes can place each block of
+    /// entries with `append_narrow_at()` as soon as it knows the number of
+    /// entries before it, and hand the degrees over at the end through
+    /// `finalize_deferred()`, which writes ROW_PTR, sets the exact file size and
+    /// then commits like `finalize()`. No EDGE_IDS section. The bytes on disk
+    /// are the same as those of the degrees-first ctor fed the same rows.
+    /// Requires the narrow layout, i.e. `num_nodes < 2^32`; throws otherwise.
+    TopologySnapshotWriter(const std::filesystem::path&             projection_dir,
+                           std::string                              output_basename,
+                           std::vector<std::filesystem::path>       source_leaf_paths,
+                           uint64_t                                 num_nodes,
+                           DeferredRowPtr,
+                           bool                                     symmetric_format);
+
     /// Non-copyable, non-movable: owns a POSIX file descriptor and the
     /// `.tmp` on disk.
     TopologySnapshotWriter(const TopologySnapshotWriter&) = delete;
@@ -142,6 +164,31 @@ public:
                          uint64_t hi_src,
                          const std::vector<uint64_t>& dst_buf,
                          const std::vector<uint64_t>& edge_ids_buf);
+
+    /// Deferred-ROW_PTR mode only. Writes `n` tag-stripped uint32 COL_IDX
+    /// entries starting at entry index `first_entry`. Thread-safe for disjoint
+    /// entry ranges, like `append_subrange`.
+    void append_narrow_at(uint64_t first_entry, const uint32_t* data, std::size_t n);
+
+    /// Deferred-ROW_PTR mode only. `degrees` has length N and sums to the
+    /// number of entries written through `append_narrow_at()`. Builds and
+    /// writes ROW_PTR, truncates the file to its exact size, then runs
+    /// `finalize()`.
+    void finalize_deferred(std::vector<uint64_t> degrees);
+
+    /// Files at least this large are hashed with O_DIRECT by the background
+    /// hash; smaller ones are likely still in the page cache.
+    static constexpr uint64_t kHashDirectMinBytes = uint64_t{1} << 30;
+
+    /// Chained SHA-256 of `paths`, in order, read in large blocks with the read
+    /// of the next block overlapping the digest of the current one; files of at
+    /// least `direct_min_bytes` bypass the page cache (O_DIRECT) when the file
+    /// system allows it. Same digest as hashing the concatenated bytes in any
+    /// other way.
+    static std::array<uint8_t, 32> sha256_of_sources_large_reads(
+        const std::vector<std::filesystem::path>& paths,
+        const std::atomic<bool>*                  cancel = nullptr,
+        uint64_t                                  direct_min_bytes = kHashDirectMinBytes);
 
     /// Read-only view of the row_ptr prefix sum. Available immediately
     /// after construction; used by parallel callers to compute their
@@ -241,6 +288,21 @@ private:
     // each flush narrows into these before the pwrite. Empty when id_width_==8.
     std::vector<uint32_t> col_idx_buf32_;
     std::vector<uint32_t> edge_ids_buf32_;
+
+    // Deferred-ROW_PTR mode: ROW_PTR, num_edges_ and the file size are fixed
+    // in finalize_deferred(), and appends go through append_narrow_at().
+    bool deferred_row_ptr_ = false;
+
+    // Source hash computed in the background (MDB_PROJECTION_SYMMETRIC_HASH_OVERLAP).
+    // The source leaves are complete before any writer is built, so their
+    // digest does not depend on the bytes this writer writes; it starts with
+    // the writer and finalize() joins it.
+    std::thread             hash_thread_;
+    std::array<uint8_t, 32> async_hash_{};
+    std::exception_ptr      async_hash_error_;
+    std::atomic<bool>       hash_cancel_{false};
+    void start_source_hash_();
+    void stop_source_hash_() noexcept;
 
     void flush_col_idx_buffer_();
     void flush_edge_ids_buffer_();

@@ -1,0 +1,2 @@
+MATCH (n:Big)
+RETURN 'avg ' || CAST(AVG(n.v) AS STRING) AS a

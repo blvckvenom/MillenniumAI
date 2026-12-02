@@ -1,0 +1,2 @@
+MATCH (a) FILTER (a.k = 0) = (a.k = 1)
+RETURN a.k

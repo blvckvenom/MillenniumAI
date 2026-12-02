@@ -10,6 +10,7 @@
 #include "gnn/projection/four_level_topology_store.h"
 #include "graph_models/gql/projection/projection_storage.h"
 #include "graph_models/gql/projection/topology_snapshot_reader.h"
+#include "gnn/projection/topology_tier_counters.h"
 #include "graph_models/gql/projection/topology_symmetric_merge.h"
 #include "storage/index/bplus_tree/bplus_tree.h"
 
@@ -75,8 +76,7 @@ struct TopologyAccessor::Impl {
     mutable std::optional<bool> is_multigraph_cache_;
     bool is_multigraph() const {
         if (!is_multigraph_cache_.has_value()) {
-            is_multigraph_cache_ = GQL::Projection::detect_parallel_edges(
-                storage.get_from_to_edge_index(), storage.get_node_count());
+            is_multigraph_cache_ = storage.has_parallel_edges();
         }
         return *is_multigraph_cache_;
     }
@@ -453,15 +453,23 @@ Neighbors TopologyAccessor::get_out_neighbors(ObjectId node_id) {
     // unordered_map<src, vector<AdjEntry>>, built once on demand). Supersedes
     // both the CSR mmap and the B+Tree range query when populated.
     if (impl_->cache_enabled_ && impl_->fwd_cache_built_) {
-        return Impl::materialise_from_cache_(impl_->fwd_cache_, node_id.id);
+        Neighbors cached = Impl::materialise_from_cache_(impl_->fwd_cache_, node_id.id);
+        topology_tier_counters::record(topology_tier_counters::Source::CACHE,
+                                       cached.node_ids.size());
+        return cached;
     }
     // mmap path: mmap'd topology_fwd.csr (O(1) neighbor slice). Absent /
     // stale / out-of-range → fall through to the B+Tree path below.
     if (auto fast = impl_->try_csr_out_neighbors(node_id)) {
+        topology_tier_counters::record(topology_tier_counters::Source::CSR,
+                                       fast->node_ids.size());
         return std::move(*fast);
     }
-    return impl_->get_neighbors_from_index(
+    Neighbors from_index = impl_->get_neighbors_from_index(
         node_id, impl_->storage.get_from_to_edge_index());
+    topology_tier_counters::record(topology_tier_counters::Source::BPTREE,
+                                   from_index.node_ids.size());
+    return from_index;
 }
 
 Neighbors TopologyAccessor::get_in_neighbors(ObjectId node_id) {
@@ -474,10 +482,15 @@ Neighbors TopologyAccessor::get_in_neighbors(ObjectId node_id) {
     // Fast path: in-memory adjacency cache (full B+Tree scan into
     // unordered_map<src, vector<AdjEntry>>, built once on demand).
     if (impl_->cache_enabled_ && impl_->rev_cache_built_) {
-        return Impl::materialise_from_cache_(impl_->rev_cache_, node_id.id);
+        Neighbors cached = Impl::materialise_from_cache_(impl_->rev_cache_, node_id.id);
+        topology_tier_counters::record(topology_tier_counters::Source::CACHE,
+                                       cached.node_ids.size());
+        return cached;
     }
     // mmap path: mmap'd topology_rev.csr (O(1) neighbor slice).
     if (auto fast = impl_->try_csr_in_neighbors(node_id)) {
+        topology_tier_counters::record(topology_tier_counters::Source::CSR,
+                                       fast->node_ids.size());
         return std::move(*fast);
     }
 
@@ -486,6 +499,7 @@ Neighbors TopologyAccessor::get_in_neighbors(ObjectId node_id) {
 
     auto* index = impl_->storage.get_to_from_edge_index();
     if (!index) {
+        topology_tier_counters::record(topology_tier_counters::Source::BPTREE, 0);
         return result;
     }
 
@@ -507,6 +521,8 @@ Neighbors TopologyAccessor::get_in_neighbors(ObjectId node_id) {
         result.edge_ids.push_back(ObjectId(std::get<2>(*record)));
     }
 
+    topology_tier_counters::record(topology_tier_counters::Source::BPTREE,
+                                   result.node_ids.size());
     return result;
 }
 
@@ -527,6 +543,8 @@ void TopologyAccessor::get_out_neighbors_into(ObjectId node_id, Neighbors& out) 
     }
     if (impl_->cache_enabled_ && impl_->fwd_cache_built_) {
         Impl::materialise_from_cache_into_(impl_->fwd_cache_, node_id.id, out);
+        topology_tier_counters::record(topology_tier_counters::Source::CACHE,
+                                       out.node_ids.size());
         return;
     }
     out = get_out_neighbors(node_id);  // cold path (mmap / B+Tree)
@@ -540,6 +558,8 @@ void TopologyAccessor::get_in_neighbors_into(ObjectId node_id, Neighbors& out) {
     }
     if (impl_->cache_enabled_ && impl_->rev_cache_built_) {
         Impl::materialise_from_cache_into_(impl_->rev_cache_, node_id.id, out);
+        topology_tier_counters::record(topology_tier_counters::Source::CACHE,
+                                       out.node_ids.size());
         return;
     }
     out = get_in_neighbors(node_id);  // cold path (mmap / B+Tree)

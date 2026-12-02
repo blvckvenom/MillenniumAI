@@ -40,6 +40,9 @@ public:
             }
             items.push_back(std::move(item));
         }
+        for (const auto& item : items) {
+            require_expr(item);
+        }
     }
 
     std::unique_ptr<Op> clone() const override
@@ -92,10 +95,7 @@ public:
             os << (ascending_order[i] ? "ASC " : "DESC ");
             os << (null_order[i] ? "NULLS FIRST " : "NULLS LAST ");
 
-            auto& item = items[i];
-
-            auto expr = item.get();
-            expr->accept_visitor(printer);
+            printer.print_child(items[i].get());
         }
         os << ", " << "offset:" << offset << ", limit:" << limit << ")\n";
 

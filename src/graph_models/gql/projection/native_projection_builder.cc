@@ -8,9 +8,6 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
-#if defined(__GLIBC__)
-#include <malloc.h>
-#endif
 #include <mutex>
 #include <optional>
 #include <stdexcept>
@@ -24,6 +21,8 @@
 #include "graph_models/gql/projection/index_set.h"
 #include "graph_models/gql/projection/native_scanner.h"
 #include "graph_models/gql/projection/projection_manager.h"
+#include "graph_models/gql/projection/sorted_run_filter.h"
+#include "graph_models/gql/projection/sorter_dispatch.h"
 #include "graph_models/gql/projection/streaming_aggregator.h"
 #include "graph_models/gql/projection/topology_snapshot_writer.h"
 #include "misc/ablation_registry.h"
@@ -189,7 +188,8 @@ NativeProjectionBuilder::NativeProjectionBuilder(
     IndexSet index_set,
     bool build_topology_snapshot,
     BPT::LeafFormat leaf_format,
-    BPT::GraphStorage graph_storage
+    BPT::GraphStorage graph_storage,
+    bool deduplicate_undirected
 )
     : projection_name(projection_name_)
     , db_folder(db_folder_)
@@ -208,6 +208,7 @@ NativeProjectionBuilder::NativeProjectionBuilder(
     , build_topology_snapshot_(build_topology_snapshot)
     , leaf_format_(leaf_format)
     , graph_storage_(graph_storage)
+    , deduplicate_undirected_(deduplicate_undirected)
     , per_type_orientations(type_orientations)
     , per_type_aggregations(type_aggregations)
     , per_type_agg_properties(type_agg_properties)
@@ -574,6 +575,13 @@ void NativeProjectionBuilder::scan_nodes_by_labels(const std::vector<std::string
 }
 
 void NativeProjectionBuilder::scan_edges_by_types(const std::vector<std::string>& types) {
+    if (deduplicate_undirected_) {
+        validate_undirected_dedup_preconditions_(types);
+        // Both edge indexes keep one record per (from, to) from here on.
+        // Indexes are built in finalize(), after this scan, so the setting
+        // is in place before any record is sorted. The observe width stays 2.
+        storage->requested_edge_widths.identity = GQL::Projection::DedupKeyWidth{2};
+    }
     if (get_scan_mode() == ScanMode::SERIALIZED) {
         // Defer actual scan: store inputs for finalize_serialized_ to replay
         // via the 14-pass (one-index-at-a-time) serialized pipeline.
@@ -1442,6 +1450,59 @@ void NativeProjectionBuilder::flush_edges() {
         storage->add_edge(edge, /*skip_bloom_check=*/true);
     }
     edge_batch.clear();
+}
+
+void NativeProjectionBuilder::validate_undirected_dedup_preconditions_(
+        const std::vector<std::string>& types) const {
+    auto refuse = [](const std::string& why) {
+        throw QueryException(
+            "deduplicateUndirected: true was requested but " + why
+            + ". Either drop the key or change the projection so that the "
+              "condition holds.");
+    };
+    // The edge indexes carry no type column, so records of different
+    // types are indistinguishable at the comparison site.
+    if (types.size() != 1) {
+        refuse("the projection has " + std::to_string(types.size())
+               + " relationship types; exactly one is required because the "
+                 "edge indexes carry no type column");
+    }
+    const std::string& type = types.front();
+    // Under NATURAL or REVERSE the records (a,b) and (b,a) are two edges.
+    if (get_orientation_for_type(type) != Orientation::UNDIRECTED) {
+        refuse("relationship type '" + type + "' is not UNDIRECTED; under "
+               "NATURAL or REVERSE the records (a,b) and (b,a) are distinct edges");
+    }
+    // Under SUM, MIN, MAX or COUNT each half of a reciprocal pair carries
+    // its own accumulated value; collapsing would discard one silently.
+    if (get_aggregation_for_type(type) != Aggregation::SINGLE
+        || !get_aggregation_property_for_type(type).empty()) {
+        refuse("relationship type '" + type + "' uses an aggregation other "
+               "than SINGLE without a property; each half of a reciprocal pair "
+               "would carry its own accumulated value");
+    }
+    // indexSet gates only the topology and label indexes. The four property
+    // indexes run unconditionally in the build's third phase under their own
+    // features gate, and edge_key_value / key_value_edge hold
+    // (edge_id, key_id, value_id) and (key_id, value_id, edge_id).
+    // key_value_edge is also a scan source, so a collapsed record's edge_id
+    // would not merely waste space: it could bind an edge variable to an
+    // edge no longer present in from_to_edge. The same two members drive
+    // features.include_edge_properties in the constructor; COUNT
+    // aggregation, the third input there, is already refused above.
+    if (!edge_property_keys.empty() || !edge_prop_configs.empty()) {
+        refuse("the projection configures relationship properties; "
+               "edge_key_value and key_value_edge are keyed on edge_id and "
+               "are not gated by indexSet, so the discarded record's edge_id "
+               "would leave orphan rows in them");
+    }
+    // Every preset other than GNN_MINIMAL materialises an index keyed on
+    // edge_id; the discarded record's edge_id would leave orphan rows there.
+    if (index_set_ != IndexSet::GNN_MINIMAL) {
+        refuse("indexSet is not GNN_MINIMAL; every other preset materialises "
+               "an index keyed on edge_id, and the discarded record's edge_id "
+               "would leave orphan rows there");
+    }
 }
 
 void NativeProjectionBuilder::validate_label_exists(const std::string& label) {
@@ -2398,6 +2459,13 @@ NativeProjectionBuilder::precompute_edge_filter_(const std::vector<std::string>&
             });
     }
     batcher.flush();
+    // The batcher picks the GPU or the CPU per flush and falls back to the CPU
+    // without saying so, so this line is the only record of which path ran.
+    const auto keep_stats = batcher.stats();
+    std::cerr << "[edge_keep] flushes_gpu=" << keep_stats.flushes_on_gpu
+              << " flushes_cpu=" << keep_stats.flushes_on_cpu
+              << " edges=" << keep_stats.total_edges
+              << " kept=" << keep_stats.total_kept << '\n';
 
     filter->finalize();
     return filter;
@@ -2803,9 +2871,7 @@ void NativeProjectionBuilder::finalize_serialized_() {
         storage->drain_pending_batches();
         storage->build_one_index(idx);
         storage->reset_sort_scratch_();
-#if defined(__GLIBC__)
-        malloc_trim(0);
-#endif
+        trim_heap_after_index_build();
     }
 
     // ---- Phase B: precompute edge-keep filter (single full edge scan) ----
@@ -2842,9 +2908,7 @@ void NativeProjectionBuilder::finalize_serialized_() {
         storage->build_one_index(idx);
         storage->end_serial_edge_pass_();
         storage->reset_sort_scratch_();
-#if defined(__GLIBC__)
-        malloc_trim(0);
-#endif
+        trim_heap_after_index_build();
     }
 
     // filter unique_ptr releases EdgeFilter here; malloc_trim on the next

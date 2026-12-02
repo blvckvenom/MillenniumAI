@@ -55,6 +55,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <memory>
 #include <random>
@@ -67,10 +68,12 @@
 #include <gtest/gtest.h>
 
 #include "gnn/projection/four_level_topology_store.h"
+#include "gnn/projection/symmetric_snapshot_builder.h"
 #include "gnn/projection/topology_accessor.h"
 #include "graph_models/gql/projection/projection_manager.h"
 #include "graph_models/gql/projection/projection_storage.h"
 #include "graph_models/object_id.h"
+#include "query/procedure/builtin/gnn_build_topology_snapshot_procedure.h"
 #include "query/query_context.h"
 #include "system/system.h"
 
@@ -193,6 +196,37 @@ std::vector<uint64_t> sorted_node_ids(const mdb::gnn::Neighbors& n) {
     for (const auto& id : n.node_ids) out.push_back(id.id);
     std::sort(out.begin(), out.end());
     return out;
+}
+
+// Directed ring 0 -> 1 -> ... -> n-1 -> 0 over tagged node ids. Every node has
+// one out-edge and one in-edge, so all nodes share the same undirected degree.
+std::unique_ptr<GQL::ProjectionStorage> build_ring_storage(
+    const std::string& projection_name, uint64_t n)
+{
+    auto& manager = GQL::ProjectionManager::get_instance();
+    std::string proj_dir = manager.create_projection(projection_name);
+
+    auto storage = std::make_unique<GQL::ProjectionStorage>(
+        proj_dir,
+        MdbFixture::instance().db_folder(),
+        projection_name);
+    storage->init();
+
+    for (uint64_t i = 0; i < n; ++i) {
+        GQL::ProjectedNode node;
+        node.node_id = tag_node(i);
+        storage->add_node(node);
+    }
+    for (uint64_t i = 0; i < n; ++i) {
+        GQL::ProjectedEdge edge;
+        edge.from_node   = tag_node(i);
+        edge.to_node     = tag_node((i + 1) % n);
+        edge.edge_id     = tag_edge(i + 1);
+        edge.is_directed = true;
+        storage->add_edge(edge);
+    }
+    storage->flush();
+    return storage;
 }
 
 }  // namespace
@@ -372,4 +406,104 @@ TEST(FourLevelTopologyTagDispatch, TopologyAccessorTaggedDispatchEndToEnd) {
             tag_node(i), mdb::gnn::EdgeOrientation::UNDIRECTED));
         EXPECT_EQ(und_oracle, und_flt) << "undirected parity mismatch for row " << i;
     }
+}
+
+// ---------------------------------------------------------------------------
+// Test 4 — SymmetricBakedSliceKeepsNodeTagInEveryTier.
+//
+// topology_sym.csr is written from tag-stripped ids, so its header persists
+// dst_type_tag 0. An UNDIRECTED store built over that slice must still return
+// tagged neighbour ids from every tier: a bare id misses the tagged feature
+// RowMapping, and the sampler zero-fills that neighbour. The two variants differ
+// only in the layout of the directional sidecars the tag is recovered from.
+//
+// With average degree 1, the 1 MiB L1 and L2 budgets (the smallest the config
+// accepts) pack 14563 nodes into L1 (72 B per node in the cost model) and 65536
+// into L2 (16 B per node). The other 901 of the 81000 nodes land in L3, which is
+// the mmap dispatch of the symmetric slice.
+// ---------------------------------------------------------------------------
+// Builds the ring under `projection_name`, writes its directional sidecars in
+// the requested layout and the baked symmetric slice, then checks every row of
+// an UNDIRECTED store over that slice.
+static void check_symmetric_tiers_keep_node_tag(const std::string& projection_name,
+                                                bool narrow_directional) {
+    (void)MdbFixture::instance();
+    constexpr uint64_t kRing = 81000;
+    auto storage = build_ring_storage(projection_name, kRing);
+    const std::string proj_dir = storage->get_projection_dir();
+
+    // The narrow layout is opt-in and is read when a sidecar is written. A narrow
+    // directional sidecar keeps the node tag in its header; a wide one stores
+    // full ids and leaves the header tag at 0.
+    if (narrow_directional) {
+        setenv("MDB_GNN_TOPOLOGY_UINT32", "1", 1);
+    } else {
+        unsetenv("MDB_GNN_TOPOLOGY_UINT32");
+    }
+    // Directional sidecars first, then the baked symmetric slice. The bake
+    // skips its self-verify pass here; the neighbour sets are checked below.
+    GQL::Procedures::GnnBuildTopologySnapshotProcedure::run_for_test(
+        *storage, /*build_forward=*/true, /*build_reverse=*/true);
+    unsetenv("MDB_GNN_TOPOLOGY_UINT32");
+    bool refused = false;
+    ASSERT_GT(mdb::gnn::build_symmetric_snapshot(*storage, /*verify=*/false,
+                                                 /*verify_sample=*/0, &refused),
+              0u);
+    ASSERT_FALSE(refused);
+
+    mdb::gnn::FourLevelTopologyStore::Config cfg;
+    cfg.l1_budget_mb        = 1;
+    cfg.l2_budget_mb        = 1;
+    cfg.use_l3_mmap_sidecar = true;
+    cfg.orientation         = mdb::gnn::EdgeOrientation::UNDIRECTED;
+
+    mdb::gnn::FourLevelTopologyStore store(
+        storage->get_from_to_edge_index(),
+        storage->get_to_from_edge_index(),
+        storage.get(),
+        std::filesystem::path(proj_dir),
+        cfg);
+    store.build();
+    ASSERT_TRUE(store.is_symmetric_built());
+
+    uint64_t per_tier[5] = {0, 0, 0, 0, 0};
+    uint64_t untagged_rows = 0;
+    uint64_t first_untagged = 0;
+    uint64_t wrong_rows = 0;
+    uint64_t first_wrong = 0;
+    for (uint64_t i = 0; i < kRing; ++i) {
+        auto nb = store.get_neighbors(tag_node(i));
+        ASSERT_LT(nb.tier, 5u);
+        ++per_tier[nb.tier];
+
+        bool all_tagged = true;
+        std::set<uint64_t> got;
+        nb.for_each_dst([&](uint64_t dst) {
+            got.insert(dst);
+            if ((dst & ObjectId::TYPE_MASK) != ObjectId::MASK_NODE) all_tagged = false;
+        });
+        const std::set<uint64_t> expected = {
+            tag_node((i + 1) % kRing).id,
+            tag_node((i + kRing - 1) % kRing).id,
+        };
+        if (!all_tagged && untagged_rows++ == 0) first_untagged = i;
+        if (got != expected && wrong_rows++ == 0) first_wrong = i;
+    }
+
+    EXPECT_EQ(per_tier[4], 0u) << "no row should fall through to L4";
+    EXPECT_GT(per_tier[1], 0u) << "no node landed in L1; the budget model changed";
+    EXPECT_GT(per_tier[2], 0u) << "no node landed in L2; the budget model changed";
+    EXPECT_GT(per_tier[3], 0u) << "no node landed in L3; the budget model changed";
+    EXPECT_EQ(untagged_rows, 0u)
+        << "neighbour ids without the node type tag; first at row " << first_untagged;
+    EXPECT_EQ(wrong_rows, 0u)
+        << "neighbour sets differ from the ring; first at row " << first_wrong;
+}
+
+TEST(FourLevelTopologyTagDispatch, SymmetricTiersKeepNodeTagWithWideDirectionalSidecars) {
+    check_symmetric_tiers_keep_node_tag("flt_tag_sym_wide", /*narrow_directional=*/false);
+}
+
+TEST(FourLevelTopologyTagDispatch, SymmetricTiersKeepNodeTagWithNarrowDirectionalSidecars) {
+    check_symmetric_tiers_keep_node_tag("flt_tag_sym_narrow", /*narrow_directional=*/true);
 }

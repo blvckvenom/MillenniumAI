@@ -57,12 +57,19 @@
  * keeps one ~run-sized buffer per in-flight task. Putting (a)+(b)+(c) and the
  * arena together, peak RSS ≈ `buffer_size_ + arena_workers × run_bytes`, both
  * terms gated by the two knobs — independent of total dataset size.
+ * `MDB_PROJECTION_RUN_FORMATION_CAP=0` drops that cap on purpose, for an
+ * ablation: run formation goes back to the uncapped fan-out in the caller's
+ * arena, and each run is again sorted with a nested parallel sort, whose
+ * parallel stable sort holds a scratch buffer as large as the run. The second
+ * term then grows to about `2 × TBB threads × run_bytes`. The output is the
+ * same either way: records compare as whole arrays, so equal means identical.
  *
  * @see external_edge_sort.h for the EdgeAggregationRecord-specific version
  * @see streaming_record_buffer.h for record collection
  */
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -83,6 +90,8 @@
 #include <tbb/task_arena.h>
 #endif
 
+#include "graph_models/gql/projection/loser_tree.h"
+#include "graph_models/gql/projection/open_file_limit.h"
 #include "graph_models/gql/projection/spill_codec.h"
 #include "misc/ablation_registry.h"
 #include "misc/available_ram.h"
@@ -165,6 +174,24 @@ public:
             std::cout << "[sort] buffer=" << (buffer_size_ / (1ULL << 20))
                       << " MB (source=explicit)\n";
         }
+        // Declared on every construction so a cora run lists it, whichever
+        // path then sorts. loser: tournament tree; heap: std::priority_queue.
+        use_loser_tree_ =
+            Ablation::choice("MDB_PROJECTION_MERGE_TREE", "loser", {"loser", "heap"}) == "loser";
+        // Declared on every construction so a cora run lists it; run formation
+        // itself needs unsorted spills, which only a large index produces, and
+        // the external path: on a CUDA build stream_sorted takes it only with
+        // MDB_FORCE_CPU_SORT set or when the GPU planner answers EXTERNAL_SORT.
+        // Otherwise sort_and_stream sorts the spills without forming any run,
+        // and both settings of this switch run the same code.
+        // true: runs are formed in a capped arena with a sequential sort each;
+        // false: the uncapped fan-out with a nested parallel sort per run.
+#ifdef HAS_TBB
+        cap_run_formation_ = Ablation::flag("MDB_PROJECTION_RUN_FORMATION_CAP", true);
+#else
+        Ablation::inert("MDB_PROJECTION_RUN_FORMATION_CAP",
+                        "built without TBB: run formation is sequential");
+#endif
         // Ensure temp directory exists
         std::filesystem::create_directories(temp_dir_);
     }
@@ -190,6 +217,18 @@ public:
     void add_run(const std::string& file_path, size_t record_count) {
         run_files_.push_back(file_path);
         run_record_counts_.push_back(record_count);
+        run_is_sorted_.push_back(false);
+        total_records_ += record_count;
+    }
+
+    /// A run whose records are already in ascending order (a spill sorted by
+    /// its buffer before it was written). Run formation skips it and the merge
+    /// reads it in place; the file stays the caller's and is not removed by
+    /// this class.
+    void add_sorted_run(const std::string& file_path, size_t record_count) {
+        run_files_.push_back(file_path);
+        run_record_counts_.push_back(record_count);
+        run_is_sorted_.push_back(true);
         total_records_ += record_count;
     }
 
@@ -272,10 +311,12 @@ public:
         // MDB_FORCE_CPU_SORT=0 has always forced the CPU path, and flag() would
         // read that as "off" — a different switch. text() only puts the value
         // the process saw into the log, which is what was missing.
-        static const std::string forced_cpu_sort =
-            Ablation::text("MDB_FORCE_CPU_SORT", "(unset)");
-        (void) forced_cpu_sort;
-        if (!std::getenv("MDB_FORCE_CPU_SORT")) {
+        // Presence forces the CPU path, whatever the value. Re-read per call
+        // and declared volatile: radix_partition_sort_test sets and clears it
+        // inside one process, and the declared value must be the acted-on one.
+        const std::string forced_cpu_sort =
+            Ablation::watch("MDB_FORCE_CPU_SORT", "(unset)");
+        if (forced_cpu_sort == "(unset)") {
             auto resources = mdb::gpu::detect_resources();
             auto plan = mdb::gpu::plan_sort(total_records_, N, resources);
 
@@ -285,7 +326,17 @@ public:
                 bool used = mdb::gpu::sort_and_stream<N>(
                     memory_records_, run_files_, run_record_counts_,
                     total_records_, gpu_callback, resources);
-                if (used) return;
+                if (used) {
+                    // The module prints nothing when it sorts, so this line is
+                    // the record of which strategy ran. It replays the dataset
+                    // ceiling the module applies, which can turn a GPU plan
+                    // into a CPU one.
+                    auto ran = plan;
+                    mdb::gpu::enforce_gpu_dataset_ceiling<N>(ran, total_records_, resources);
+                    std::cerr << "[sort] gpu_module: records=" << total_records_
+                              << " strategy=" << mdb::gpu::strategy_name(ran.strategy) << '\n';
+                    return;
+                }
             }
         }
 #else
@@ -345,16 +396,30 @@ private:
         }
 
         // Sort in memory (lexicographic comparison via std::array::operator<)
+        using SortClock = std::chrono::steady_clock;
+        const auto sort_t0 = SortClock::now();
 #ifdef HAS_TBB
         std::sort(std::execution::par_unseq, all_records.begin(), all_records.end());
 #else
         std::sort(all_records.begin(), all_records.end());
 #endif
+        const auto sort_t1 = SortClock::now();
 
         // Stream to callback
         for (const auto& rec : all_records) {
             callback(rec);
         }
+        const auto stream_t1 = SortClock::now();
+        auto ms = [](SortClock::time_point a, SortClock::time_point b) {
+            return static_cast<long long>(
+                std::chrono::duration<double, std::milli>(b - a).count());
+        };
+        // Same split as the external line: sort apart from the streamed
+        // callback (the leaf writer), which is the only work of the second interval.
+        std::cout << "[sort] in_memory: records=" << total_records_
+                  << " sort_ms=" << ms(sort_t0, sort_t1)
+                  << " stream_callback_ms=" << ms(sort_t1, stream_t1)
+                  << std::endl;
     }
 
     /**
@@ -365,9 +430,23 @@ private:
      */
     template<typename Callback>
     void stream_external(Callback&& callback) {
-        // Phase 1: Sort each run file
+        // One line per external sort with the two phases timed apart. The
+        // [BENCHMARK] report of the builder sees sort and index as a single
+        // interval; this is the only place that can tell run formation from
+        // the merge. The merge time includes the caller's per-record callback
+        // (the leaf writer), which a clock read per record would not separate
+        // at an acceptable cost.
+        using SortClock = std::chrono::steady_clock;
+        const auto phase1_t0 = SortClock::now();
+        const size_t spill_runs = run_files_.size();
+        const size_t mem_records = memory_records_.size();
+
+        // Phase 1: Sort each run file. Runs registered as sorted map to
+        // themselves. The counts travel beside the paths: the readers do not
+        // measure files, and a spill file may be compressed.
         std::vector<std::string> sorted_run_files;
         sort_run_files(sorted_run_files);
+        std::vector<size_t> sorted_run_counts(run_record_counts_);
 
         // Handle pre-loaded memory records if any. The in-memory remainder is
         // bounded by `buffer_size_` BY CONSTRUCTION here: if it exceeds one
@@ -375,23 +454,40 @@ private:
         // additional run files instead of being held fully resident through the
         // merge (see the file-header memory model, item (c)).
         if (!memory_records_.empty()) {
-            flush_memory_records_bounded_(sorted_run_files);
+            flush_memory_records_bounded_(sorted_run_files, sorted_run_counts);
         }
+        const auto phase2_t0 = SortClock::now();
 
         // Phase 2: K-way merge
         if (sorted_run_files.empty()) {
             return;
         } else if (sorted_run_files.size() == 1) {
             // Single run - just stream it (no merge needed)
-            stream_single_file(sorted_run_files[0], callback);
+            stream_single_file(sorted_run_files[0], sorted_run_counts[0], callback);
         } else {
             // Multiple runs - merge
-            merge_runs(sorted_run_files, callback);
+            merge_runs(sorted_run_files, sorted_run_counts, callback);
         }
+        const auto phase2_t1 = SortClock::now();
+        auto ms = [](SortClock::time_point a, SortClock::time_point b) {
+            return static_cast<long long>(
+                std::chrono::duration<double, std::milli>(b - a).count());
+        };
+        std::cout << "[sort] external: records=" << total_records_
+                  << " spill_runs=" << spill_runs
+                  << " mem_records=" << mem_records
+                  << " sorted_runs=" << sorted_run_files.size()
+                  << " phase1_sort_ms=" << ms(phase1_t0, phase2_t0)
+                  << " phase2_merge_ms=" << ms(phase2_t0, phase2_t1)
+                  << " (merge includes the caller's per-record callback)"
+                  << std::endl;
 
-        // Cleanup sorted run files
-        for (const auto& path : sorted_run_files) {
-            std::filesystem::remove(path);
+        // Cleanup the runs this class wrote. A run registered as sorted is
+        // its caller's spill file; the memory runs appended after the
+        // registered ones are always ours.
+        for (size_t i = 0; i < sorted_run_files.size(); ++i) {
+            const bool borrowed = i < run_is_sorted_.size() && run_is_sorted_[i];
+            if (!borrowed) std::filesystem::remove(sorted_run_files[i]);
         }
     }
 
@@ -416,7 +512,8 @@ private:
      * In both cases `memory_records_` is emptied (and its capacity released)
      * before returning, so `resident_memory_bytes()` is 0 afterward.
      */
-    void flush_memory_records_bounded_(std::vector<std::string>& sorted_run_files) {
+    void flush_memory_records_bounded_(std::vector<std::string>& sorted_run_files,
+                                       std::vector<size_t>& sorted_run_counts) {
         const size_t max_records_in_buffer =
             buffer_size_ / RECORD_SIZE > 0 ? buffer_size_ / RECORD_SIZE : 1;
 
@@ -431,6 +528,7 @@ private:
             std::string mem_run_path = temp_dir_ + "/sorted_run_mem";
             write_vector_to_file(memory_records_, mem_run_path);
             sorted_run_files.push_back(mem_run_path);
+            sorted_run_counts.push_back(memory_records_.size());
             memory_records_.clear();
             memory_records_.shrink_to_fit();
             return;
@@ -473,6 +571,7 @@ private:
                 temp_dir_ + "/sorted_run_mem_" + std::to_string(chunk_idx++);
             write_vector_to_file(chunk, mem_run_path);
             sorted_run_files.push_back(mem_run_path);
+            sorted_run_counts.push_back(chunk.size());
 
             chunk.clear();
         }
@@ -500,7 +599,9 @@ private:
         // Pre-allocate output paths (thread-safe since size is fixed)
         sorted_run_files.resize(run_files_.size());
         for (size_t i = 0; i < run_files_.size(); ++i) {
-            sorted_run_files[i] = temp_dir_ + "/sorted_run_" + std::to_string(i);
+            sorted_run_files[i] = run_is_sorted_[i]
+                ? run_files_[i]
+                : temp_dir_ + "/sorted_run_" + std::to_string(i);
         }
 
 #ifdef HAS_TBB
@@ -509,20 +610,8 @@ private:
         std::vector<size_t> indices(run_files_.size());
         std::iota(indices.begin(), indices.end(), 0);
 
-        // MEMORY BOUND (2026-06-15): cap the run-sort fan-out with a task_arena.
-        // Without it, std::for_each(par) over hundreds of spill runs lets TBB keep
-        // one ~run-sized buffer per IN-FLIGHT task and over-subscribes far beyond
-        // the core count, so peak RSS = O(in-flight tasks x run bytes) -- NOT
-        // bounded by buffer_size_/MDB_SORT_BUFFER_MB (which only gates the K-way
-        // merge below). On papers100M (606 x ~64 MB runs) this spiked ~18 GB and
-        // OOM-killed the build on a 30 GB shared host. Bounding the arena to
-        // ~cores/2 caps it to a few hundred MB. Byte-identical: same sort, same
-        // records, same writer -- only concurrency changes.
-        const unsigned hwt_ = std::thread::hardware_concurrency();
-        const int sort_arena_workers = static_cast<int>(hwt_ >= 2 ? hwt_ / 2 : 1);
-        tbb::task_arena sort_arena(sort_arena_workers);
-        sort_arena.execute([&]() {
-        std::for_each(std::execution::par, indices.begin(), indices.end(), [&](size_t i) {
+        auto form_run = [&](size_t i) {
+            if (run_is_sorted_[i]) return;   // already a run: nothing to form
             const std::string& input_path = run_files_[i];
             size_t record_count = run_record_counts_[i];
             const std::string& sorted_path = sorted_run_files[i];
@@ -541,20 +630,53 @@ private:
             buffer.reserve(record_count);
             read_file_to_vector(input_path, record_count, buffer);
 
-            // Sequential inner sort: the outer task_arena already parallelizes
-            // across runs; a nested par_unseq sort would spawn extra TBB tasks
-            // (and transient buffers) inside each capped worker, breaking the bound.
-            std::sort(buffer.begin(), buffer.end());
+            if (cap_run_formation_) {
+                // Sequential inner sort: the outer task_arena already parallelizes
+                // across runs; a nested par_unseq sort would spawn extra TBB tasks
+                // (and transient buffers) inside each capped worker, breaking the bound.
+                std::sort(buffer.begin(), buffer.end());
+            } else {
+                // Cap switched off: the nested parallel sort of the uncapped code.
+                // Above a few hundred records it is a parallel stable sort that
+                // allocates a scratch buffer the size of the run, so each run in
+                // flight holds two run-sized buffers instead of one.
+                std::sort(std::execution::par_unseq, buffer.begin(), buffer.end());
+            }
 
             write_vector_to_file(buffer, sorted_path);
-        });
-        });
+        };
+
+        // MEMORY BOUND (2026-06-15): cap the run-sort fan-out with a task_arena.
+        // Without it, std::for_each(par) over hundreds of spill runs lets TBB keep
+        // one ~run-sized buffer per IN-FLIGHT task and over-subscribes far beyond
+        // the core count, so peak RSS = O(in-flight tasks x run bytes) -- NOT
+        // bounded by buffer_size_/MDB_SORT_BUFFER_MB (which only gates the K-way
+        // merge below). On papers100M (606 x ~64 MB runs) this spiked ~18 GB and
+        // OOM-killed the build on a 30 GB shared host. Bounding the arena to
+        // ~cores/2 caps it to a few hundred MB. Byte-identical: same sort, same
+        // records, same writer -- only concurrency changes.
+        // MDB_PROJECTION_RUN_FORMATION_CAP=0 takes the other branch, which is the
+        // code from before the cap: the for_each runs in the caller's implicit
+        // arena, with every TBB thread available, and each run is sorted with
+        // the nested parallel sort above. It exists to measure what the cap
+        // saves; the records and the run files it writes are the same.
+        if (cap_run_formation_) {
+            const unsigned hwt_ = std::thread::hardware_concurrency();
+            const int sort_arena_workers = static_cast<int>(hwt_ >= 2 ? hwt_ / 2 : 1);
+            tbb::task_arena sort_arena(sort_arena_workers);
+            sort_arena.execute([&]() {
+                std::for_each(std::execution::par, indices.begin(), indices.end(), form_run);
+            });
+        } else {
+            std::for_each(std::execution::par, indices.begin(), indices.end(), form_run);
+        }
 #else
         // Sequential fallback: reuse single buffer across iterations
         std::vector<Record<N>> buffer;
         buffer.reserve(max_records_in_buffer);
 
         for (size_t i = 0; i < run_files_.size(); ++i) {
+            if (run_is_sorted_[i]) continue;   // already a run: nothing to form
             const std::string& input_path = run_files_[i];
             size_t record_count = run_record_counts_[i];
             const std::string& sorted_path = sorted_run_files[i];
@@ -583,7 +705,9 @@ private:
      * Uses min-heap to always output the smallest record next.
      */
     template<typename Callback>
-    void merge_runs(const std::vector<std::string>& sorted_run_files, Callback&& callback) {
+    void merge_runs(const std::vector<std::string>& sorted_run_files,
+                    const std::vector<size_t>& sorted_run_counts,
+                    Callback&& callback) {
         size_t num_runs = sorted_run_files.size();
 
         // Calculate block size per run (divide buffer evenly among runs)
@@ -593,23 +717,20 @@ private:
             block_records = RECORDS_PER_PAGE;
         }
 
-        // Open all run files and initialize buffers
-        std::vector<std::ifstream> run_streams(num_runs);
+        // Open all run files and initialize buffers. SpillReader reads every
+        // run: the headered raw runs of run formation and the compressed spill
+        // files that arrive already sorted.
+        // One descriptor per run; two concurrent merges of a billion-record
+        // graph exceed a stock 1,024 soft limit. Best effort: a failed open
+        // below reports the real error.
+        Projection::ensure_open_file_limit(2 * num_runs + 64);
+        std::vector<std::unique_ptr<SpillReader>> run_streams(num_runs);
         std::vector<std::vector<Record<N>>> run_buffers(num_runs);
         std::vector<size_t> run_buffer_pos(num_runs, 0);
-        std::vector<size_t> run_remaining(num_runs);
+        std::vector<size_t> run_remaining(sorted_run_counts);
 
         for (size_t i = 0; i < num_runs; ++i) {
-            run_streams[i].open(sorted_run_files[i], std::ios::binary);
-            if (!run_streams[i]) {
-                throw std::runtime_error("Failed to open sorted run: " + sorted_run_files[i]);
-            }
-
-            // Get file size to calculate record count
-            run_streams[i].seekg(0, std::ios::end);
-            run_remaining[i] = static_cast<size_t>(run_streams[i].tellg()) / RECORD_SIZE;
-            run_streams[i].seekg(0, std::ios::beg);
-
+            run_streams[i] = std::make_unique<SpillReader>(sorted_run_files[i]);
             run_buffers[i].reserve(block_records);
         }
 
@@ -620,16 +741,47 @@ private:
             RunRecordComparator
         > pq;
 
-        // Load first block from each run and push first record to queue
+        // Load the first block of each run.
         for (size_t i = 0; i < num_runs; ++i) {
+            run_buffer_pos[i] = 0;
             if (run_remaining[i] > 0) {
-                refill_run_buffer(run_streams[i], run_buffers[i], run_remaining[i], block_records);
-                run_buffer_pos[i] = 0;
+                refill_run_buffer(*run_streams[i], run_buffers[i], run_remaining[i], block_records);
+            }
+        }
 
-                if (!run_buffers[i].empty()) {
-                    pq.push({run_buffers[i][0], i});
-                    run_buffer_pos[i] = 1;
+        if (use_loser_tree_) {
+            // One replay per record: ceil(log2 k) comparisons, no moves.
+            Projection::LoserTree<N> tree(num_runs);
+            for (size_t i = 0; i < num_runs; ++i) {
+                if (run_buffer_pos[i] < run_buffers[i].size()) {
+                    tree.set(i, run_buffers[i][run_buffer_pos[i]++]);
+                } else {
+                    tree.set_exhausted(i);
                 }
+            }
+            tree.build();
+            while (!tree.empty()) {
+                const size_t i = tree.top();
+                callback(tree.top_key());
+                if (run_buffer_pos[i] >= run_buffers[i].size() && run_remaining[i] > 0) {
+                    refill_run_buffer(*run_streams[i], run_buffers[i], run_remaining[i], block_records);
+                    run_buffer_pos[i] = 0;
+                }
+                if (run_buffer_pos[i] < run_buffers[i].size()) {
+                    tree.replace_top(run_buffers[i][run_buffer_pos[i]++]);
+                } else {
+                    tree.exhaust_top();
+                }
+            }
+            run_streams.clear();
+            return;
+        }
+
+        // Heap: push the first record of each run.
+        for (size_t i = 0; i < num_runs; ++i) {
+            if (!run_buffers[i].empty()) {
+                pq.push({run_buffers[i][0], i});
+                run_buffer_pos[i] = 1;
             }
         }
 
@@ -648,7 +800,7 @@ private:
                 run_buffer_pos[run_idx]++;
             } else if (run_remaining[run_idx] > 0) {
                 // Need to refill buffer from disk
-                refill_run_buffer(run_streams[run_idx], run_buffers[run_idx],
+                refill_run_buffer(*run_streams[run_idx], run_buffers[run_idx],
                                   run_remaining[run_idx], block_records);
                 run_buffer_pos[run_idx] = 0;
 
@@ -660,10 +812,8 @@ private:
             // else: run exhausted, don't push anything
         }
 
-        // Close all streams
-        for (auto& stream : run_streams) {
-            stream.close();
-        }
+        // Readers close when the vector goes out of scope.
+        run_streams.clear();
     }
 
     /**
@@ -675,22 +825,26 @@ private:
      * @param max_records Maximum records to read
      */
     void refill_run_buffer(
-        std::ifstream& stream,
+        SpillReader& reader,
         std::vector<Record<N>>& buffer,
         size_t& remaining,
         size_t max_records
     ) {
         buffer.clear();
-
-        size_t to_read = std::min(remaining, max_records);
+        const size_t to_read = std::min(remaining, max_records);
         if (to_read == 0) return;
-
         buffer.resize(to_read);
-
-        // Read raw bytes and interpret as records
-        stream.read(reinterpret_cast<char*>(buffer.data()), to_read * RECORD_SIZE);
-        size_t actually_read = static_cast<size_t>(stream.gcount()) / RECORD_SIZE;
-
+        // SpillReader may return short reads at its internal boundaries; loop
+        // until the block is full or the file ends.
+        auto* dst = reinterpret_cast<uint8_t*>(buffer.data());
+        const size_t wanted = to_read * RECORD_SIZE;
+        size_t got = 0;
+        while (got < wanted && !reader.eof()) {
+            const size_t n = reader.read(dst + got, wanted - got);
+            if (n == 0) break;
+            got += n;
+        }
+        const size_t actually_read = got / RECORD_SIZE;
         buffer.resize(actually_read);
         remaining -= actually_read;
     }
@@ -699,27 +853,19 @@ private:
      * @brief Streams a single sorted file (no merge needed).
      */
     template<typename Callback>
-    void stream_single_file(const std::string& path, Callback&& callback) {
-        std::ifstream stream(path, std::ios::binary);
-        if (!stream) {
-            throw std::runtime_error("Failed to open sorted file: " + path);
-        }
-
+    void stream_single_file(const std::string& path, size_t record_count, Callback&& callback) {
+        SpillReader reader(path);
         std::vector<Record<N>> buffer;
         size_t block_records = buffer_size_ / RECORD_SIZE;
+        if (block_records == 0) block_records = RECORDS_PER_PAGE;
         buffer.reserve(block_records);
-
-        while (stream) {
-            buffer.resize(block_records);
-            stream.read(reinterpret_cast<char*>(buffer.data()), block_records * RECORD_SIZE);
-            size_t actually_read = static_cast<size_t>(stream.gcount()) / RECORD_SIZE;
-            buffer.resize(actually_read);
-
+        size_t remaining = record_count;
+        while (remaining > 0) {
+            refill_run_buffer(reader, buffer, remaining, block_records);
+            if (buffer.empty()) break;   // short file: the count was an upper bound
             for (const auto& rec : buffer) {
                 callback(rec);
             }
-
-            if (actually_read < block_records) break;
         }
     }
 
@@ -774,15 +920,13 @@ private:
         const std::vector<Record<N>>& vec,
         const std::string& path
     ) {
-        std::ofstream stream(path, std::ios::binary);
-        if (!stream) {
-            throw std::runtime_error("Failed to open file for writing: " + path);
+        // Headered and uncompressed: every run the merge opens then carries
+        // the spill format header, so SpillReader never has to guess.
+        SpillWriter writer(path, SpillCompression::NONE);
+        if (!vec.empty()) {
+            writer.write(vec.data(), vec.size() * RECORD_SIZE);
         }
-
-        stream.write(
-            reinterpret_cast<const char*>(vec.data()),
-            vec.size() * RECORD_SIZE
-        );
+        writer.finalize();
     }
 
     /**
@@ -806,6 +950,9 @@ private:
     // Run tracking
     std::vector<std::string> run_files_;
     std::vector<size_t> run_record_counts_;
+    std::vector<bool>   run_is_sorted_;   // true: merge in place, never delete
+    bool                use_loser_tree_ = true;
+    bool                cap_run_formation_ = true;   // MDB_PROJECTION_RUN_FORMATION_CAP
     std::vector<Record<N>> memory_records_;
 };
 

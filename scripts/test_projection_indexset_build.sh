@@ -25,10 +25,10 @@
 set -euo pipefail
 
 # Resolved from this script rather than from the caller's directory, so the
-# benchmark runs from anywhere. MDB_HOME still overrides.
-MDB_HOME="${MDB_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-MDB=${MDB:-$MDB_HOME/build/Release/bin/mdb}
-DB=${DB:-data/dbs/gql/cora_gnn}
+# benchmark runs from anywhere. The binary is MDB_BIN if given, else build/Release/bin/mdb here.
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$REPO/scripts/lib/mdb_bin.sh"
+DB=${DB:-$REPO/data/dbs/gql/cora_gnn}
 PORT=${PORT:-19881}
 NODE_LABEL=${NODE_LABEL:-Paper}
 EDGE_TYPE=${EDGE_TYPE:-CITES}

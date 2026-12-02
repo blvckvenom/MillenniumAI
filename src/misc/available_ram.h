@@ -33,6 +33,7 @@
 #include <cstring>
 #include <fstream>
 #include <string>
+#include "misc/ablation_registry.h"
 
 /// Minimum buffer size. Matches the historical 256 MB hardcoded constant.
 inline constexpr size_t DEFAULT_SORT_BUFFER_MIN = 256ULL * 1024 * 1024;
@@ -126,8 +127,14 @@ inline AdaptiveBufferResult compute_adaptive_sort_buffer_core(
 }
 
 inline AdaptiveBufferResult compute_adaptive_sort_buffer_result(size_t floor) {
+    // Declared through the registry so the run log says which buffer size the
+    // code settled on. Re-read per call and declared volatile: available_ram-test
+    // sets and clears it inside one process through a scoped guard. The
+    // sentinel keeps the core's nullptr-means-unset contract intact.
+    const std::string sort_buffer_env = Ablation::watch("MDB_SORT_BUFFER_MB", "(unset)");
     return compute_adaptive_sort_buffer_core(
-        get_mem_available(), std::getenv("MDB_SORT_BUFFER_MB"), floor);
+        get_mem_available(),
+        sort_buffer_env == "(unset)" ? nullptr : sort_buffer_env.c_str(), floor);
 }
 
 inline size_t compute_adaptive_sort_buffer(size_t floor) {

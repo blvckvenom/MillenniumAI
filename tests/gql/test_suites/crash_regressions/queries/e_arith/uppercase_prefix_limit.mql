@@ -1,0 +1,4 @@
+MATCH (n:R)
+RETURN n.k
+ORDER BY n.k
+LIMIT 0X2

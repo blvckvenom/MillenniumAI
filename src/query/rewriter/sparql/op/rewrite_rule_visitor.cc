@@ -6,6 +6,7 @@ using namespace SPARQL;
 
 void RewriteRuleVisitor::visit(OpOptional& op_optional)
 {
+    PlanInterruption::check();
     for (auto& rule : rules) {
         if (rule->is_possible_to_regroup(op_optional.lhs)) {
             op_optional.lhs = rule->regroup(std::move(op_optional.lhs));
@@ -22,6 +23,7 @@ void RewriteRuleVisitor::visit(OpOptional& op_optional)
 
 void RewriteRuleVisitor::visit(OpFilter& op_filter)
 {
+    PlanInterruption::check();
     for (auto& rule : rules) {
         if (rule->is_possible_to_regroup(op_filter.op)) {
             op_filter.op = rule->regroup(std::move(op_filter.op));
@@ -33,6 +35,7 @@ void RewriteRuleVisitor::visit(OpFilter& op_filter)
 
 void RewriteRuleVisitor::visit(OpSelect& op_select)
 {
+    PlanInterruption::check();
     for (auto& rule : rules) {
         if (rule->is_possible_to_regroup(op_select.op)) {
             op_select.op = rule->regroup(std::move(op_select.op));
@@ -44,6 +47,7 @@ void RewriteRuleVisitor::visit(OpSelect& op_select)
 
 void RewriteRuleVisitor::visit(OpDescribe& op_describe)
 {
+    PlanInterruption::check();
     if (op_describe.op) {
         op_describe.op->accept_visitor(*this);
     }
@@ -51,16 +55,19 @@ void RewriteRuleVisitor::visit(OpDescribe& op_describe)
 
 void RewriteRuleVisitor::visit(OpConstruct& op_construct)
 {
+    PlanInterruption::check();
     op_construct.op->accept_visitor(*this);
 }
 
 void RewriteRuleVisitor::visit(OpAsk& op_ask)
 {
+    PlanInterruption::check();
     op_ask.op->accept_visitor(*this);
 }
 
 void RewriteRuleVisitor::visit(OpOrderBy& op_order_by)
 {
+    PlanInterruption::check();
     for (auto& rule : rules) {
         if (rule->is_possible_to_regroup(op_order_by.op)) {
             op_order_by.op = rule->regroup(std::move(op_order_by.op));
@@ -72,16 +79,19 @@ void RewriteRuleVisitor::visit(OpOrderBy& op_order_by)
 
 void RewriteRuleVisitor::visit(OpFrom& op_from)
 {
+    PlanInterruption::check();
     op_from.op->accept_visitor(*this);
 }
 
 void RewriteRuleVisitor::visit(OpGraph& op_graph)
 {
+    PlanInterruption::check();
     op_graph.op->accept_visitor(*this);
 }
 
 void RewriteRuleVisitor::visit(OpGroupBy& op_group_by)
 {
+    PlanInterruption::check();
     for (auto& rule : rules) {
         if (rule->is_possible_to_regroup(op_group_by.op)) {
             op_group_by.op = rule->regroup(std::move(op_group_by.op));
@@ -93,6 +103,7 @@ void RewriteRuleVisitor::visit(OpGroupBy& op_group_by)
 
 void RewriteRuleVisitor::visit(OpHaving& op_having)
 {
+    PlanInterruption::check();
     op_having.op->accept_visitor(*this);
 }
 
@@ -100,6 +111,7 @@ void RewriteRuleVisitor::visit(OpService& /*op_service*/) { }
 
 void RewriteRuleVisitor::visit(OpJoin& op_join)
 {
+    PlanInterruption::check();
     for (auto& rule : rules) {
         if (rule->is_possible_to_regroup(op_join.lhs)) {
             op_join.lhs = rule->regroup(std::move(op_join.lhs));
@@ -116,6 +128,7 @@ void RewriteRuleVisitor::visit(OpJoin& op_join)
 
 void RewriteRuleVisitor::visit(OpSemiJoin& op_semi_join)
 {
+    PlanInterruption::check();
     for (auto& rule : rules) {
         if (rule->is_possible_to_regroup(op_semi_join.lhs)) {
             op_semi_join.lhs = rule->regroup(std::move(op_semi_join.lhs));
@@ -132,6 +145,7 @@ void RewriteRuleVisitor::visit(OpSemiJoin& op_semi_join)
 
 void RewriteRuleVisitor::visit(OpMinus& op_minus)
 {
+    PlanInterruption::check();
     for (auto& rule : rules) {
         if (rule->is_possible_to_regroup(op_minus.lhs)) {
             op_minus.lhs = rule->regroup(std::move(op_minus.lhs));
@@ -148,6 +162,7 @@ void RewriteRuleVisitor::visit(OpMinus& op_minus)
 
 void RewriteRuleVisitor::visit(OpNotExists& op_not_exists)
 {
+    PlanInterruption::check();
     op_not_exists.lhs->accept_visitor(*this);
     op_not_exists.rhs->accept_visitor(*this);
 }
@@ -159,6 +174,7 @@ void RewriteRuleVisitor::visit(OpSequence&)
 
 void RewriteRuleVisitor::visit(OpUnion& op_union)
 {
+    PlanInterruption::check();
     for (auto& rule : rules) {
         for (auto& child : op_union.unions) {
             if (rule->is_possible_to_regroup(child)) {
@@ -174,5 +190,6 @@ void RewriteRuleVisitor::visit(OpUnion& op_union)
 
 void RewriteRuleVisitor::visit(OpBind& op_bind)
 {
+    PlanInterruption::check();
     op_bind.op->accept_visitor(*this);
 }

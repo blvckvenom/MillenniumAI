@@ -270,10 +270,12 @@ public:
         // MDB_FORCE_CPU_SORT=0 has always forced the CPU path, and flag() would
         // read that as "off" — a different switch. text() only puts the value
         // the process saw into the log, which is what was missing.
-        static const std::string forced_cpu_sort =
-            Ablation::text("MDB_FORCE_CPU_SORT", "(unset)");
-        (void) forced_cpu_sort;
-        if (!std::getenv("MDB_FORCE_CPU_SORT")) {
+        // Presence forces the CPU path, whatever the value. Re-read per call
+        // and declared volatile: radix_partition_sort_test sets and clears it
+        // inside one process, and the declared value must be the acted-on one.
+        const std::string forced_cpu_sort =
+            Ablation::watch("MDB_FORCE_CPU_SORT", "(unset)");
+        if (forced_cpu_sort == "(unset)") {
             // Verify binary compatibility: EdgeAggregationRecord (5 contiguous uint64_t)
             // must match Record<5> (std::array<uint64_t, 5>) in size so that spill files
             // written as EdgeAggregationRecords can be read as Record<5>.
@@ -307,7 +309,17 @@ public:
                 bool used = mdb::gpu::sort_and_stream<5>(
                     record5_vec, run_files_, run_record_counts_,
                     total_records_, gpu_callback, resources);
-                if (used) return;
+                if (used) {
+                    // The module prints nothing when it sorts, so this line is
+                    // the record of which strategy ran. It replays the dataset
+                    // ceiling the module applies, which can turn a GPU plan
+                    // into a CPU one.
+                    auto ran = plan;
+                    mdb::gpu::enforce_gpu_dataset_ceiling<5>(ran, total_records_, resources);
+                    std::cerr << "[sort] gpu_module: records=" << total_records_
+                              << " strategy=" << mdb::gpu::strategy_name(ran.strategy) << '\n';
+                    return;
+                }
 
                 // GPU declined -- restore memory records for CPU fallback
                 memory_records_.reserve(record5_vec.size());

@@ -41,8 +41,14 @@
  *     the log carries the value the CODE settled on and not the one the
  *     operator meant. When the raw string differs from the resolved value the
  *     line carries it too, which is what makes the typo above visible.
- *   - `active()` marks a switch that the build cannot honour, so a knob that
+ *   - `inert()` marks a switch that the build cannot honour, so a knob that
  *     is inert in this binary says so instead of looking effective.
+ *   - `watch()` is the one deliberate exception to "resolved once": a
+ *     switch that unit tests flip inside a single process must be re-read
+ *     on every call, or the first test's value would freeze for the rest.
+ *     Such a switch is still declared, on first use and again whenever its
+ *     value changes, with `volatile=yes` on the line, so the log holds every
+ *     value the code acted on instead of none.
  *
  * USAGE
  *
@@ -70,6 +76,20 @@ std::string choice(const char* name, const char* fallback,
 
 /// Free-form string (paths and the like). No validation, still declared.
 std::string text(const char* name, const char* fallback);
+
+/**
+ * @brief Re-reads @p name from the environment on EVERY call and declares it.
+ *
+ * For switches that tests set and clear within one process (page alignment,
+ * GPU sort toggles, sidecar trust, io_uring, ...). Returns the raw value, or
+ * @p fallback when unset, exactly as std::getenv would; the caller keeps its
+ * own parsing. Emits the `[ABLATION]` line the first time the name is seen
+ * and again each time the value or its source changes, marked `volatile=yes`,
+ * so an A/B log shows the value each arm actually acted on. Memoised
+ * switches must use flag/number/choice/text instead: they cannot change
+ * meaning mid-run, and that guarantee is worth keeping wherever tests allow.
+ */
+std::string watch(const char* name, const char* fallback);
 
 /**
  * @brief Declares that this binary cannot honour @p name.

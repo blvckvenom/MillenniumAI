@@ -29,15 +29,10 @@ public:
         visitor.visit(*this);
     }
 
-    bool has_aggregation() const override
+    void describe(ExprParts& parts) const override
     {
-        return false;
-    }
-
-    std::set<VarId> get_all_vars() const override
-    {
-        // only returns the var with the property
-        return { value };
+        // only the variable bound to the property value
+        parts.own_var(value);
     }
 
     bool operator<(const ExprProperty& other) const

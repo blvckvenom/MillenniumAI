@@ -74,8 +74,10 @@ void init_cached_backend() {
  */
 template<std::size_t N>
 std::size_t build_index_csr_from_sorter_(
-    ExternalRecordSort<N>& sorter,
-    const std::string&     index_base_path)
+    ExternalRecordSort<N>&                           sorter,
+    const std::string&                               index_base_path,
+    typename Projection::SortedRunFilter<N>::Widths  widths,
+    Projection::IndexBuildStats*                     stats_out)
 {
     // Enable the parallel edge_id stream for N == 3 edge indexes
     // (FROM_TO_EDGE / TO_FROM_EDGE). For N < 3 there is no third field to
@@ -100,24 +102,20 @@ std::size_t build_index_csr_from_sorter_(
         return 0;
     }
 
-    Record<N>   prev_record{};
-    bool        has_prev     = false;
-    std::size_t unique_count = 0;
+    Projection::SortedRunFilter<N> filter(widths);
 
     sorter.stream_sorted([&](const Record<N>& record) {
-        if (has_prev && record == prev_record) {
+        if (!filter.accept(record)) {
             return;  // inline dedup, matches BITSET/DELTA_VARINT paths
         }
-        prev_record = record;
-        has_prev    = true;
-        ++unique_count;
         leaf_writer.append(record);
     });
 
     // Flush any pending staged src + the current chain-head page.
     leaf_writer.flush_finalize();
 
-    return unique_count;
+    if (stats_out) *stats_out = filter.stats();
+    return filter.unique_count();
 }
 
 /**
@@ -132,7 +130,8 @@ std::size_t run_classic(
     StreamingRecordBuffer<N>&    input_stream,
     const std::string&           index_base_path,
     const BuildFromSorterFn<N>&  build_from_sorter,
-    const std::string&           sort_temp_dir
+    const std::string&           sort_temp_dir,
+    std::size_t                  sort_buffer_bytes
 ) {
     // Finalize the buffer (flush any remaining memory to disk if spilled).
     input_stream.finalize();
@@ -144,13 +143,19 @@ std::size_t run_classic(
         // is destructed before we call malloc_trim below. Without the
         // scope, the sorter would stay alive until function exit, AFTER
         // the trim call.
-        ExternalRecordSort<N> sorter(sort_temp_dir);
+        ExternalRecordSort<N> sorter(sort_temp_dir, sort_buffer_bytes);
 
         // Add spill files directly to sorter (no memory copy).
         const auto& spill_paths  = input_stream.get_spill_paths();
         const auto& spill_counts = input_stream.get_spill_counts();
         for (std::size_t i = 0; i < spill_paths.size(); ++i) {
-            sorter.add_run(spill_paths[i], spill_counts[i]);
+            // A spill the buffer sorted before writing is merged in place; the
+            // others go through run formation as before.
+            if (input_stream.spill_is_sorted(i)) {
+                sorter.add_sorted_run(spill_paths[i], spill_counts[i]);
+            } else {
+                sorter.add_run(spill_paths[i], spill_counts[i]);
+            }
         }
 
         // Add in-memory records (moved, not copied).
@@ -170,9 +175,7 @@ std::size_t run_classic(
     // chunks in its free-lists; a 10-index projection on 100M+ nodes can
     // pile multiple GB of inaccessible heap before hitting the
     // virtual-memory ceiling.
-#if defined(__GLIBC__)
-    malloc_trim(0);
-#endif
+    trim_heap_after_index_build();
 
     return count;
 }
@@ -184,6 +187,20 @@ SorterBackend get_sorter_backend() {
     return cached_backend_;
 }
 
+void trim_heap_after_index_build() {
+    // Declared on every index build so a cora run lists it, whichever backend
+    // built the index. true: malloc_trim(0) hands the free heap pages of every
+    // glibc arena back to the kernel; false: no call, so glibc keeps the freed
+    // chunks and the resident set between builds stays near the last build's
+    // high-water mark. Only memory changes: no index byte depends on the trim.
+#if defined(__GLIBC__)
+    static const bool trim = Ablation::flag("MDB_PROJECTION_MALLOC_TRIM", true);
+    if (trim) malloc_trim(0);
+#else
+    Ablation::inert("MDB_PROJECTION_MALLOC_TRIM", "malloc_trim is a glibc extension");
+#endif
+}
+
 template<std::size_t N>
 std::size_t sort_and_build_index(
     StreamingRecordBuffer<N>&    input_stream,
@@ -192,7 +209,10 @@ std::size_t sort_and_build_index(
     const BuildFromSorterFn<N>&  build_from_sorter,
     const std::string&           sort_temp_dir,
     BPT::LeafFormat              leaf_format,
-    BPT::GraphStorage            graph_storage
+    BPT::GraphStorage            graph_storage,
+    typename Projection::SortedRunFilter<N>::Widths widths,
+    Projection::IndexBuildStats* stats_out,
+    std::size_t                  sort_buffer_bytes
 ) {
     // CSR-hybrid graph storage applies only to Record<3> edge indexes. The
     // caller is responsible for passing CSR_HYBRID exclusively for the
@@ -224,31 +244,34 @@ std::size_t sort_and_build_index(
                 input_stream.finalize();
                 std::size_t count = 0;
                 {
-                    ExternalRecordSort<N> sorter(sort_temp_dir);
+                    ExternalRecordSort<N> sorter(sort_temp_dir, sort_buffer_bytes);
                     const auto& spill_paths  = input_stream.get_spill_paths();
                     const auto& spill_counts = input_stream.get_spill_counts();
                     for (std::size_t i = 0; i < spill_paths.size(); ++i) {
-                        sorter.add_run(spill_paths[i], spill_counts[i]);
+                        if (input_stream.spill_is_sorted(i)) {
+                            sorter.add_sorted_run(spill_paths[i], spill_counts[i]);
+                        } else {
+                            sorter.add_run(spill_paths[i], spill_counts[i]);
+                        }
                     }
                     if (input_stream.memory_buffer_size() > 0) {
                         sorter.add_memory_records(input_stream.take_memory_buffer());
                     }
                     if constexpr (N == 3) {
-                        count = build_index_csr_from_sorter_<N>(sorter, index_base_path);
+                        count = build_index_csr_from_sorter_<N>(sorter, index_base_path, widths, stats_out);
                     } else {
                         // Unreachable — csr_edge already requires N == 3.
                         (void)build_from_sorter;
                     }
                 }
                 input_stream.clear();
-#if defined(__GLIBC__)
-                malloc_trim(0);
-#endif
+                trim_heap_after_index_build();
                 return count;
             }
 
             return run_classic<N>(
-                input_stream, index_base_path, build_from_sorter, sort_temp_dir);
+                input_stream, index_base_path, build_from_sorter, sort_temp_dir,
+                sort_buffer_bytes);
         }
         case SorterBackend::RADIX: {
             // RADIX backend pipeline for building B+Tree indexes:
@@ -278,6 +301,12 @@ std::size_t sort_and_build_index(
             cfg.graph_storage = csr_edge
                 ? BPT::GraphStorage::CSR_HYBRID
                 : BPT::GraphStorage::BTREE;
+            cfg.widths = widths;
+            // Balanced bucket shift (default on); "0" restores the legacy
+            // shift that collapses dense ids into one partition, for A/B.
+            static const bool balanced_key =
+                Ablation::choice("MDB_PROJECTION_RADIX_BALANCED_KEY", "1", {"0", "1"}) != "0";
+            cfg.balanced_key = balanced_key;
             // Reuse sort_temp_dir's subdirectory so each projection has its own
             // scratch area — build_all_indexes_bulk passes the same
             // sort_temp_dir across all 14 index builds, but `.radix_scratch`
@@ -293,10 +322,9 @@ std::size_t sort_and_build_index(
             //   - malloc_trim(0) releases glibc-retained heap between index
             //     builds to bound RSS growth across the 14 index sequence.
             std::size_t written = sorter.sort_and_write(index_base_path);
+            if (stats_out) *stats_out = sorter.last_build_stats();
             input_stream.clear();
-#if defined(__GLIBC__)
-            malloc_trim(0);
-#endif
+            trim_heap_after_index_build();
             return written;
         }
     }
@@ -307,14 +335,17 @@ std::size_t sort_and_build_index(
 template std::size_t sort_and_build_index<1>(
     StreamingRecordBuffer<1>&, const std::string&, std::uint64_t,
     const BuildFromSorterFn<1>&, const std::string&, BPT::LeafFormat,
-    BPT::GraphStorage);
+    BPT::GraphStorage, typename Projection::SortedRunFilter<1>::Widths,
+    Projection::IndexBuildStats*, std::size_t);
 template std::size_t sort_and_build_index<2>(
     StreamingRecordBuffer<2>&, const std::string&, std::uint64_t,
     const BuildFromSorterFn<2>&, const std::string&, BPT::LeafFormat,
-    BPT::GraphStorage);
+    BPT::GraphStorage, typename Projection::SortedRunFilter<2>::Widths,
+    Projection::IndexBuildStats*, std::size_t);
 template std::size_t sort_and_build_index<3>(
     StreamingRecordBuffer<3>&, const std::string&, std::uint64_t,
     const BuildFromSorterFn<3>&, const std::string&, BPT::LeafFormat,
-    BPT::GraphStorage);
+    BPT::GraphStorage, typename Projection::SortedRunFilter<3>::Widths,
+    Projection::IndexBuildStats*, std::size_t);
 
 }  // namespace GQL

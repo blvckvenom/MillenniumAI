@@ -36,4 +36,11 @@ System::~System()
     path_manager.~PathManager();
     buffer_manager.~BufferManager();
     file_manager.~FileManager();
+
+    // The context the constructor installed goes with this object. A thread
+    // left pointing at it would read a destroyed object the next time it
+    // asks for its query context, as a later test in the same process does.
+    if (QueryContext::_query_ctx == &qc) {
+        QueryContext::set_query_ctx(nullptr);
+    }
 }

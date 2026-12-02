@@ -284,9 +284,10 @@ public:
     /// deleted), but the rest of the feature store is intact. Idempotent —
     /// overwrites any existing addr_tables/. Returns total bytes written.
     ///
-    /// Side-effect: enables use_addr_tables_ and sets expected_meta_sha_head_
-    /// so this instance's load_batch_features() can immediately serve via
-    /// the v2 fast path (no need to re-construct the FourLevelStore).
+    /// Side-effect: enables use_addr_tables_ (unless addr_table_gather_enabled()
+    /// is false) and sets expected_meta_sha_head_ so this instance's
+    /// load_batch_features() can immediately serve via the v2 fast path (no
+    /// need to re-construct the FourLevelStore).
     uint64_t rebuild_addr_tables(const std::filesystem::path& db_folder,
                                  bool bake_blocks = false,
                                  uint64_t* out_blocks_bytes = nullptr);
@@ -312,6 +313,23 @@ public:
         const std::filesystem::path& db_folder,
         const std::string&           feature_name,
         uint64_t                     sample_content_fp);
+
+    /// Whether the addr-table (v2) gather may serve batches in this process
+    /// (env MDB_GNN_ADDR_TABLE_GATHER, default true). Off, every batch takes
+    /// the legacy per-node hash classification even when addr_tables/ exists,
+    /// and BatchAssembler stops treating the sample as eligible for
+    /// self-contained blocks, which need the v2 path. Resolved once; the store
+    /// and the assembler share the answer so the two cannot disagree.
+    static bool addr_table_gather_enabled();
+
+    /// Whether this store can serve the batches of its sample through the v2
+    /// (addr_table) gather right now: addr_tables/ was found when the store was
+    /// opened, the switch above is on, the assembler exists, the features are
+    /// float32 and L1 is resident on the GPU. This is the gate
+    /// load_batch_features() applies to every batch. A caller that depends on the
+    /// v2 path (BatchAssembler's self-contained blocks) asks here first, since the
+    /// legacy path cannot serve a placeholder sample.
+    bool addr_table_v2_available() const;
 
     /// Primitive: features for a set of nodes (L1 -> L2 -> L3 fallback, no L4).
     torch::Tensor load_features(const std::vector<ObjectId>& oids);
@@ -517,9 +535,11 @@ private:
 
     // v2 (addr_table) path dispatch state.
     //
-    // use_addr_tables_ — set true at construction when addr_tables/ directory
-    //   exists alongside the packed_slim/ dir. Controls whether the dispatcher
-    //   probes for batch_NNNNNN.addr before falling back to legacy.
+    // use_addr_tables_ — set true at construction when addr_tables/ exists
+    //   alongside packed_slim/ AND addr_table_gather_enabled()
+    //   (MDB_GNN_ADDR_TABLE_GATHER) is true; rebuild_addr_tables() sets it to
+    //   addr_table_gather_enabled(). Controls whether the dispatcher probes
+    //   for batch_NNNNNN.addr before falling back to legacy.
     //
     // expected_meta_sha_head_ — FNV-64 of gnn_meta.bin at construction time.
     //   Matches the hash written by build_addr_tables_ at build time.

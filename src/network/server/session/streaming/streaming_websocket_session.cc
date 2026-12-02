@@ -141,7 +141,12 @@ void StreamingWebSocketSession<ws_stream_t>::write(const uint8_t* bytes, std::si
     stream.write(boost::asio::buffer(bytes, num_bytes), ec);
 
     if (ec) {
-        stream.close(websocket::close_code::internal_error);
+        // The close frame fails to go out as the write did, and the close()
+        // that throws would put its own error in place of the
+        // ConnectionException that tells the request handlers the client
+        // is gone.
+        beast::error_code close_ec;
+        stream.close(websocket::close_code::internal_error, close_ec);
         throw ConnectionException("StreamingWebSocketSession write error: " + ec.message());
     }
 }

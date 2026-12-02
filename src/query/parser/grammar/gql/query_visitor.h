@@ -1,6 +1,8 @@
 #pragma once
 
 #include <memory>
+#include <optional>
+#include <string>
 #include <vector>
 
 #include "query/parser/expr/gql/agg/expr_agg_project.h"
@@ -72,7 +74,14 @@ private:
     PatternType current_pattern;
 
     OpEdge create_edge(VarId left_node, VarId right_node, VarId edge_id, VarId direction_var, EdgeType type);
-    uint64_t get_unsigned_integer(std::string& str);
+    // The value of an unsigned integer as a query writes it: decimal, or
+    // binary, octal or hexadecimal after 0b, 0o or 0x, with underscores
+    // between digits. Nothing when it is not one or does not fit a uint64_t.
+    static std::optional<uint64_t> try_get_unsigned_integer(std::string str);
+
+    // The same, refused with a QueryException that names `what`, the clause
+    // that wrote it, when it is not a uint64_t.
+    static uint64_t get_unsigned_integer(const std::string& str, const std::string& what);
 
     // Helper methods for parsing DataConfig parameter
     DataConfig parse_data_config(GQLParser::RecordLiteralContext* ctx);
@@ -106,6 +115,7 @@ public:
     std::any visitNestedDataModifyingProcedure(GQLParser::NestedDataModifyingProcedureContext* ctx) override;
     std::any visitCallQueryStatement(GQLParser::CallQueryStatementContext* ctx) override;
     std::any visitForStatement(GQLParser::ForStatementContext* ctx) override;
+    std::any visitSelectStatement(GQLParser::SelectStatementContext* ctx) override;
 
     std::any visitPrimitiveQueryStatement(GQLParser::PrimitiveQueryStatementContext* ctx) override;
     std::any visitLinearDataModifyingStatementBody(GQLParser::LinearDataModifyingStatementBodyContext* ctx
@@ -191,6 +201,27 @@ public:
     std::any visitGqlLowArithmeticExpression(GQLParser::GqlLowArithmeticExpressionContext* ctx) override;
     std::any visitGqlHighArithmeticExpression(GQLParser::GqlHighArithmeticExpressionContext* ctx) override;
 
+    // Constructs the query builder refuses
+    std::any visitGqlExistsExpression(GQLParser::GqlExistsExpressionContext* ctx) override;
+    std::any visitGqlNormalizedExpression(GQLParser::GqlNormalizedExpressionContext* ctx) override;
+    std::any visitGqlDirectedExpression(GQLParser::GqlDirectedExpressionContext* ctx) override;
+    std::any visitGqlSourceDestinationExpression(GQLParser::GqlSourceDestinationExpressionContext* ctx
+    ) override;
+    std::any visitGqlAllDifferentExpression(GQLParser::GqlAllDifferentExpressionContext* ctx) override;
+    std::any visitGqlSameExpression(GQLParser::GqlSameExpressionContext* ctx) override;
+    std::any visitGqlPropertyExistExpression(GQLParser::GqlPropertyExistExpressionContext* ctx) override;
+    std::any visitGqlGraphRefValueExpression(GQLParser::GqlGraphRefValueExpressionContext* ctx) override;
+    std::any visitGqlBindingTableValueExpression(GQLParser::GqlBindingTableValueExpressionContext* ctx
+    ) override;
+    std::any visitGqlLetExpression(GQLParser::GqlLetExpressionContext* ctx) override;
+    std::any visitGqlValueQueryExpression(GQLParser::GqlValueQueryExpressionContext* ctx) override;
+    std::any visitGqlParameterExpression(GQLParser::GqlParameterExpressionContext* ctx) override;
+    std::any visitGqlListTrimFunction(GQLParser::GqlListTrimFunctionContext* ctx) override;
+    std::any visitGqlElementsOfPathFunction(GQLParser::GqlElementsOfPathFunctionContext* ctx) override;
+    std::any visitGqlDurationFunction(GQLParser::GqlDurationFunctionContext* ctx) override;
+    std::any visitGqlDatetimeSubtractionFunction(GQLParser::GqlDatetimeSubtractionFunctionContext* ctx
+    ) override;
+
     std::any visitPropertyReference(GQLParser::PropertyReferenceContext* ctx) override;
 
     std::any visitElementPatternWhereClause(GQLParser::ElementPatternWhereClauseContext* ctx) override;
@@ -211,6 +242,15 @@ public:
     std::any visitGqlCollectionExpression(GQLParser::GqlCollectionExpressionContext* ctx) override;
     std::any visitRecordValueConstructor(GQLParser::RecordValueConstructorContext* ctx) override;
     std::any visitGqlUnaryExpression(GQLParser::GqlUnaryExpressionContext* ctx) override;
+    std::any visitNullLiteral(GQLParser::NullLiteralContext* ctx) override;
+    std::any visitByteStringLiteral(GQLParser::ByteStringLiteralContext* ctx) override;
+    std::any visitDateLiteral(GQLParser::DateLiteralContext* ctx) override;
+    std::any visitTimeLiteral(GQLParser::TimeLiteralContext* ctx) override;
+    std::any visitDatetimeLiteral(GQLParser::DatetimeLiteralContext* ctx) override;
+    std::any visitSqlDatetimeLiteral(GQLParser::SqlDatetimeLiteralContext* ctx) override;
+    std::any visitDurationLiteral(GQLParser::DurationLiteralContext* ctx) override;
+    std::any visitSqlIntervalLiteral(GQLParser::SqlIntervalLiteralContext* ctx) override;
+    std::any visitPathValueConstructor(GQLParser::PathValueConstructorContext* ctx) override;
 
     std::any visitOrderByAndPageStatement(GQLParser::OrderByAndPageStatementContext* ctx) override;
     std::any visitOrderByClause(GQLParser::OrderByClauseContext* ctx) override;

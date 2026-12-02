@@ -7,6 +7,7 @@
 #include "query/parser/op/sparql/op_visitor.h"
 #include "query/parser/op/sparql/ops.h"
 #include "rewrite_rule.h"
+#include "union_distribution_budget.h"
 
 namespace SPARQL {
 /**
@@ -27,10 +28,15 @@ namespace SPARQL {
  */
 class DistributeJoinUnion : public RewriteRule {
 private:
+    UnionDistributionBudget& budget;
     bool distribute_join_right_to_left = false;
     bool distribute_join_left_to_right = false;
 
 public:
+    explicit DistributeJoinUnion(UnionDistributionBudget& budget) :
+        budget(budget)
+    { }
+
     bool is_possible_to_regroup(std::unique_ptr<Op>& unknown_op) override {
         distribute_join_left_to_right = distribute_join_right_to_left = false;
         if (!is_castable_to<OpJoin>(unknown_op)) {
@@ -49,6 +55,12 @@ public:
     }
 
     std::unique_ptr<Op> regroup(std::unique_ptr<Op> unknown_op) override {
+        auto join = dynamic_cast<OpJoin*>(unknown_op.get());
+        if (distribute_join_left_to_right) {
+            budget.charge(dynamic_cast<OpUnion&>(*join->rhs).unions.size(), *join->lhs);
+        } else if (distribute_join_right_to_left) {
+            budget.charge(dynamic_cast<OpUnion&>(*join->lhs).unions.size(), *join->rhs);
+        }
         auto op_join = cast_to<OpJoin>(std::move(unknown_op));
         std::unique_ptr<Op> a_j;
         std::unique_ptr<OpUnion> op_union;

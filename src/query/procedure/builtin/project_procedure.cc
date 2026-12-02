@@ -19,6 +19,7 @@
 #ifdef ENABLE_GNN
 #include "gnn/projection/symmetric_snapshot_builder.h"
 #endif
+#include "misc/ablation_registry.h"
 #include "query/exceptions.h"
 #include "storage/dictionary/dictionary.h"
 #include "storage/index/bplus_tree/bpt_leaf_format.h"
@@ -248,6 +249,9 @@ int64_t compute_topology_snapshot_bytes(
 // global property lists / orientation / aggregation, the GNN extension
 // fields, the storage-format options (indexSet, leafFormat, graphStorage,
 // includeLabelIndexes, buildTopologySnapshot), the CSR_HYBRID-supersedes-
+// deduplicateUndirected: true collapses reciprocal edges under orientation
+// UNDIRECTED (requires a single UNDIRECTED type, SINGLE aggregation, no
+// relationship properties, indexSet GNN_MINIMAL).
 // sidecar rule, and the GNN-intent auto-defaults. Assumes the argument-count
 // check already passed; when no config map was given (or the 4th argument is
 // not a map) every field keeps its documented default. May print notices to
@@ -311,6 +315,7 @@ ProjectProcedure::ParsedConfig ProjectProcedure::parse_config_options(ProcedureC
     // `buildSymmetricSnapshot` key overrides it either way.
     bool build_symmetric_snapshot = false;
     bool symmetric_explicit = false;
+    bool deduplicate_undirected = false;
 
     // Keep config_holder alive so config_dict pointer remains valid
     std::unique_ptr<Dictionary> config_holder;
@@ -453,6 +458,29 @@ ProjectProcedure::ParsedConfig ProjectProcedure::parse_config_options(ProcedureC
             }
         }
 
+        // `deduplicateUndirected: true` asks the projection to collapse edge
+        // records that agree on (from, to) after UNDIRECTED canonicalisation,
+        // so a reciprocal base pair a->b, b->a becomes one undirected edge.
+        // Off by default: the default projection is byte-identical to before.
+        // The preconditions that make the collapse well defined (one
+        // UNDIRECTED type, SINGLE aggregation, no relationship properties,
+        // indexSet GNN_MINIMAL) are checked by the builder once the
+        // relationship types are known.
+        {
+            bool found = false;
+            ObjectId v = get_value_from_dict(
+                config_dict, "deduplicateUndirected", found);
+            if (found) {
+                auto t = GQL_OID::get_type(v);
+                if (t != GQL_OID::Type::BOOL) {
+                    throw QueryException(
+                        "Configuration value for 'deduplicateUndirected' must "
+                        "be a boolean (true or false).");
+                }
+                deduplicate_undirected = Common::Conversions::unpack_bool(v);
+            }
+        }
+
         // When the user requests both CSR-hybrid edge leaves (graphStorage='CSR_HYBRID')
         // and the mmap CSR topology sidecar (buildTopologySnapshot=true), the sidecar
         // is silently dropped: the in-leaf CSR already provides O(1) neighbor access
@@ -472,10 +500,10 @@ ProjectProcedure::ParsedConfig ProjectProcedure::parse_config_options(ProcedureC
         // (includeFeatures / labelProperty / splitProperty) but did NOT set an
         // explicit indexSet, default to GNN_MINIMAL (the 5 indexes the GNN
         // pipeline consumes) instead of ALL (14) — the single biggest
-        // out-of-box win for GNN projections. Likewise default
-        // buildTopologySnapshot on (O(1) sampling neighbor access) unless the
-        // user set it or CSR_HYBRID already supersedes the sidecar. Explicit
-        // user values always win.
+        // out-of-box win for GNN projections. The directional sidecars are
+        // written only when buildTopologySnapshot asks for them: the GPU
+        // sampler of an UNDIRECTED sample reads the undirected slice alone.
+        // Explicit user values always win.
         {
             const bool gnn_intent = !include_features.empty()
                                     || !label_property.empty()
@@ -488,19 +516,20 @@ ProjectProcedure::ParsedConfig ProjectProcedure::parse_config_options(ProcedureC
                              "Pass indexSet explicitly to override."
                           << std::endl;
             }
-            // A GNN projection gets the undirected slice by default, whatever
-            // the index set: the GPU sampler of an UNDIRECTED sample reads it
-            // instead of the B+Trees, so the published pipeline needs no
-            // separate call to build it. The directional sidecars are written
-            // only when buildTopologySnapshot asks for them.
+            // A GNN projection bakes the undirected slice by default, so sampling
+            // starts from it with no separate call. MDB_PROJECTION_SYMMETRIC_SLICE=0
+            // restores the flow before the slice moved here: the sidecars and the
+            // slice come from gnn_build_topology_snapshot or the first sample.
             if (gnn_intent && !symmetric_explicit
                 && graph_storage != BPT::GraphStorage::CSR_HYBRID) {
-                build_symmetric_snapshot = true;
-                std::cerr << "[graph_project] notice: GNN intent detected — "
-                             "building the undirected topology slice "
-                             "(topology_sym.csr); pass "
-                             "buildSymmetricSnapshot:false to skip it."
-                          << std::endl;
+                build_symmetric_snapshot = Ablation::flag("MDB_PROJECTION_SYMMETRIC_SLICE", true);
+                if (build_symmetric_snapshot) {
+                    std::cerr << "[graph_project] notice: GNN intent detected — "
+                                 "building the undirected topology slice "
+                                 "(topology_sym.csr); pass "
+                                 "buildSymmetricSnapshot:false to skip it."
+                              << std::endl;
+                }
             }
         }
         if (graph_storage == BPT::GraphStorage::CSR_HYBRID) {
@@ -523,6 +552,7 @@ ProjectProcedure::ParsedConfig ProjectProcedure::parse_config_options(ProcedureC
     parsed.graph_storage = graph_storage;
     parsed.build_topology_snapshot = build_topology_snapshot;
     parsed.build_symmetric_snapshot = build_symmetric_snapshot;
+    parsed.deduplicate_undirected = deduplicate_undirected;
     return parsed;
 }
 
@@ -681,7 +711,8 @@ void ProjectProcedure::execute(ProcedureContext& ctx) {
             cfg.index_set,
             cfg.build_topology_snapshot,
             cfg.leaf_format,
-            cfg.graph_storage
+            cfg.graph_storage,
+            cfg.deduplicate_undirected
         );
         builder.scan_nodes_by_labels(node_labels);
         builder.scan_edges_by_types(relationship_types);

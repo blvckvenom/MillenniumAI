@@ -19,21 +19,15 @@ public:
         visitor.visit(*this);
     }
 
-    bool has_aggregation() const override
+    void describe(ExprParts& parts) const override
     {
-        return lhs->has_aggregation() || rhs->has_aggregation();
+        parts.slot(lhs);
+        parts.slot(rhs);
     }
 
     virtual std::unique_ptr<Expr> clone() const override
     {
         return std::make_unique<ExprIn>(lhs->clone(), rhs->clone());
-    }
-
-    std::set<VarId> get_all_vars() const override
-    {
-        std::set<VarId> vars = lhs->get_all_vars();
-        vars.merge(rhs->get_all_vars());
-        return vars;
     }
 };
 } // namespace GQL

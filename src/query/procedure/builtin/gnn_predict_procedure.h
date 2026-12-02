@@ -23,7 +23,8 @@ public:
             Parameter("checkpointPath",  ParamType::STRING, true,
                 "Checkpoint basename (relative or absolute, no extension)"),
             Parameter("options",         ParamType::ANY,    false,
-                "Options: {writeProperty, writeCoverage, exportEmbeddings, outputDir}"),
+                "Options: {writeProperty, writeCoverage, exportEmbeddings, outputDir, extraNodes, "
+                "extraNodesSeed, extraNodesReordered, inferenceThreads, inferenceBatchSize, exportWritten}"),
         };
     }
 
@@ -35,11 +36,11 @@ public:
             YieldField{"numBatches",             YieldType::INT,    "Number of batches processed"},
             YieldField{"numSeedNodes",           YieldType::INT,    "Total seed nodes across all batches"},
             YieldField{"embeddingDim",           YieldType::INT,    "Hidden dimension = embedding dim"},
-            YieldField{"nodesWritten",           YieldType::INT,    "Seed nodes whose embeddings were written (0 if writeProperty unset)"},
-            YieldField{"nodesInferred",          YieldType::INT,    "Non-seed nodes inferred during write-back"},
+            YieldField{"nodesWritten",           YieldType::INT,    "Nodes whose embeddings were written: the seeds, plus the extra nodes with extraNodes (0 if writeProperty unset)"},
+            YieldField{"nodesInferred",          YieldType::INT,    "Non-seed nodes inferred during write-back (the extra nodes with extraNodes)"},
             YieldField{"inferenceMillis",        YieldType::FLOAT,  "Wall-clock time for non-seed inference"},
             YieldField{"writeMillis",            YieldType::FLOAT,  "Wall-clock time for projection writes"},
-            YieldField{"writeCoverage",          YieldType::STRING, "Node set the write-back covered: 'all' or 'seeds' (empty if writeProperty unset)"},
+            YieldField{"writeCoverage",          YieldType::STRING, "Node set the write-back covered: 'all', 'seeds' or 'seeds+extra' (empty if writeProperty unset)"},
             YieldField{"l1HitRatio",             YieldType::FLOAT,  "FourLevelStore L1 hit ratio"},
             YieldField{"l2HitRatio",             YieldType::FLOAT,  "FourLevelStore L2 hit ratio"},
             YieldField{"l3Reads",                YieldType::INT,    "FourLevelStore L3 read count"},

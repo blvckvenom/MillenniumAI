@@ -1,4 +1,5 @@
 colorama
+numpy
 rdflib
 sparqlwrapper
 tqdm

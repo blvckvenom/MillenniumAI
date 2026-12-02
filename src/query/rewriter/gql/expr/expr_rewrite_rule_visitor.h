@@ -2,6 +2,7 @@
 
 #include "query/parser/expr/gql/expr_visitor.h"
 #include "query/parser/expr/gql/exprs.h"
+#include "query/plan_interruption.h"
 #include "query/rewriter/gql/expr/rewrite_rules/expr_rewrite_rule.h"
 
 namespace GQL {
@@ -467,9 +468,12 @@ public:
     void visit(GQL::ExprProperties&) override { }
 
 private:
+    // Every node that one of these helpers visits checks whether the query
+    // was interrupted, as the rewriting of the operations does.
     template<typename T>
     void visit_expr_with_expr(T& expr)
     {
+        PlanInterruption::check();
         for (auto& rule : rules) {
             if (rule->is_possible_to_regroup(expr.expr)) {
                 expr.expr = rule->regroup(std::move(expr.expr));
@@ -482,6 +486,7 @@ private:
     template<typename T>
     void visit_expr_with_exprs(T& expr)
     {
+        PlanInterruption::check();
         for (auto& rule : rules) {
             for (auto& child : expr.exprs) {
                 if (rule->is_possible_to_regroup(child)) {
@@ -498,6 +503,7 @@ private:
     template<typename T>
     void visit_expr_with_lhs_and_rhs(T& expr)
     {
+        PlanInterruption::check();
         for (auto& rule : rules) {
             if (rule->is_possible_to_regroup(expr.lhs)) {
                 expr.lhs = rule->regroup(std::move(expr.lhs));

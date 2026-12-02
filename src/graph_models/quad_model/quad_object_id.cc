@@ -2,6 +2,7 @@
 
 #include "graph_models/common/conversions.h"
 #include "graph_models/object_id.h"
+#include "query/parser/grammar/query_numbers.h"
 #include "system/string_manager.h"
 #include "system/tmp_manager.h"
 
@@ -20,7 +21,13 @@ ObjectId get_fixed_node_inside(const std::string& str) {
         assert(str.size() >= 3);
         // delete first 2 characters "_a" or "_e"
         std::string tmp = str.substr(2, str.size() - 2);
-        auto number = std::stoi(tmp);
+        // The query text reaches here from the MQL parser: an id wider than
+        // the value bits of an ObjectId is the client's error.
+        const auto number = QueryNumbers::parse_unsigned<uint64_t>(
+            tmp,
+            str[1] == 'a' ? "anonymous node id" : "edge id",
+            ObjectId::VALUE_MASK
+        );
         if (str[1] == 'a') {
             return ObjectId(number | ObjectId::MASK_ANON_INLINED);
         } else {
@@ -56,7 +63,7 @@ ObjectId get_fixed_node_inside(const std::string& str) {
     case '-':
         if (str.find_first_not_of("0123456789+-") == std::string::npos) {
             // is int
-            return Common::Conversions::pack_int(std::stoll(str));
+            return Common::Conversions::pack_int(QueryNumbers::parse_int64(str, "integer"));
         } else {
             // is float
             return Common::Conversions::pack_float(std::strtof(str.c_str(), nullptr));
@@ -71,7 +78,7 @@ ObjectId get_edge(const std::string& str) {
     assert(str.size() >= 3);
     std::string tmp = str.substr(2, str.size() - 2);
     assert(str[1] == 'e');
-    auto number = std::stoi(tmp);
+    const auto number = QueryNumbers::parse_unsigned<uint64_t>(tmp, "edge id", ObjectId::VALUE_MASK);
     return ObjectId(number | ObjectId::MASK_EDGE);
 }
 

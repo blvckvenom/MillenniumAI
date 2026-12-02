@@ -1,0 +1,6 @@
+PREFIX path: <http://www.path.com/>
+
+SELECT *
+WHERE {
+    path:Al (path:knows{10}){90} ?x, ?y
+}

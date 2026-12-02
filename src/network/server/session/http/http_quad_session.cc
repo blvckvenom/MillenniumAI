@@ -9,6 +9,7 @@
 #include "network/server/session/http/mql_request_parser.h"
 #include "network/server/session/http/request_parser.h"
 #include "network/server/session/http/response/http_response_buffer.h"
+#include "network/server/session/http/response/plan_error.h"
 #include "network/server/session/http/response/return_codes_helper.h"
 #include "query/executor/query_executor/query_executor.h"
 #include "query/optimizer/quad_model/executor_constructor.h"
@@ -40,13 +41,16 @@ HttpQuadSession<stream_t>::HttpQuadSession(
 template<typename stream_t>
 HttpQuadSession<stream_t>::~HttpQuadSession()
 {
+    // A destructor must not throw: a failed close is reported in ec and
+    // ignored, as nothing more can be done with the connection.
+    boost::system::error_code ec;
     if constexpr (std::is_same_v<stream_t, asio::ip::tcp::socket>) {
         if (stream.is_open()) {
-            stream.close();
+            stream.close(ec);
         }
     } else if constexpr (std::is_same_v<stream_t, beast::ssl_stream<asio::ip::tcp::socket>>) {
         if (stream.next_layer().is_open()) {
-            stream.next_layer().close();
+            stream.next_layer().close(ec);
         }
     }
 }
@@ -61,53 +65,66 @@ void HttpQuadSession<stream_t>::run(std::unique_ptr<HttpQuadSession<stream_t>> o
     // Without this line ConnectionException won't be caught properly
     response_ostream.exceptions(std::ifstream::failbit | std::ifstream::badbit);
 
-    // impossible for now to get Protocol::RequestType::INVALID
-    auto request_type = RequestParser::get_request_type(obj->request.target());
-
-    if (obj->request.method() == boost::beast::http::verb::options) {
-        return send_options(response_ostream);
-    }
-
-    if (request_type == Protocol::RequestType::HEALTH_CHECK) {
-        return send_ok(response_ostream);
-    }
-
-    if (request_type == Protocol::RequestType::AUTH) {
-        auto&& [user, pass] = Common::RequestParser::parse_auth(obj->request);
-        auto&& [auth_token, valid_until] = obj->server.create_auth_token(user, pass);
-        if (auth_token.empty()) {
-            return send_unauthorized(response_ostream);
-        } else {
-            return send_token_authorized(response_ostream, auth_token, valid_until);
-        }
-    }
-
-    auto auth_token = Common::RequestParser::get_auth(obj->request);
-
-    if (request_type == Protocol::RequestType::CANCEL) {
-        auto&& [worker_id, cancel_token] = Common::RequestParser::parse_cancel(obj->request);
-        auto cancel_res = obj->server.try_cancel(worker_id, cancel_token);
-        if (cancel_res) {
-            return send_ok(response_ostream);
-        } else {
-            return send_bad_request(response_ostream, "Not Canceled");
-        }
-    }
-
-    auto&& [query, response_type] = RequestParser::parse_query(obj->request);
-
-    if (!obj->server.authorize(request_type, auth_token)) {
-        return send_unauthorized(response_ostream);
-    }
-
+    // Last barrier: this runs in a handler of an asio worker, and an exception
+    // that leaves it reaches the worker's loop, which logs it and leaves the
+    // client without an answer. execute_query answers the errors
+    // of a query; this catches what escapes it, such as a failure to write
+    // that answer.
     try {
+        // impossible for now to get Protocol::RequestType::INVALID
+        auto request_type = RequestParser::get_request_type(obj->request.target());
+
+        if (obj->request.method() == boost::beast::http::verb::options) {
+            return send_options(response_ostream);
+        }
+
+        if (request_type == Protocol::RequestType::HEALTH_CHECK) {
+            return send_ok(response_ostream);
+        }
+
+        if (request_type == Protocol::RequestType::AUTH) {
+            auto&& [user, pass] = Common::RequestParser::parse_auth(obj->request);
+            auto&& [auth_token, valid_until] = obj->server.create_auth_token(user, pass);
+            if (auth_token.empty()) {
+                return send_unauthorized(response_ostream);
+            } else {
+                return send_token_authorized(response_ostream, auth_token, valid_until);
+            }
+        }
+
+        auto auth_token = Common::RequestParser::get_auth(obj->request);
+
+        if (request_type == Protocol::RequestType::CANCEL) {
+            auto&& [worker_id, cancel_token] = Common::RequestParser::parse_cancel(obj->request);
+            auto cancel_res = obj->server.try_cancel(worker_id, cancel_token);
+            if (cancel_res) {
+                return send_ok(response_ostream);
+            } else {
+                return send_bad_request(response_ostream, "Not Canceled");
+            }
+        }
+
+        auto&& [query, response_type] = RequestParser::parse_query(obj->request);
+
+        if (!obj->server.authorize(request_type, auth_token)) {
+            return send_unauthorized(response_ostream);
+        }
+
         obj->execute_query(query, response_ostream, response_type);
     } catch (const ConnectionException& e) {
         logger.error() << "Connection(" << obj->worker << ") exception: " << e.what();
     } catch (const std::exception& e) {
         logger.error() << "Unexpected(" << obj->worker << ") exception: " << e.what();
+        try {
+            send_internal_error(response_ostream, e.what());
+        } catch (...) {
+            // The answer may be half written or the client gone.
+        }
     } catch (...) {
         logger.error() << "Unknown(" << obj->worker << ") exception";
+        try {
+            send_internal_error(response_ostream, "Unknown server error");
+        } catch (...) { }
     }
 }
 
@@ -141,20 +158,11 @@ void HttpQuadSession<stream_t>::execute_query(
         } else {
             run_read_query(query, parser, os, response_type);
         }
-    } catch (const QueryParsingException& e) {
-        std::string msg = "Parsing Exception. Line " + std::to_string(e.line)
-                        + ", col: " + std::to_string(e.column) + ": " + e.what();
-
-        logger.error() << msg << "\nQuery:\n" << query;
-        return send_bad_request(os, msg);
-    } catch (const QueryException& e) {
-        std::string msg = e.what();
-        logger.error() << "Worker " << worker << ": " << msg;
-        return send_bad_request(os, msg);
-    } catch (const LogicException& e) {
-        std::string msg = e.what();
-        logger.error() << "Worker " << worker << ": " << msg;
-        return send_internal_error(os, msg);
+    } catch (...) {
+        // Both runs handle every exception of the execution themselves, so
+        // what arrives here was thrown before anything was written: while
+        // parsing or building the plan.
+        return send_plan_error(os, current_plan_error(), worker, query);
     }
 }
 
@@ -213,6 +221,17 @@ void HttpQuadSession<stream_t>::run_write_query(
         std::string msg = e.what();
         logger.error() << msg;
         return send_internal_error(os, msg);
+    } catch (const ConnectionException& e) {
+        logger.error() << "Connection(" << worker << ") exception: " << e.what();
+    } catch (const std::exception& e) {
+        // The 204 is written last, so the client can still be told. The scope
+        // was not marked committed, so the update is rolled back.
+        std::string msg = e.what();
+        logger.error() << "Worker " << worker << " update error: " << msg;
+        return send_internal_error(os, msg);
+    } catch (...) {
+        logger.error() << "Worker " << worker << " unknown exception in an update";
+        return send_internal_error(os, "Unknown server error during the update");
     }
 }
 
@@ -270,6 +289,14 @@ void HttpQuadSession<stream_t>::run_read_query(
     } catch (const QueryExecutionException& e) {
         execution_duration = chrono::system_clock::now() - execution_start;
         logger.error() << "Worker " << worker << ": " << e.what();
+    } catch (const ConnectionException& e) {
+        logger.error() << "Connection(" << worker << ") exception: " << e.what();
+    } catch (const std::exception& e) {
+        // The 200 header and part of the rows may be out already, so another
+        // answer would only corrupt the response: the error is logged.
+        logger.error() << "Unexpected(" << worker << ") exception: " << e.what();
+    } catch (...) {
+        logger.error() << "Unknown(" << worker << ") exception";
     }
 }
 

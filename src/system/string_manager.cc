@@ -9,6 +9,7 @@
 #include "macros/aligned_alloc.h"
 #include "misc/bytes_encoder.h"
 #include "misc/fatal_error.h"
+#include "misc/procedure_memory.h"
 #include "query/query_context.h"
 #include "system/file_manager.h"
 
@@ -49,6 +50,9 @@ StringManager::StringManager(uint64_t static_buffer_size, uint64_t dynamic_buffe
             "Bytes), try using a smaller size"
         );
     }
+
+    ProcedureMemory::register_pool("string_static", static_buffer, static_buffer_size);
+    ProcedureMemory::register_pool("string_dynamic", dynamic_buffer, BLOCK_SIZE * dynamic_buffer_frames);
 
     uint64_t string_file_size = lseek(str_file_id.id, 0, SEEK_END);
 

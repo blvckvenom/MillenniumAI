@@ -1,0 +1,2 @@
+MATCH (n:Band)
+RETURN 'sum ' || CAST(SUM(n.v) + SUM(n.v) AS STRING) AS s

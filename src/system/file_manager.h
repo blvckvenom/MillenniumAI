@@ -60,13 +60,15 @@ private:
     // MDB_PROJECTION_PARALLEL_READERS is enabled). The mutex is taken
     // around the map mutations only; the open()/lseek() syscalls run
     // outside the critical section so they can overlap across threads.
-    std::mutex maps_mutex;
+    // Also taken by the const functions that look a file name up.
+    mutable std::mutex maps_mutex;
 
     // private constructor, other classes must use the global object `file_manager`
     FileManager(const std::string& db_folder);
 
-    // page back to disk
-    void flush(Page& page) const;
+    // writes the page back to disk; the caller updates the page's flags.
+    // Throws std::runtime_error naming the file and the page if it fails.
+    void flush(const Page& page) const;
 
     // page back to disk
     void flush(int fd, PPage& page) const;
@@ -82,6 +84,9 @@ private:
 
     // count how many pages a file has
     uint32_t count_pages(FileId file_id) const;
+
+    // name of the file, for error messages
+    std::string file_name(FileId file_id) const;
 };
 
 extern FileManager& file_manager; // global object

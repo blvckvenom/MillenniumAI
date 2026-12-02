@@ -1,5 +1,7 @@
 #include "hnsw_index.h"
 
+#include <algorithm>
+#include <cassert>
 #include <cstring>
 #include <filesystem>
 #include <memory>
@@ -269,7 +271,7 @@ HNSWHeap HNSWIndex::query(
 }
 
 std::unique_ptr<HNSWQueryIterator> HNSWIndex::query_iterator(
-    const bool* interruption_requested,
+    InterruptionFlag interruption_requested,
     tensor::Tensor<float>&& query_tensor,
     uint64_t num_neighbors,
     uint64_t num_candidates
@@ -302,8 +304,66 @@ HNSWHeap HNSWIndex::resume_query(
     );
 }
 
+HNSWIndex::BuildVectorsScope::BuildVectorsScope(HNSWIndex& index_) :
+    index { index_ }
+{
+    const uint64_t dimensions = std::max<uint64_t>(index.params.dimensions, 1);
+    index.build_vectors = std::make_unique<BuildVectors>();
+    index.build_vectors->first_node = index.node_storage.size();
+    index.build_vectors->per_block = (BUILD_VECTORS_BLOCK_FLOATS + dimensions - 1) / dimensions;
+}
+
+HNSWIndex::BuildVectorsScope::~BuildVectorsScope()
+{
+    index.build_vectors.reset();
+}
+
+void HNSWIndex::keep_build_vector(uint64_t node_id, const tensor::Tensor<float>& vector)
+{
+    auto& copy = *build_vectors;
+    if (node_id != copy.first_node + copy.count) {
+        // Some node was created without passing through here, so position i
+        // of the copy would no longer be node first_node + i. Dropping the
+        // copy sends every later read to the tensor store, which is slower
+        // but always right.
+        assert(false && "HNSW build vectors out of step with node_storage");
+        build_vectors.reset();
+        return;
+    }
+
+    const uint64_t slot = copy.count % copy.per_block;
+    if (slot == 0) {
+        copy.blocks.emplace_back(new float[copy.per_block * params.dimensions]);
+    }
+    std::memcpy(
+        copy.blocks.back().get() + slot * params.dimensions,
+        vector.data(),
+        params.dimensions * sizeof(float)
+    );
+    ++copy.count;
+}
+
+const tensor::Tensor<float>& HNSWIndex::vector_of(uint64_t node_id, tensor::Tensor<float>& scratch) const
+{
+    if (build_vectors != nullptr && node_id >= build_vectors->first_node
+        && node_id - build_vectors->first_node < build_vectors->count)
+    {
+        const uint64_t i = node_id - build_vectors->first_node;
+        const float* vector = build_vectors->blocks[i / build_vectors->per_block].get()
+                            + (i % build_vectors->per_block) * params.dimensions;
+        scratch.resize(params.dimensions);
+        std::memcpy(scratch.data(), vector, params.dimensions * sizeof(float));
+        return scratch;
+    }
+
+    scratch = Common::Conversions::to_tensor<float>(node_storage[node_id].tensor_oid);
+    return scratch;
+}
+
 uint_fast32_t HNSWIndex::index_predicate(const std::string& predicate)
 {
+    const BuildVectorsScope build_vectors_scope(*this);
+
     const auto subject_var = get_query_ctx().get_internal_var();
     const auto predicate_val = SPARQL::Conversions::pack_iri(predicate);
     const auto object_var = get_query_ctx().get_internal_var();
@@ -334,6 +394,8 @@ uint_fast32_t HNSWIndex::index_predicate(const std::string& predicate)
 
 uint_fast32_t HNSWIndex::index_property(const std::string& key)
 {
+    const BuildVectorsScope build_vectors_scope(*this);
+
     const auto object_var = get_query_ctx().get_internal_var();
     const auto key_val = QuadObjectId::get_string(key);
     const auto value_var = get_query_ctx().get_internal_var();
@@ -393,6 +455,8 @@ static std::unique_ptr<BindingIter> node_property_iter(
 
 uint_fast32_t HNSWIndex::index_node_property(const std::string& key)
 {
+    const BuildVectorsScope build_vectors_scope(*this);
+
     const auto object_var = get_query_ctx().get_internal_var();
     const auto value_var = get_query_ctx().get_internal_var();
 
@@ -487,11 +551,14 @@ bool HNSWIndex::index_single(ObjectId ref_object_id, ObjectId tensor_object_id)
     // Create new node at a random layer
     const uint64_t node_top_layer = get_random_layer();
     const uint64_t node_id = create_new_node(ref_object_id, tensor_object_id, node_top_layer);
+    if (build_vectors != nullptr) {
+        // Before any read below: the first node of an index is its own entry point.
+        keep_build_vector(node_id, query_tensor);
+    }
 
     // Initialize with entry point
-    const auto entry_tensor = Common::Conversions::to_tensor<float>(
-        node_storage[params.entry_point_id].tensor_oid
-    );
+    tensor::Tensor<float> entry_scratch;
+    const auto& entry_tensor = vector_of(params.entry_point_id, entry_scratch);
     const auto entry_dist = metric_func(query_tensor, entry_tensor);
     std::vector<Entry> entry_points;
     entry_points.emplace_back(entry_dist, params.entry_point_id);
@@ -547,7 +614,12 @@ bool HNSWIndex::remove_single(ObjectId ref_object_id, ObjectId tensor_object_id)
     HNSWNode hnsw_node(ref_object_id, tensor_object_id);
 
     const auto it = hnsw_node2node_id.find(hnsw_node);
-    assert(it != hnsw_node2node_id.end());
+    if (it == hnsw_node2node_id.end()) {
+        // The callers remove every deleted pair of the indexed predicate or
+        // property, and index_single never took the ones whose value is not
+        // a tensor of the index's dimension.
+        return false;
+    }
 
     node_tombstones.set(it->second, true);
 
@@ -619,6 +691,8 @@ HNSWHeap HNSWIndex::search_at_layer(
         visited_set_ptr = &visited_set_;
     }
 
+    tensor::Tensor<float> neighbor_scratch;
+
     while (!candidates_heap.empty()) {
         // get best candidate and worst result
         const Entry candidate_entry = candidates_heap.get_min();
@@ -636,9 +710,7 @@ HNSWHeap HNSWIndex::search_at_layer(
                 continue;
             }
 
-            const auto candidate_neighbor_tensor = Common::Conversions::to_tensor<float>(
-                node_storage[candidate_neighbor_entry.node_id].tensor_oid
-            );
+            const auto& candidate_neighbor_tensor = vector_of(candidate_neighbor_entry.node_id, neighbor_scratch);
             const float candidate_neighbor_dist = metric_func(query_tensor, candidate_neighbor_tensor);
 
             if constexpr (CheckTombstones) {

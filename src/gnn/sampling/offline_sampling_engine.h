@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 
+#include "gnn/projection/topology_tier_counters.h"
 #include "gnn/sampling/sample_catalog.h"
 #include "gnn/sampling/sampling_config.h"
 
@@ -121,6 +122,11 @@ struct SamplingResult {
     std::size_t rss_peak_before_free_bytes  = 0;
     std::size_t rss_peak_after_free_bytes    = 0;
     std::size_t rss_current_end_bytes        = 0;
+
+    // Lookups of the CPU sampler per topology source during the batch loop,
+    // the difference of two process-wide snapshots taken around it. All zero
+    // when the GPU kernel sampled, since it reads its own CSR copy.
+    topology_tier_counters::Totals topology_tiers{};
 };
 
 /**

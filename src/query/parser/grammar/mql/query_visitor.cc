@@ -11,12 +11,14 @@
 #include "misc/is_name_valid_for_path.h"
 #include "misc/transliterator.h"
 #include "query/parser/expr/mql/exprs.h"
+#include "query/parser/grammar/query_numbers.h"
 #include "query/parser/op/mql/ops.h"
 #include "query/parser/paths/path_alternatives.h"
 #include "query/parser/paths/path_atom.h"
 #include "query/parser/paths/path_kleene_plus.h"
 #include "query/parser/paths/path_kleene_star.h"
 #include "query/parser/paths/path_optional.h"
+#include "query/parser/paths/path_repetition_limits.h"
 #include "query/parser/paths/path_sequence.h"
 #include "query/query_context.h"
 #include "query/update/mql/hnsw_index_options.h"
@@ -57,7 +59,7 @@ Any QueryVisitor::visitDescribeQuery(MQL_Parser::DescribeQueryContext* ctx)
         // Get limit
         uint64_t curr_limit = UINT64_MAX;
         if (flag->K_LIMIT())
-            curr_limit = std::stoull(flag->UNSIGNED_INTEGER()->getText());
+            curr_limit = QueryNumbers::parse_unsigned<uint64_t>(flag->UNSIGNED_INTEGER()->getText(), "DESCRIBE LIMIT");
         // Set limit
         if (flag->K_LABELS() != nullptr) {
             if (labels_limit_seen)
@@ -628,10 +630,16 @@ Any QueryVisitor::visitReturnAll(MQL_Parser::ReturnAllContext* ctx)
         auto offset_clause = limit_offset_clause->offsetClause();
 
         if (limit_clause) {
-            return_info.limit = stoll(limit_clause->UNSIGNED_INTEGER()->getText());
+            return_info.limit = QueryNumbers::parse_unsigned<uint64_t>(
+                limit_clause->UNSIGNED_INTEGER()->getText(),
+                "LIMIT"
+            );
         }
         if (offset_clause) {
-            return_info.offset = stoll(offset_clause->UNSIGNED_INTEGER()->getText());
+            return_info.offset = QueryNumbers::parse_unsigned<uint64_t>(
+                offset_clause->UNSIGNED_INTEGER()->getText(),
+                "OFFSET"
+            );
         }
     }
     return_info.distinct = ctx->K_DISTINCT() != nullptr;
@@ -670,10 +678,16 @@ Any QueryVisitor::visitReturnList(MQL_Parser::ReturnListContext* ctx)
         auto offset_clause = limit_offset_clause->offsetClause();
 
         if (limit_clause) {
-            return_info.limit = stoll(limit_clause->UNSIGNED_INTEGER()->getText());
+            return_info.limit = QueryNumbers::parse_unsigned<uint64_t>(
+                limit_clause->UNSIGNED_INTEGER()->getText(),
+                "LIMIT"
+            );
         }
         if (offset_clause) {
-            return_info.offset = stoll(offset_clause->UNSIGNED_INTEGER()->getText());
+            return_info.offset = QueryNumbers::parse_unsigned<uint64_t>(
+                offset_clause->UNSIGNED_INTEGER()->getText(),
+                "OFFSET"
+            );
         }
     }
     return_info.distinct = ctx->K_DISTINCT() != nullptr;
@@ -1065,7 +1079,7 @@ Any QueryVisitor::visitPath(MQL_Parser::PathContext* ctx)
     PathSemantic semantic = PathSemantic::DEFAULT;
     if (auto path_type_ctx = ctx->pathType()) {
         if (path_type_ctx->UNSIGNED_INTEGER()) {
-            K = std::stoull(path_type_ctx->UNSIGNED_INTEGER()->getText());
+            K = QueryNumbers::parse_unsigned<uint64_t>(path_type_ctx->UNSIGNED_INTEGER()->getText(), "SHORTEST");
             if (path_type_ctx->K_GROUPS()) {
                 if (path_type_ctx->K_ACYCLIC()) {
                     semantic = PathSemantic::SHORTEST_K_GROUPS_ACYCLIC;
@@ -1217,14 +1231,22 @@ Any QueryVisitor::visitPathAtomSimple(MQL_Parser::PathAtomSimpleContext* ctx)
     } else if (suffix->op == nullptr) {
         // {min, max}
         std::vector<std::unique_ptr<RegularPathExpr>> seq;
-        unsigned min = std::stoul(suffix->min->getText());
-        unsigned max = std::stoul(suffix->max->getText());
+        unsigned min = PathRepetitionLimits::parse_count(suffix->min->getText(), "path repetition minimum");
+        unsigned max = PathRepetitionLimits::parse_count(suffix->max->getText(), "path repetition maximum");
+        PathRepetitionLimits::check_range(min, max);
+        path_repetition_budget.charge(*current_path, max);
         unsigned i = 0;
         for (; i < min; i++) {
             seq.push_back(current_path->clone());
         }
         for (; i < max; i++) {
             seq.push_back(std::make_unique<PathOptional>(current_path->clone()));
+        }
+        if (seq.empty()) {
+            // A path repeated at most zero times matches only paths of length
+            // zero, which no path expression here can say, and a sequence is
+            // read through its first step.
+            throw NotSupportedException("a path repeated at most zero times");
         }
         current_path = std::make_unique<PathSequence>(std::move(seq));
     } else if (suffix->op->getText() == "*") {
@@ -1254,14 +1276,22 @@ Any QueryVisitor::visitPathAtomAlternatives(MQL_Parser::PathAtomAlternativesCont
     } else if (suffix->op == nullptr) {
         // {min, max}
         std::vector<std::unique_ptr<RegularPathExpr>> seq;
-        unsigned min = std::stoul(suffix->min->getText());
-        unsigned max = std::stoul(suffix->max->getText());
+        unsigned min = PathRepetitionLimits::parse_count(suffix->min->getText(), "path repetition minimum");
+        unsigned max = PathRepetitionLimits::parse_count(suffix->max->getText(), "path repetition maximum");
+        PathRepetitionLimits::check_range(min, max);
+        path_repetition_budget.charge(*current_path, max);
         unsigned i = 0;
         for (; i < min; i++) {
             seq.push_back(current_path->clone());
         }
         for (; i < max; i++) {
             seq.push_back(std::make_unique<PathOptional>(current_path->clone()));
+        }
+        if (seq.empty()) {
+            // A path repeated at most zero times matches only paths of length
+            // zero, which no path expression here can say, and a sequence is
+            // read through its first step.
+            throw NotSupportedException("a path repeated at most zero times");
         }
         current_path = std::make_unique<PathSequence>(std::move(seq));
     } else if (suffix->op->getText() == "*") {

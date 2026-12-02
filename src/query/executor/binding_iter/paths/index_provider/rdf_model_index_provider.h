@@ -14,7 +14,7 @@ private:
     std::unordered_map<uint64_t, IndexType> t_inv_info;
 
     // Interruption
-    bool* interruption_requested;
+    InterruptionFlag interruption_requested;
 
     std::unique_ptr<EdgeIter> get_btree_iter(uint64_t type_id, bool inverse, uint64_t node_id);
     std::unique_ptr<EdgeIter> get_btree_iter(uint64_t type_id, bool inverse);
@@ -22,7 +22,7 @@ private:
 public:
     RdfModelIndexProvider(std::unordered_map<uint64_t, IndexType> t_info,
                           std::unordered_map<uint64_t, IndexType> t_inv_info,
-                          bool* interruption_requested) :
+                          InterruptionFlag interruption_requested) :
         t_info     (std::move(t_info)),
         t_inv_info (std::move(t_inv_info)),
         interruption_requested (interruption_requested) { }

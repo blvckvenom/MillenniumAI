@@ -24,6 +24,7 @@
 
 #include "graph_models/object_id.h"
 #include "storage/page/page.h"
+#include "misc/ablation_registry.h"
 
 namespace GQL::Projection {
 
@@ -39,16 +40,10 @@ const char* source_basename_for(TopologySnapshotWriter::Direction d) {
     return "from_to_edge.leaf";
 }
 
-// Env var resolution for the parallel snapshot build.
-// Mirrors the resolve_bool_env / resolve_partition_count_env pattern from
-// native_scanner.cc so the operator surface is consistent across the other
-// parallel projection-build stages.
-bool resolve_bool_env(const char* name, bool default_value) {
-    const char* env = std::getenv(name);
-    if (env == nullptr) {
-        return default_value;
-    }
-    std::string v(env);
+// Boolean switch for the parallel snapshot build, parsed from the raw value
+// Ablation::watch returned for it. Same rule as the scanner switches: "0",
+// "false" and "off" (any case) flip to false, anything else is true.
+bool resolve_bool_env(const std::string& v) {
     if (v == "0" || v == "false" || v == "off" ||
         v == "FALSE" || v == "OFF" || v == "False" || v == "Off")
     {
@@ -68,9 +63,12 @@ std::size_t resolve_snapshot_partition_count() {
     }
     std::size_t k = std::min<std::size_t>(hw, kDefaultCap);
 
-    if (const char* env = std::getenv("MDB_PROJECTION_SNAPSHOT_PARTITIONS")) {
+    // Re-read per call and declared volatile: the builder snapshot test sets
+    // it inside one process.
+    const std::string partitions_env = Ablation::watch("MDB_PROJECTION_SNAPSHOT_PARTITIONS", "");
+    if (!partitions_env.empty()) {
         try {
-            long parsed = std::stol(env);
+            long parsed = std::stol(partitions_env);
             if (parsed > 0) {
                 k = static_cast<std::size_t>(parsed);
             }
@@ -82,7 +80,7 @@ std::size_t resolve_snapshot_partition_count() {
 }
 
 bool resolve_parallel_snapshot_enabled() {
-    return resolve_bool_env("MDB_PROJECTION_PARALLEL_SNAPSHOT", true);
+    return resolve_bool_env(Ablation::watch("MDB_PROJECTION_PARALLEL_SNAPSHOT", "1"));
 }
 
 // RAII wrapper over an mmap region. Constructed mapped-and-owning; the
@@ -415,24 +413,6 @@ std::size_t find_first_page_for_src(
     return boundaries.size();
 }
 
-// One past the last page that can hold a record with src < hi_src: the first
-// non-empty page, from `start` on, whose first record already has src >= hi_src.
-// The .leaf is sorted by key[0], so no later page holds a record of the range
-// [lo_src, hi_src); a worker that stops there reads the same records it would
-// read scanning to the end of the file, without walking the pages of the
-// workers after it.
-std::size_t find_end_page_for_src(
-    const std::vector<LeafPageBoundary>& boundaries, std::size_t start, uint64_t hi_src)
-{
-    for (std::size_t p = start; p < boundaries.size(); ++p) {
-        if (boundaries[p].first_src == UINT64_MAX) continue;  // skip empty
-        if (boundaries[p].first_src >= hi_src) {
-            return p;
-        }
-    }
-    return boundaries.size();
-}
-
 // Sequential implementation — the original single-threaded code path that
 // predates the parallel build. Used as the fallback when
 // MDB_PROJECTION_PARALLEL_SNAPSHOT=0, when partitions < 2, or when
@@ -559,8 +539,7 @@ void build_parallel(const std::filesystem::path& projection_dir,
                     find_first_page_for_src(boundaries, lo_src);
                 if (start_page >= num_pages) continue;
 
-                visit_leaf_records_in_range(mm, start_page,
-                    find_end_page_for_src(boundaries, start_page, hi_src),
+                visit_leaf_records_in_range(mm, start_page, num_pages,
                     [&, hi_src](uint64_t k0,
                                 uint64_t /*k1*/,
                                 uint64_t /*k2*/) {
@@ -594,99 +573,61 @@ void build_parallel(const std::filesystem::path& projection_dir,
     const std::vector<uint64_t>& row_ptr = writer.row_ptr();
 
     // ---- Pass 2: per-worker dst/edge_id buffers, then pwrite via writer ----
-    // Each partition is written in sub-ranges of at most kMaxEdges entries, so
-    // a worker holds one bounded buffer instead of every edge of its range: with
-    // all partitions filling at once, whole-range buffers add up to 16 B per
-    // edge of the graph (about 26 GB on papers100M). The sub-ranges are written
-    // with the same append_subrange at the same row_ptr offsets, so the file is
-    // the same.
-    // MDB_PROJECTION_SNAPSHOT_SUBRANGE_EDGES lowers the bound so a small graph
-    // exercises many sub-ranges in a test; the default is 16 Mi entries.
-    uint64_t kMaxEdges = uint64_t{1} << 24;
-    if (const char* e = std::getenv("MDB_PROJECTION_SNAPSHOT_SUBRANGE_EDGES")) {
-        try {
-            const long long v = std::stoll(e);
-            if (v > 0) kMaxEdges = static_cast<uint64_t>(v);
-        } catch (...) {
-        }
-    }
     tbb::parallel_for(
         tbb::blocked_range<std::size_t>(0, num_partitions, 1),
         [&](const tbb::blocked_range<std::size_t>& r) {
             for (std::size_t p = r.begin(); p < r.end(); ++p) {
-                const uint64_t lo_part = ranges[p].first;
-                const uint64_t hi_part = ranges[p].second;
-                if (lo_part >= hi_part) continue;
-                if (row_ptr[static_cast<std::size_t>(hi_part)]
-                    == row_ptr[static_cast<std::size_t>(lo_part)]) continue;
+                const uint64_t lo_src = ranges[p].first;
+                const uint64_t hi_src = ranges[p].second;
+                if (lo_src >= hi_src) continue;
+
+                const uint64_t base = row_ptr[static_cast<std::size_t>(lo_src)];
+                const uint64_t end  = row_ptr[static_cast<std::size_t>(hi_src)];
+                const uint64_t expected = end - base;
+
+                if (expected == 0) continue;
 
                 std::vector<uint64_t> dst_buf;
+                dst_buf.reserve(static_cast<std::size_t>(expected));
                 std::vector<uint64_t> eid_buf;
-                // Pages are visited in order, so each sub-range's first page is
-                // searched forward from the previous one.
-                std::size_t page_cursor = find_first_page_for_src(boundaries, lo_part);
-                uint64_t lo_src = lo_part;
-                while (lo_src < hi_part) {
-                    // Largest hi_src with row_ptr[hi_src] - row_ptr[lo_src] <= kMaxEdges,
-                    // and at least one node so a hub larger than kMaxEdges still advances.
-                    const uint64_t limit = row_ptr[static_cast<std::size_t>(lo_src)] + kMaxEdges;
-                    auto it = std::upper_bound(row_ptr.begin() + static_cast<std::ptrdiff_t>(lo_src) + 1,
-                                               row_ptr.begin() + static_cast<std::ptrdiff_t>(hi_part) + 1,
-                                               limit);
-                    uint64_t hi_src = static_cast<uint64_t>(it - row_ptr.begin()) - 1;
-                    if (hi_src <= lo_src) hi_src = lo_src + 1;
-
-                    const uint64_t base = row_ptr[static_cast<std::size_t>(lo_src)];
-                    const uint64_t expected = row_ptr[static_cast<std::size_t>(hi_src)] - base;
-                    if (expected == 0) { lo_src = hi_src; continue; }
-
-                    while (page_cursor < num_pages
-                           && (boundaries[page_cursor].first_src == UINT64_MAX
-                               || boundaries[page_cursor].last_src < lo_src)) {
-                        ++page_cursor;
-                    }
-                    if (page_cursor >= num_pages) break;
-
-                    dst_buf.clear();
-                    dst_buf.reserve(static_cast<std::size_t>(expected));
-                    eid_buf.clear();
-                    if (include_edge_ids) {
-                        eid_buf.reserve(static_cast<std::size_t>(expected));
-                    }
-
-                    visit_leaf_records_in_range(mm, page_cursor,
-                        find_end_page_for_src(boundaries, page_cursor, hi_src),
-                        [&, lo_src, hi_src](uint64_t k0,
-                                            uint64_t k1,
-                                            uint64_t k2) {
-                            const uint64_t src_idx = k0 & ObjectId::VALUE_MASK;
-                            if (src_idx >= hi_src) return;
-                            if (src_idx < lo_src) return;
-                            if (src_idx >= num_nodes) return;
-                            dst_buf.push_back(k1);
-                            if (include_edge_ids) {
-                                eid_buf.push_back(k2);
-                            }
-                        });
-
-                    // Defensive: dst_buf must equal `expected` for the
-                    // writer's append_subrange to accept the call. Mismatch
-                    // would indicate a partition-boundary bug; surface it as
-                    // an exception rather than letting the writer reject and
-                    // leave the .csr.tmp orphaned.
-                    if (dst_buf.size() != expected) {
-                        throw std::runtime_error(
-                            "topology_snapshot_from_leaf: parallel pass 2 "
-                            "collected " + std::to_string(dst_buf.size())
-                            + " edges in src range ["
-                            + std::to_string(lo_src) + ", "
-                            + std::to_string(hi_src) + ") but row_ptr expected "
-                            + std::to_string(expected));
-                    }
-
-                    writer.append_subrange(lo_src, hi_src, dst_buf, eid_buf);
-                    lo_src = hi_src;
+                if (include_edge_ids) {
+                    eid_buf.reserve(static_cast<std::size_t>(expected));
                 }
+
+                const std::size_t start_page =
+                    find_first_page_for_src(boundaries, lo_src);
+                if (start_page >= num_pages) continue;
+
+                visit_leaf_records_in_range(mm, start_page, num_pages,
+                    [&, lo_src, hi_src](uint64_t k0,
+                                        uint64_t k1,
+                                        uint64_t k2) {
+                        const uint64_t src_idx = k0 & ObjectId::VALUE_MASK;
+                        if (src_idx >= hi_src) return;
+                        if (src_idx < lo_src) return;
+                        if (src_idx >= num_nodes) return;
+                        dst_buf.push_back(k1);
+                        if (include_edge_ids) {
+                            eid_buf.push_back(k2);
+                        }
+                    });
+
+                // Defensive: dst_buf must equal `expected` for the
+                // writer's append_subrange to accept the call. Mismatch
+                // would indicate a partition-boundary bug; surface it as
+                // an exception rather than letting the writer reject and
+                // leave the .csr.tmp orphaned.
+                if (dst_buf.size() != expected) {
+                    throw std::runtime_error(
+                        "topology_snapshot_from_leaf: parallel pass 2 "
+                        "collected " + std::to_string(dst_buf.size())
+                        + " edges in src range ["
+                        + std::to_string(lo_src) + ", "
+                        + std::to_string(hi_src) + ") but row_ptr expected "
+                        + std::to_string(expected));
+                }
+
+                writer.append_subrange(lo_src, hi_src, dst_buf, eid_buf);
             }
         });
 

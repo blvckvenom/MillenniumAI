@@ -14,6 +14,7 @@
 #include "query/optimizer/quad_model/executor_constructor.h"
 #include "query/optimizer/rdf_model/executor_constructor.h"
 #include "query/parser/gql_query_parser.h"
+#include "query/parser/gql_query_writes.h"
 #include "query/parser/mql_query_parser.h"
 #include "query/parser/sparql_query_parser.h"
 
@@ -1804,7 +1805,12 @@ void CLI::ProcessGQLQuery(std::ostream& os, const std::string& query) {
         auto start_time = chrono::system_clock::now();
         QueryContext::set_query_ctx(&qc);
 
-        auto version_scope = buffer_manager.init_version_readonly();
+        // A query with CALL or PROJECT writes: it gets an editable scope and
+        // commits only if it runs to the end. The CLI runs one query at a
+        // time, so no other write can share its result version.
+        const bool writes = GQL::query_may_write(query);
+        auto version_scope = writes ? buffer_manager.init_version_editable()
+                                    : buffer_manager.init_version_readonly();
         get_query_ctx().prepare(*version_scope, timeout);
 
         std::unique_ptr<GQL::Op> logical_plan;
@@ -1821,6 +1827,7 @@ void CLI::ProcessGQLQuery(std::ostream& os, const std::string& query) {
         auto physical_plan = std::move(query_optimizer.executor);
 
         query_result_count = physical_plan->execute(os);
+        version_scope->commited = writes;
         query_execution_time = chrono::duration_cast<chrono::milliseconds>(chrono::system_clock::now() - start_time);
         query_return_status = ReturnStatus::Ok;
         query_is_done = true;

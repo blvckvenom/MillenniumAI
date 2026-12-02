@@ -196,6 +196,24 @@ public:
     /// Values are tag-stripped uint32 ordinals; reconstruct via `dst_type_tag()`.
     const uint32_t* col_idx32_base() const noexcept { return col_idx32_; }
 
+    /// Path the reader was opened from; empty when `has_data() == false`. A
+    /// caller that copies a whole section front to back can re-open the file
+    /// with flags of its own (O_DIRECT, sequential advice) instead of faulting
+    /// every page in through the MADV_RANDOM mapping.
+    const std::filesystem::path& file_path() const noexcept { return path_; }
+    /// True while `file_path()` still names the file that is mapped (same
+    /// device and inode). A re-bake renames a new file over the path, after
+    /// which re-opening the path would read bytes the mapping does not hold.
+    bool path_names_mapped_file() const noexcept;
+    /// Byte offset in the file of `p`, a pointer into the mapping such as
+    /// `row_ptr_base()` or `col_idx32_base()`. Meaningless for a pointer
+    /// outside the mapping.
+    std::uint64_t file_offset_of(const void* p) const noexcept {
+        return static_cast<std::uint64_t>(
+            static_cast<const std::uint8_t*>(p)
+            - static_cast<const std::uint8_t*>(map_base_));
+    }
+
     /// Re-advise the kernel about the access pattern over the mmap'd file.
     /// `open()` sets MADV_RANDOM (correct for the seed-driven runtime sampler).
     /// A forward, offset-monotone scan (the four-level populate) should flip to
@@ -278,6 +296,9 @@ private:
     // the reader's lifetime because some kernels require the fd for certain
     // madvise() operations; also simplifies teardown ordering.
     int fd_ = -1;
+
+    // Path of the mapped file, kept for `file_path()`.
+    std::filesystem::path path_;
 };
 
 }  // namespace GQL::Projection

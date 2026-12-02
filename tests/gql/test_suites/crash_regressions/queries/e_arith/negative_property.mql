@@ -1,0 +1,2 @@
+MATCH (n:R)
+RETURN n.k, -n.k AS m

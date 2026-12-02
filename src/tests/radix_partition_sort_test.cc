@@ -104,33 +104,27 @@ TEST(RadixPartitionSort, Phase1RecordsRoutedByRadix) {
 
     ASSERT_GT(total, 0u) << "no records were routed at all";
 
-    // The distribution itself is asserted by the DISABLED test below, not here.
+    // The distribution itself is asserted by the next test, not here.
     // This one only pins that routing happened and reports what it looks like,
     // so a run of this suite always shows the state even while the defect
     // stands.
     const double imbalance = static_cast<double>(max_one) * num_parts / total;
     std::cout << "  [balance] nonempty=" << nonempty << "/" << num_parts
               << " imbalance=" << imbalance << " of a maximum " << num_parts
-              << (nonempty <= 1 ? "  (COLLAPSED — see the DISABLED test below)" : "")
+              << (nonempty <= 1 ? "  (COLLAPSED — see the distribution test below)" : "")
               << std::endl;
 }
 
 // Asserts the property this backend EXISTS to provide: that the records spread
 // across the partitions, so Phase 2 has more than one unit of work.
 //
-// DISABLED because it fails today, and it fails for a real reason rather than a
-// flaw of its own. radix_bucket() shifts by `56 - bit_width` on the assumption
-// that the 56-bit counter is full, while a projection's node and edge ids
-// occupy 27 and 31 bits. Every record therefore shifts down to zero. Measured
-// on papers100M: five indexes, one non-empty partition each, and the fix is
-// prototyped in a dangling stash.
-//
-// It is DISABLED rather than left failing because a permanently red suite is a
-// suite people stop reading, and it is kept rather than deleted because the
-// alternative is what was here before: a test that asserted the partition FILES
-// EXIST, which they do unconditionally, and therefore passed while the defect
-// it claimed to cover was total. Enabling it is deleting one prefix.
-TEST(RadixPartitionSort, DISABLED_Phase1PartitioningDistributesAcrossBuckets) {
+// It was DISABLED while radix_bucket() shifted by `56 - bit_width` on the
+// assumption that the 56-bit counter is full; a projection's node and edge ids
+// occupy 27 and 31 bits, so every record shifted down to zero (measured on
+// papers100M: five indexes, one non-empty partition each). The balanced key
+// derives the shift from the largest key present, and this test is the gate
+// that keeps the collapse from returning.
+TEST(RadixPartitionSort, Phase1PartitioningDistributesAcrossBuckets) {
     wipe_scratch();
     GQL::RadixPartitionSort<3>::Config cfg;
     cfg.scratch_dir = kScratchBase;

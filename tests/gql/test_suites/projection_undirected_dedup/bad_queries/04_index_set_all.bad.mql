@@ -1,0 +1,2 @@
+CALL graph_project('bad4', 'Paper', 'CITES', {orientation: 'UNDIRECTED', deduplicateUndirected: true})
+YIELD graphName RETURN graphName

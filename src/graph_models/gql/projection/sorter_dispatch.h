@@ -48,6 +48,7 @@
 #include <string>
 
 #include "graph_models/gql/projection/external_record_sort.h"
+#include "graph_models/gql/projection/sorted_run_filter.h"
 #include "graph_models/gql/projection/streaming_record_buffer.h"
 #include "storage/index/bplus_tree/bpt_leaf_format.h"
 
@@ -64,6 +65,19 @@ enum class SorterBackend {
  *        Thread-safe (std::call_once).
  */
 SorterBackend get_sorter_backend();
+
+/**
+ * @brief Hands the heap glibc retained during an index build back to the
+ *        kernel (malloc_trim(0)).
+ *
+ * Called after every index build (each backend) and after every pass of the
+ * serialized builder, so the next build starts from a low resident set.
+ * MDB_PROJECTION_MALLOC_TRIM=0 skips the malloc_trim(0) call (default on);
+ * the indexes are the same either way, only the memory between builds moves.
+ * The switch is declared on the first call; on a non-glibc build it is
+ * declared inert, since malloc_trim does not exist there.
+ */
+void trim_heap_after_index_build();
 
 /**
  * @brief Callback used by `sort_and_build_index` to perform the B+tree build
@@ -137,6 +151,14 @@ using BuildFromSorterFn =
  *                          predate the CSR-hybrid graph storage mode.
  * @return Total unique records written to the B+Tree (return value of the
  *         caller's build callback).
+ * @param widths Identity and observe widths for the inline deduplication; the
+ *        default keeps every distinct record and preserves historical output
+ *        byte for byte.
+ * @param stats_out When non-null, receives the kept count and the observe
+ *        report of the build.
+ * @param sort_buffer_bytes Explicit sort buffer for the CLASSIC backend; 0
+ *        keeps the adaptive sizing. Concurrent builds pass a share of the
+ *        adaptive total so the resident sum is unchanged.
  */
 template<std::size_t N>
 std::size_t sort_and_build_index(
@@ -146,21 +168,27 @@ std::size_t sort_and_build_index(
     const BuildFromSorterFn<N>&  build_from_sorter,
     const std::string&           sort_temp_dir,
     BPT::LeafFormat              leaf_format   = BPT::LeafFormat::BITSET,
-    BPT::GraphStorage            graph_storage = BPT::GraphStorage::BTREE
+    BPT::GraphStorage            graph_storage = BPT::GraphStorage::BTREE,
+    typename Projection::SortedRunFilter<N>::Widths widths    = {},
+    Projection::IndexBuildStats* stats_out     = nullptr,
+    std::size_t                  sort_buffer_bytes = 0
 );
 
 // Explicit instantiations (declared here, defined in .cc).
 extern template std::size_t sort_and_build_index<1>(
     StreamingRecordBuffer<1>&, const std::string&, std::uint64_t,
     const BuildFromSorterFn<1>&, const std::string&, BPT::LeafFormat,
-    BPT::GraphStorage);
+    BPT::GraphStorage, typename Projection::SortedRunFilter<1>::Widths,
+    Projection::IndexBuildStats*, std::size_t);
 extern template std::size_t sort_and_build_index<2>(
     StreamingRecordBuffer<2>&, const std::string&, std::uint64_t,
     const BuildFromSorterFn<2>&, const std::string&, BPT::LeafFormat,
-    BPT::GraphStorage);
+    BPT::GraphStorage, typename Projection::SortedRunFilter<2>::Widths,
+    Projection::IndexBuildStats*, std::size_t);
 extern template std::size_t sort_and_build_index<3>(
     StreamingRecordBuffer<3>&, const std::string&, std::uint64_t,
     const BuildFromSorterFn<3>&, const std::string&, BPT::LeafFormat,
-    BPT::GraphStorage);
+    BPT::GraphStorage, typename Projection::SortedRunFilter<3>::Widths,
+    Projection::IndexBuildStats*, std::size_t);
 
 }  // namespace GQL

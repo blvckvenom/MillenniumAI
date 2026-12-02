@@ -6,22 +6,32 @@
 # (clean reset, no stale-artifact reuse), asserts testAccuracy > 0.70, and
 # re-runs training with the same seed to assert determinism within 0.001.
 #
-# Usage:  scripts/cora_fastloop.sh [--keep]
-#   --keep   do not delete the /tmp DB on exit (for debugging)
+# Usage:  scripts/cora_fastloop.sh [--keep] [--query-log <dir>]
+#   --keep               do not delete the /tmp DB on exit (for debugging)
+#   --query-log <dir>    pass --query-log <dir> to the server (off by default)
 #
 # Exit code 0 = PASS (accuracy gate + determinism gate), non-zero = FAIL.
 set -u -o pipefail
 
 # --------------------------------------------------------------------------
-REPO="${MDB_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-MDB="$REPO/build/Release/bin/mdb"
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$REPO/scripts/lib/mdb_bin.sh"   # sets MDB: $MDB_BIN if given, else $REPO/build/Release/bin/mdb
 CORA_GQL="$REPO/data/example/gql/cora/cora.gql"
 CORA_NPY="$REPO/data/example/gql/cora/cora_features.npy"
 PORT=7878
 ACC_GATE=0.70          # testAccuracy must exceed this
 DET_TOL=0.001          # |testAcc(run1) - testAcc(run2)| must be <= this
 KEEP=0
-[ "${1-}" = "--keep" ] && KEEP=1
+QUERY_LOG=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --keep) KEEP=1; shift ;;
+    --query-log)
+      [ -n "${2-}" ] || { echo "[cora_fastloop] FAIL: --query-log needs a directory" >&2; exit 1; }
+      QUERY_LOG=$2; shift 2 ;;
+    *) shift ;;
+  esac
+done
 
 DB=$(mktemp -d /tmp/cora_fastloop.XXXXXX)
 SRVPID=""
@@ -76,12 +86,14 @@ say "import cora -> $DB"
   || fail "import failed"
 
 # free the port if a stale server is holding it
-for p in $(pgrep -f "build/Release/bin/mdb server .*-p $PORT" 2>/dev/null || true); do
-  kill -9 "$p" 2>/dev/null || true
-done
+. "$(dirname "${BASH_SOURCE[0]}")/lib/servidores_mdb.sh" || fail "scripts/lib/servidores_mdb.sh not found"
+# stale_servers lists only the mdb servers whose -p (or --port) is exactly $PORT
+for p in $(stale_servers --mine "$PORT"); do kill -9 "$p" 2>/dev/null || true; done
 
 say "start server on :$PORT"
-"$MDB" server "$DB" -p $PORT -t 600 --browser false >"$DB/server.log" 2>&1 &
+SERVER_ARGS=(server "$DB" -p $PORT -t 600 --browser false)
+[ -n "$QUERY_LOG" ] && SERVER_ARGS+=(--query-log "$QUERY_LOG")
+"$MDB" "${SERVER_ARGS[@]}" >"$DB/server.log" 2>&1 &
 SRVPID=$!
 
 # poll readiness (cheap query) up to ~15s

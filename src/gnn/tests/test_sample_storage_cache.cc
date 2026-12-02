@@ -133,6 +133,92 @@ TEST_F(SampleStorageCacheTest, DisableClearsCache) {
     EXPECT_EQ(s.budget, 0u);
 }
 
+// The two arms of MDB_GNN_SKIP_EDGE_IDS, read through the storage the way
+// gnn_train reads them. Skipping edge_ids must leave every field training
+// uses untouched, return no edge_ids at all, and make the cached copy
+// smaller; reading them must return exactly what was written.
+TEST_F(SampleStorageCacheTest, SkipEdgeIdsKeepsEverythingElse) {
+    SamplingConfig config;
+    config.projection_name = "p";
+    config.sample_name = "s_eids";
+    config.fanouts = {2, 2};
+    config.batch_size = 2;
+    config.train_ratio = 1.0;
+    config.val_ratio = 0.0;
+    config.test_ratio = 0.0;
+
+    GraphSample written;
+    written.batch_id = 0;
+    written.split = SplitType::TRAIN;
+    written.nodes_per_layer.push_back({ObjectId(0xD400000000000000ULL | 100),
+                                       ObjectId(0xD400000000000000ULL | 101)});
+    written.nodes_per_layer.push_back({ObjectId(0xD400000000000000ULL | 200),
+                                       ObjectId(0xD400000000000000ULL | 201),
+                                       ObjectId(0xD400000000000000ULL | 202)});
+    written.nodes_per_layer.push_back({ObjectId(0xD400000000000000ULL | 300),
+                                       ObjectId(0xD400000000000000ULL | 301)});
+    LayerEdges e0;
+    e0.src_indices = {0, 1, 2};
+    e0.dst_indices = {0, 0, 1};
+    e0.edge_ids = {ObjectId(0xD500000000000000ULL | 500),
+                   ObjectId(0xD500000000000000ULL | 501),
+                   ObjectId(0xD500000000000000ULL | 502)};
+    written.edges_per_layer.push_back(e0);
+    LayerEdges e1;
+    e1.src_indices = {0, 1};
+    e1.dst_indices = {0, 2};
+    e1.edge_ids = {ObjectId(0xD500000000000000ULL | 503),
+                   ObjectId(0xD500000000000000ULL | 504)};
+    written.edges_per_layer.push_back(e1);
+    written.rebuild_unique_nodes();
+    {
+        auto storage = SampleStorage::create(db_folder_, config);
+        storage.write_sample(written);
+        storage.finalize();
+    }
+
+    const auto path = SampleStorage::get_storage_path(db_folder_, "s_eids");
+    // One storage per arm: the cache is keyed by batch id alone, so a single
+    // storage would hand the second arm the first arm's cached copy.
+    auto skipping = SampleStorage::open(path);
+    skipping.set_sample_cache_budget_bytes(64 * 1024 * 1024);
+    skipping.set_skip_edge_ids_on_read(true);
+    GraphSample skipped = skipping.read_sample(0);
+
+    auto reading = SampleStorage::open(path);
+    reading.set_sample_cache_budget_bytes(64 * 1024 * 1024);
+    reading.set_skip_edge_ids_on_read(false);
+    GraphSample full = reading.read_sample(0);
+
+    ASSERT_EQ(skipped.nodes_per_layer.size(), full.nodes_per_layer.size());
+    for (size_t k = 0; k < full.nodes_per_layer.size(); ++k) {
+        ASSERT_EQ(skipped.nodes_per_layer[k].size(), full.nodes_per_layer[k].size());
+        for (size_t i = 0; i < full.nodes_per_layer[k].size(); ++i) {
+            EXPECT_EQ(skipped.nodes_per_layer[k][i].id, full.nodes_per_layer[k][i].id);
+        }
+    }
+    ASSERT_EQ(skipped.all_unique_nodes.size(), full.all_unique_nodes.size());
+    for (size_t i = 0; i < full.all_unique_nodes.size(); ++i) {
+        EXPECT_EQ(skipped.all_unique_nodes[i].id, full.all_unique_nodes[i].id);
+    }
+    ASSERT_EQ(skipped.edges_per_layer.size(), written.edges_per_layer.size());
+    ASSERT_EQ(full.edges_per_layer.size(), written.edges_per_layer.size());
+    for (size_t k = 0; k < written.edges_per_layer.size(); ++k) {
+        EXPECT_EQ(skipped.edges_per_layer[k].src_indices, full.edges_per_layer[k].src_indices);
+        EXPECT_EQ(skipped.edges_per_layer[k].dst_indices, full.edges_per_layer[k].dst_indices);
+        EXPECT_TRUE(skipped.edges_per_layer[k].edge_ids.empty());
+
+        const auto& want = written.edges_per_layer[k].edge_ids;
+        const auto& got  = full.edges_per_layer[k].edge_ids;
+        ASSERT_EQ(got.size(), want.size());
+        for (size_t i = 0; i < want.size(); ++i) {
+            EXPECT_EQ(got[i].id, want[i].id);
+        }
+    }
+
+    EXPECT_GT(reading.sample_cache_stats().bytes, skipping.sample_cache_stats().bytes);
+}
+
 // Commit/abort protocol of the write phase: only an explicit finalize()
 // persists a valid catalog; destruction (or abort()) without finalize must
 // discard the partial sample so re-runs don't hit "already exists" and

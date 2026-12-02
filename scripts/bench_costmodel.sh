@@ -24,8 +24,8 @@
 # mirror order and is not comparable with one produced after.
 set -u -o pipefail
 
-REPO="${MDB_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-MDB="$REPO/build/Release/bin/mdb"
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$REPO/scripts/lib/mdb_bin.sh"   # sets MDB: $MDB_BIN if given, else $REPO/build/Release/bin/mdb
 PORT=7885
 OUTDIR="$REPO/docs/research/2026-05-31-costmodel"
 CSV="$OUTDIR/costmodel.csv"
@@ -93,7 +93,7 @@ run_dataset() {
   local t1; t1=$(now)
   printf '%s,%s,%s,%s,%s,%s,%s,%s\n' "$name" "import" "$(dur "$t0" "$t1")" "" "" "" "" "" >> "$CSV"
 
-  for p in $(pgrep -f "build/Release/bin/mdb server .*-p $PORT" 2>/dev/null || true); do kill -9 "$p" 2>/dev/null || true; done
+  . "$REPO/scripts/lib/servidores_mdb.sh" || exit 1; for p in $(stale_servers --mine "$PORT"); do kill -9 "$p" 2>/dev/null || true; done
   "$MDB" server "$DB" -p $PORT -t 3600 --browser false >"$DB/server.log" 2>&1 &
   SRVPID=$!
   local ready=0

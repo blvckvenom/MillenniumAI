@@ -7,6 +7,7 @@
 #include "query/parser/op/sparql/op_visitor.h"
 #include "query/parser/op/sparql/ops.h"
 #include "rewrite_rule.h"
+#include "union_distribution_budget.h"
 
 namespace SPARQL {
 /**
@@ -14,7 +15,14 @@ namespace SPARQL {
  * Filter(A1 UNION A2) = Filter(A1) UNION Filter (A2)
  */
 class DistributeFilterOverUnion : public RewriteRule {
+private:
+    UnionDistributionBudget& budget;
+
 public:
+    explicit DistributeFilterOverUnion(UnionDistributionBudget& budget) :
+        budget(budget)
+    { }
+
     bool is_possible_to_regroup(std::unique_ptr<Op>& unknown_op) override {
         if (!is_castable_to<OpFilter>(unknown_op)) {
             return false;
@@ -27,6 +35,7 @@ public:
         //return unknown_op;
         auto op_filter = cast_to<OpFilter>(std::move(unknown_op));
         auto op_union = cast_to<OpUnion>(std::move(op_filter->op));
+        budget.charge(op_union->unions.size(), op_filter->filters);
 
         std::vector<std::unique_ptr<Op>> ops;
         for (auto &child : op_union->unions) {

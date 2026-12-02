@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <fstream>
+#include <iostream>
 #include <vector>
 
 #ifdef HAS_TBB
@@ -261,6 +262,8 @@ bool sort_and_stream(
             bool ok = execute_gpu_radix_sort<N>(all_records, callback, plan.num_passes);
             if (!ok) {
                 // GPU error — fall back to best CPU sort
+                std::cerr << "[gpu_sort] GPU_FULL failed, CPU fallback records="
+                          << total_records << '\n';
                 return execute_cpu_sort<N>(all_records, callback, resources.has_tbb);
             }
             return true;
@@ -271,6 +274,8 @@ bool sort_and_stream(
                 plan.num_chunks, plan.records_per_chunk);
             if (!ok) {
                 // GPU error — fall back to best CPU sort
+                std::cerr << "[gpu_sort] GPU_CHUNKED failed, CPU fallback records="
+                          << total_records << '\n';
                 return execute_cpu_sort<N>(all_records, callback, resources.has_tbb);
             }
             return true;

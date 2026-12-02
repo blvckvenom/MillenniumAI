@@ -35,11 +35,13 @@ constexpr ObjectId pack_int(int64_t i)
     uint64_t oid = ObjectId::MASK_POSITIVE_INT;
 
     if (i < 0) {
-        oid = ObjectId::MASK_NEGATIVE_INT;
-        i *= -1;
-        if (i > INTEGER_MAX) {
+        // Checked before negating: -INT64_MIN does not fit an int64_t, and
+        // every value below -INTEGER_MAX has no value anyway.
+        if (i < -INTEGER_MAX) {
             return ObjectId::get_null();
         }
+        oid = ObjectId::MASK_NEGATIVE_INT;
+        i *= -1;
         i = (~i) & ObjectId::VALUE_MASK;
     } else {
         if (i > INTEGER_MAX) {

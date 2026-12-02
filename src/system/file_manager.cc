@@ -3,6 +3,7 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 
+#include <cerrno>
 #include <cstring>
 #include <type_traits>
 
@@ -36,15 +37,20 @@ void FileManager::init(const std::string& db_folder)
     new (&file_manager) FileManager(db_folder); // placement new
 }
 
-void FileManager::flush(Page& page) const
+void FileManager::flush(const Page& page) const
 {
+    // pwrite and not lseek plus write: the periodic flush and a worker that
+    // needs a frame can write pages of the same file at the same time, and
+    // with a shared file offset one write could land at the other's position.
     auto fd = page.page_id.file_id.id;
-    lseek(fd, page.page_id.page_number * Page::SIZE, SEEK_SET);
-    auto write_res = write(fd, page.get_bytes(), Page::SIZE);
-    if (write_res == -1) {
-        throw std::runtime_error("Could not write into file when flushing page");
+    auto write_res = pwrite(fd, page.get_bytes(), Page::SIZE, page.page_id.page_number * Page::SIZE);
+    if (write_res != static_cast<ssize_t>(Page::SIZE)) {
+        const std::string reason = write_res == -1 ? std::strerror(errno) : "the write was cut short";
+        throw std::runtime_error(
+            "Could not write page " + std::to_string(page.page_id.page_number) + " of file "
+            + file_name(page.page_id.file_id) + ": " + reason
+        );
     }
-    page.dirty = false;
 }
 
 void FileManager::flush(int fd, PPage& page) const
@@ -86,6 +92,17 @@ uint32_t FileManager::count_pages(FileId file_id) const
 {
     auto it = fid2pages.find(file_id);
     return it == fid2pages.end() ? 0 : it->second;
+}
+
+std::string FileManager::file_name(FileId file_id) const
+{
+    std::lock_guard<std::mutex> guard(maps_mutex);
+    for (auto&& [filename, id] : filename2file_id) {
+        if (id == file_id) {
+            return get_file_path(filename);
+        }
+    }
+    return "with descriptor " + std::to_string(file_id.id);
 }
 
 void FileManager::update_appends(const std::map<FileId, unsigned>& appended_pages)

@@ -1,0 +1,2 @@
+MATCH (n:Low)
+RETURN AVG(n.v) < -71000000000000000 AS near_min

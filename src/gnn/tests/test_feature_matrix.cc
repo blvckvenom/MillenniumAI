@@ -1,7 +1,9 @@
 #include "test_helpers.h"
 
 #include <atomic>
+#include <cctype>
 #include <cstdlib>
+#include <string>
 #include <thread>
 
 // Fixture alias — keeps test names as FeatureMatrixTest.* in output
@@ -629,6 +631,61 @@ TEST_F(FeatureMatrixTest, CreateReorderedExtSortRowsWiderThanBucketBuffer) {
         for (uint64_t j : { uint64_t(0), uint64_t(1), D / 2, D - 2, D - 1 }) {
             ASSERT_FLOAT_EQ(got[j], exp[j]) << "row " << out << " col " << j;
         }
+    }
+}
+
+// ext_sort Pass 1 walks the source in row order through the inverse
+// permutation (the default) or in output order through the permutation itself
+// (MDB_GNN_REORDER_SEQUENTIAL_SOURCE=0). Each progress line names the arm it
+// ran ("seq" or "rand"), and the reordered rows must be the same in both.
+TEST_F(FeatureMatrixTest, CreateReorderedExtSortPass1FollowsSwitch) {
+    struct EnvGuard {
+        std::string k, old; bool had;
+        EnvGuard(const char* key, const char* val) : k(key) {
+            const char* o = std::getenv(key); had = (o != nullptr); if (had) old = o;
+            ::setenv(key, val, 1);
+        }
+        ~EnvGuard() { if (had) ::setenv(k.c_str(), old.c_str(), 1); else ::unsetenv(k.c_str()); }
+    };
+    EnvGuard strat("MDB_GNN_REORDER_STRATEGY", "external_sort");
+    EnvGuard bsz("MDB_GNN_REORDER_BUCKET_MB", "1");  // 2 buckets, last one partial
+
+    // The arm this process runs, decided the way Ablation::flag decides it:
+    // unset means on; "0", "false", "no" or empty, in any letter case, off.
+    bool seq = true;
+    if (const char* v = std::getenv("MDB_GNN_REORDER_SEQUENTIAL_SOURCE")) {
+        std::string low(v);
+        for (auto& c : low) {
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        }
+        seq = !(low.empty() || low == "0" || low == "false" || low == "no");
+    }
+
+    const uint64_t N = 200000, D = 2;
+    std::vector<float> data(N * D);
+    for (uint64_t i = 0; i < N; ++i) { data[i*D+0] = float(i); data[i*D+1] = float(i) + 0.5f; }
+    auto src = FeatureMatrix::create(test_path("extsort_arm_src.fmat"), N, D, GnnDtype::FLOAT32, data.data());
+
+    std::vector<uint64_t> perm(N);
+    for (uint64_t out = 0; out < N; ++out) perm[out] = (N - 1) - out;
+
+    testing::internal::CaptureStderr();
+    auto dst = FeatureMatrix::create_reordered(src, perm, test_path("extsort_arm_dst.fmat"));
+    const std::string err = testing::internal::GetCapturedStderr();
+
+    const char* want  = seq ? "s, seq)"  : "s, rand)";
+    const char* other = seq ? "s, rand)" : "s, seq)";
+    EXPECT_NE(err.find(want), std::string::npos)
+        << "expected pass-1 lines ending in '" << want << "', got: " << err;
+    EXPECT_EQ(err.find(other), std::string::npos)
+        << "pass 1 ran the other arm: " << err;
+
+    ASSERT_EQ(dst.num_rows(), N);
+    for (uint64_t out = 0; out < N; ++out) {
+        const float* exp = src.row_as<float>(perm[out]);
+        const float* got = dst.row_as<float>(out);
+        ASSERT_EQ(got[0], exp[0]) << "row " << out;
+        ASSERT_EQ(got[1], exp[1]) << "row " << out;
     }
 }
 

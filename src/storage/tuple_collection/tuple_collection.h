@@ -22,21 +22,24 @@ struct OrderInfo {
 
     OrderInfo(
         std::vector<VarId>&& order_vars,
-        std::vector<bool>&& ascending,
+        std::vector<bool>&& order_ascending,
         const std::set<VarId>& other_saved_vars
-    ) :
-        ascending(ascending)
+    )
     {
+        assert(order_vars.size() == order_ascending.size());
+
         // to avoid having duplicates in saved_vars
         std::set<VarId> inserted_vars;
 
-        for (auto& var : order_vars) {
-            if (inserted_vars.insert(var).second) {
-                saved_vars.push_back(var);
+        for (size_t i = 0; i < order_vars.size(); i++) {
+            // A repeated key compares only rows its first occurrence found
+            // equal, so it never changes the order: it is dropped together
+            // with its direction, and the first direction wins.
+            if (inserted_vars.insert(order_vars[i]).second) {
+                saved_vars.push_back(order_vars[i]);
+                ascending.push_back(order_ascending[i]);
             }
         }
-
-        assert(saved_vars.size() == ascending.size());
 
         for (auto& var : other_saved_vars) {
             if (inserted_vars.insert(var).second) {
@@ -52,11 +55,16 @@ class TupleCollectionPage {
 public:
     TupleCollectionPage(PPage& page, OrderInfo& info, int64_t (*compare)(ObjectId, ObjectId));
 
+    // The most values one tuple can hold. A page keeps its tuples from its
+    // start and their count in its last bytes, and a tuple never spans two
+    // pages.
+    static constexpr uint64_t MAX_TUPLE_SIZE = (PPage::SIZE - sizeof(uint64_t)) / sizeof(ObjectId);
+
     ~TupleCollectionPage();
 
     bool is_full() const
     {
-        return sizeof(tuple_count) + (sizeof(ObjectId) * info.saved_vars.size() * (1 + *tuple_count))
+        return sizeof(*tuple_count) + (sizeof(ObjectId) * info.saved_vars.size() * (1 + *tuple_count))
              > PPage::SIZE;
     }
 

@@ -12,6 +12,7 @@
 // nulls the directional aliases + leaves the slice intact when a slice exists,
 // and is idempotent. CI-friendly: no GPU and no projection build needed.
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -25,6 +26,7 @@
 #include "gnn/projection/four_level_topology_store.h"
 #include "gnn/projection/l1_hash_cache.h"
 #include "gnn/projection/l2_compact_csr.h"
+#include "gnn/sampling/directional_release_steps.h"
 #include "graph_models/gql/projection/topology_snapshot_reader.h"
 #include "graph_models/gql/projection/topology_snapshot_writer.h"
 #include "graph_models/object_id.h"
@@ -148,6 +150,18 @@ TEST_F(ReleaseDirectionalTest, FreesAndGuardsAfterMaterialize) {
         /*l4_fwd=*/{}, /*l4_rev=*/{},
         tiers, [](ObjectId v) { return v.id; }, cfg);
 
+    // The rows the merged undirected slice must hold, from the two sidecars
+    // written above (fwd U rev, deduplicated by node id): the fixture's L1
+    // caches are empty, so the pre-release lookups answer nothing and cannot
+    // serve as the reference.
+    const std::vector<std::vector<uint64_t>> expected = {{1, 2}, {0, 3}, {0}, {1}};
+    auto collect_sorted = [&](ObjectId v) {
+        std::vector<uint64_t> ids;
+        store.get_neighbors(v).for_each_dst([&](uint64_t d) { ids.push_back(d); });
+        std::sort(ids.begin(), ids.end());
+        return ids;
+    };
+
     // Materialize the merged undirected slice (CPU vector merge; no GPU needed).
     const auto* sym = store.materialize_symmetric_arrays();
     ASSERT_NE(sym, nullptr);
@@ -170,6 +184,12 @@ TEST_F(ReleaseDirectionalTest, FreesAndGuardsAfterMaterialize) {
     // Directional fetches are no longer serviceable.
     EXPECT_THROW((void)store.get_out_neighbors(oid(0)), std::logic_error);
     EXPECT_THROW((void)store.get_in_neighbors(oid(0)), std::logic_error);
+    // The UNDIRECTED lookup still is: with no symmetric tier it is served from
+    // the materialized slice, which is the merged content of the two sidecars.
+    for (uint64_t u = 0; u < 4; ++u) {
+        EXPECT_NO_THROW((void)store.get_neighbors(oid(u)));
+        EXPECT_EQ(collect_sorted(oid(u)), expected[u]) << "row " << u;
+    }
 }
 
 // Releasing twice is harmless: the second call is a no-op returning 0.
@@ -200,6 +220,49 @@ TEST_F(ReleaseDirectionalTest, Idempotent) {
     EXPECT_TRUE(store.directional_released());
     EXPECT_EQ(store.release_directional_after_symmetric_pin(), 0u);  // 2nd no-op
     EXPECT_TRUE(store.directional_released());
+}
+
+// ---------------------------------------------------------------------------
+// Which of the engine's two release sites act for each value of
+// MDB_GNN_RELEASE_DIRECTIONAL_TIERS. The site after the pin runs whenever the
+// one before it did not, so pre_pin_site also says where the peak RSS is
+// captured and reset.
+// ---------------------------------------------------------------------------
+
+TEST(DirectionalReleaseSteps, BeforeWithBakedSliceReleasesBeforePinOnly) {
+    const auto s = mdb::gnn::directional_release_steps("before", /*sym_present=*/true);
+    EXPECT_TRUE(s.pre_pin_site);
+    EXPECT_TRUE(s.release_before_pin);
+    EXPECT_FALSE(s.release_after_pin);
+}
+
+TEST(DirectionalReleaseSteps, BeforeWithoutBakedSliceReleasesAfterPinOnly) {
+    const auto s = mdb::gnn::directional_release_steps("before", /*sym_present=*/false);
+    EXPECT_FALSE(s.pre_pin_site);
+    EXPECT_FALSE(s.release_before_pin);
+    EXPECT_TRUE(s.release_after_pin);
+}
+
+TEST(DirectionalReleaseSteps, AfterReleasesAfterPinOnly) {
+    for (const bool present : {true, false}) {
+        const auto s = mdb::gnn::directional_release_steps("after", present);
+        EXPECT_FALSE(s.pre_pin_site) << "sym_present=" << present;
+        EXPECT_FALSE(s.release_before_pin) << "sym_present=" << present;
+        EXPECT_TRUE(s.release_after_pin) << "sym_present=" << present;
+    }
+}
+
+TEST(DirectionalReleaseSteps, NeverReleasesNothingAndKeepsTheTelemetrySites) {
+    // Baked slice: the peak is captured before the pin, as with "before".
+    const auto baked = mdb::gnn::directional_release_steps("never", /*sym_present=*/true);
+    EXPECT_TRUE(baked.pre_pin_site);
+    EXPECT_FALSE(baked.release_before_pin);
+    EXPECT_FALSE(baked.release_after_pin);
+    // No baked slice: the peak is captured after the pin, as with "before".
+    const auto merged = mdb::gnn::directional_release_steps("never", /*sym_present=*/false);
+    EXPECT_FALSE(merged.pre_pin_site);
+    EXPECT_FALSE(merged.release_before_pin);
+    EXPECT_FALSE(merged.release_after_pin);
 }
 
 // ---------------------------------------------------------------------------

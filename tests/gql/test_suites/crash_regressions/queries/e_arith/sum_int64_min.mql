@@ -1,0 +1,2 @@
+MATCH (n:Low)
+RETURN SUM(n.v) AS s

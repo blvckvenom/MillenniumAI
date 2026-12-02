@@ -25,7 +25,8 @@ struct ActiveIndicesResult {
     std::vector<int64_t>       sizes_per_layer;            // |A_k| for each k
     std::vector<std::unordered_map<uint64_t, int64_t>>
                                oid_to_local_per_layer;     // K+1 maps: ObjectId.id -> local idx in A_k
-                                                           // (populated ONLY on the defensive fallback;
+                                                           // (populated ONLY on the defensive fallback
+                                                           //  and by build_active_indices_legacy;
                                                            //  empty on the fast identity-prefix path)
     // Fast-path only: layer_global_pos[k][i] = global position (== local
     // index under the identity prefix) of nodes_per_layer[k][i], for EVERY
@@ -67,6 +68,22 @@ struct ActiveIndicesResult {
  */
 ActiveIndicesResult
 build_active_indices(
+    const GraphSample& sample,
+    const std::unordered_map<uint64_t, int64_t>& oid_to_global);
+
+/**
+ * @brief The hash-set builder that the bitmap one replaced.
+ *
+ * build_active_indices calls it for every batch when
+ * MDB_GNN_ALLOC_FREE_BLOCK_BUILDER is off. Dedup goes through an
+ * unordered_set, the cumulative positions are sorted after each layer, and
+ * every one of the K+1 layers gets its own ObjectId.id -> local-index map,
+ * so build_edge_indices takes its hash path. Sizes, index tensors and edge
+ * tensors are equal to build_active_indices's; identity_prefix is false and
+ * layer_global_pos is empty. Public so a test can compare both builders.
+ */
+ActiveIndicesResult
+build_active_indices_legacy(
     const GraphSample& sample,
     const std::unordered_map<uint64_t, int64_t>& oid_to_global);
 

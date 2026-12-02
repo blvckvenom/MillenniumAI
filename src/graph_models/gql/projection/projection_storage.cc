@@ -14,6 +14,7 @@
 // Parallel execution for std::sort (requires TBB on GCC/Clang)
 #ifdef HAS_TBB
 #include <execution>
+#include <thread>
 #include <tbb/blocked_range.h>
 #include <tbb/parallel_for.h>
 #endif
@@ -23,10 +24,13 @@
 #include "graph_models/gql/projection/leaf_compression.h"
 #include "graph_models/gql/projection/native_projection_builder.h"
 #include "graph_models/gql/projection/sorter_dispatch.h"
+#include "graph_models/gql/projection/stream_feed_mask.h"
 #include "graph_models/gql/projection/topology_snapshot_from_leaf.h"
 #include "graph_models/gql/projection/topology_snapshot_writer.h"
 #include "misc/ablation_registry.h"
+#include "misc/available_ram.h"
 #include "projection_catalog.h"
+#include "graph_models/gql/projection/topology_symmetric_merge.h"
 #include "storage/index/bplus_tree/bplus_tree.h"
 #include "storage/index/bplus_tree/bpt_mem_import.h"
 #include "storage/index/record.h"
@@ -176,6 +180,7 @@ void ProjectionStorage::open() {
         edge_count = catalog.edge_count;
         directed_edge_count = catalog.directed_edge_count;
         undirected_edge_count = catalog.undirected_edge_count;
+        parallel_edges_ = catalog.get_parallel_edges();
 
         // Restore IndexSet preset so the query layer can name the preset
         // this projection was built under when a missing index is accessed.
@@ -418,6 +423,14 @@ void ProjectionStorage::add_node_label(ObjectId node_id, ObjectId label_id) {
     if (!features.include_node_labels) {
         return;
     }
+    // Same gate as add_edge_label, for the node label pair.
+    if (serial_write_mask_ == 0) {
+        const auto feed = static_cast<uint32_t>(classic_feed_mask_());
+        if (!(feed & (static_cast<uint32_t>(ProjectionIndex::NODE_LABEL)
+                      | static_cast<uint32_t>(ProjectionIndex::LABEL_NODE)))) {
+            return;
+        }
+    }
 
     // STREAMING BUFFER: Collect records with automatic disk spill
     // Primary index: {node_id, label_id}
@@ -437,6 +450,16 @@ void ProjectionStorage::add_edge_label(ObjectId edge_id, ObjectId label_id) {
     // Only collect if label indexing is enabled
     if (!features.include_edge_labels) {
         return;
+    }
+    // Classic mode only: the serial passes arm their own mask and clear the
+    // label buffers per pass, so their behaviour is left as it is. The two
+    // label streams travel as a pair; every preset defines them together.
+    if (serial_write_mask_ == 0) {
+        const auto feed = static_cast<uint32_t>(classic_feed_mask_());
+        if (!(feed & (static_cast<uint32_t>(ProjectionIndex::EDGE_LABEL)
+                      | static_cast<uint32_t>(ProjectionIndex::LABEL_EDGE)))) {
+            return;
+        }
     }
 
     // STREAMING BUFFER: Collect records with automatic disk spill
@@ -633,8 +656,13 @@ void ProjectionStorage::flush_edge_batch() {
     // ProjectionIndex bit is set.  This bounds peak scratch disk to
     // O(max single-pass spill) instead of O(5 × full-edge-set) on
     // large datasets (papers100M disk fix — see begin_serial_edge_pass_).
+    // One feed set for the whole batch: the serial pass's own mask, or in
+    // classic mode the streams the active preset builds (every stream when the
+    // gate is off).
     const bool serial_mode = (serial_write_mask_ != 0);
-    const uint32_t mask    = serial_write_mask_;
+    const uint32_t mask    = serial_mode
+        ? serial_write_mask_
+        : static_cast<uint32_t>(classic_feed_mask_());
 
     for (const auto& edge : edge_batch) {
         uint64_t from_id = edge.from_node.id;
@@ -642,7 +670,7 @@ void ProjectionStorage::flush_edge_batch() {
         uint64_t edge_id = edge.edge_id.id;
 
         // Collect from->to record
-        if (!serial_mode || (mask & static_cast<uint32_t>(ProjectionIndex::FROM_TO_EDGE))) {
+        if (mask & static_cast<uint32_t>(ProjectionIndex::FROM_TO_EDGE)) {
             Record<3> from_to_record;
             from_to_record[0] = from_id;
             from_to_record[1] = to_id;
@@ -651,7 +679,7 @@ void ProjectionStorage::flush_edge_batch() {
         }
 
         // Collect to->from record
-        if (!serial_mode || (mask & static_cast<uint32_t>(ProjectionIndex::TO_FROM_EDGE))) {
+        if (mask & static_cast<uint32_t>(ProjectionIndex::TO_FROM_EDGE)) {
             Record<3> to_from_record;
             to_from_record[0] = to_id;
             to_from_record[1] = from_id;
@@ -660,7 +688,7 @@ void ProjectionStorage::flush_edge_batch() {
         }
 
         // Collect direction record
-        if (!serial_mode || (mask & static_cast<uint32_t>(ProjectionIndex::EDGE_DIRECTION))) {
+        if (mask & static_cast<uint32_t>(ProjectionIndex::EDGE_DIRECTION)) {
             Record<2> direction_record;
             direction_record[0] = edge_id;
             direction_record[1] = edge.is_directed ? 1 : 0;
@@ -668,18 +696,18 @@ void ProjectionStorage::flush_edge_batch() {
         }
 
         // Collect edge-first records (for edge-bound query patterns)
-        if (!serial_mode || (mask & (static_cast<uint32_t>(ProjectionIndex::EDGE_FROM_TO)
-                                    | static_cast<uint32_t>(ProjectionIndex::EDGE_N1_N2)))) {
+        if (mask & (static_cast<uint32_t>(ProjectionIndex::EDGE_FROM_TO)
+                                    | static_cast<uint32_t>(ProjectionIndex::EDGE_N1_N2))) {
             Record<3> edge_first_record;
             edge_first_record[0] = edge_id;
             edge_first_record[1] = from_id;
             edge_first_record[2] = to_id;
             if (edge.is_directed) {
-                if (!serial_mode || (mask & static_cast<uint32_t>(ProjectionIndex::EDGE_FROM_TO))) {
+                if (mask & static_cast<uint32_t>(ProjectionIndex::EDGE_FROM_TO)) {
                     edge_from_to_records_buffer_->push_back(edge_first_record);
                 }
             } else {
-                if (!serial_mode || (mask & static_cast<uint32_t>(ProjectionIndex::EDGE_N1_N2))) {
+                if (mask & static_cast<uint32_t>(ProjectionIndex::EDGE_N1_N2)) {
                     edge_n1_n2_records_buffer_->push_back(edge_first_record);
                 }
             }
@@ -1021,6 +1049,53 @@ void ProjectionStorage::register_edge_key(const std::string& key_name, uint64_t 
     edge_keys_str_[key_id] = key_name;
 }
 
+bool ProjectionStorage::has_parallel_edges() {
+    // true: the catalog byte answers, and only a catalog older than the byte
+    // pays a scan, memoised. false: every call scans from_to_edge and memoises
+    // nothing, which is what each reader did before the byte existed. The off
+    // path writes neither member, so the projection and its catalog.dat stay
+    // as they are; the catalog= field prints the byte beside the scan, so one
+    // log line shows whether the two sources agree.
+    static const bool use_catalog_byte =
+        Ablation::flag("MDB_PROJECTION_CATALOG_PARALLEL_EDGES", true);
+    if (!use_catalog_byte) {
+        const auto t0 = std::chrono::steady_clock::now();
+        const bool v = GQL::Projection::detect_parallel_edges(
+            get_from_to_edge_index(), node_count);
+        const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - t0).count();
+        std::cerr << "[PARALLEL_EDGES] projection=" << projection_name
+                  << " value=" << (v ? "present" : "none")
+                  << " source=scan elapsed_ms=" << ms
+                  << " catalog=" << (parallel_edges_ == 2 ? "present"
+                                     : parallel_edges_ == 1 ? "none" : "unknown")
+                  << " note=catalog byte ignored by switch" << std::endl;
+        return v;
+    }
+    if (parallel_edges_ == 1 || parallel_edges_ == 2) {
+        static thread_local bool announced = false;  // one line per thread per process, not per call
+        if (!announced) {
+            announced = true;
+            std::cerr << "[PARALLEL_EDGES] projection=" << projection_name
+                      << " value=" << (parallel_edges_ == 2 ? "present" : "none")
+                      << " source=catalog elapsed_ms=0" << std::endl;
+        }
+        return parallel_edges_ == 2;
+    }
+    if (!parallel_edges_scan_.has_value()) {
+        const auto t0 = std::chrono::steady_clock::now();
+        parallel_edges_scan_ = GQL::Projection::detect_parallel_edges(
+            get_from_to_edge_index(), node_count);
+        const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - t0).count();
+        std::cerr << "[PARALLEL_EDGES] projection=" << projection_name
+                  << " value=" << (*parallel_edges_scan_ ? "present" : "none")
+                  << " source=scan elapsed_ms=" << ms
+                  << " note=catalog predates v1.7; rebuild to record it" << std::endl;
+    }
+    return *parallel_edges_scan_;
+}
+
 void ProjectionStorage::save_catalog() {
     // Don't create catalog if projection name is empty (e.g., when opening existing projection)
     if (projection_name.empty()) {
@@ -1107,6 +1182,11 @@ void ProjectionStorage::save_catalog() {
     // catalog signal for that mode, since leaf_formats (v1.5) does not
     // encode it.
     catalog.graph_storage = static_cast<uint8_t>(requested_graph_storage);
+
+    // v1.7: the parallel-edges byte decided at build time (see
+    // build_from_to_edge_index_) or carried over from the catalog this object
+    // was opened from; 0 only when neither happened.
+    catalog.parallel_edges = parallel_edges_;
 
     // Save to disk
     catalog.save();
@@ -1255,7 +1335,9 @@ size_t ProjectionStorage::build_index_bulk(std::vector<Record<N>>& records, cons
 // ============================================================================
 
 template<std::size_t N>
-size_t ProjectionStorage::build_index_streaming(ExternalRecordSort<N>& sorter, const std::string& base_path) {
+size_t ProjectionStorage::build_index_streaming(ExternalRecordSort<N>& sorter, const std::string& base_path,
+                                                typename GQL::Projection::SortedRunFilter<N>::Widths widths,
+                                                GQL::Projection::IndexBuildStats* stats_out) {
     // Dispatch on the projection-wide leaf-format preset. BITSET preserves
     // legacy byte-identical behavior; DELTA_VARINT produces v2 leaves with
     // a 16-byte header + zigzag-delta LEB128-varint payload, which
@@ -1273,16 +1355,10 @@ size_t ProjectionStorage::build_index_streaming(ExternalRecordSort<N>& sorter, c
             return 0;
         }
 
-        Record<N> prev_record{};
-        bool   has_prev_v2  = false;
-        size_t unique_count = 0;
+        GQL::Projection::SortedRunFilter<N> filter(widths);
 
         sorter.stream_sorted([&](const Record<N>& record) {
-            // Inline dedup
-            if (has_prev_v2 && record == prev_record) return;
-            prev_record = record;
-            has_prev_v2 = true;
-            ++unique_count;
+            if (!filter.accept(record)) return;
 
             const bool started_new_page = leaf_writer.append_record(record);
             if (started_new_page) {
@@ -1298,7 +1374,8 @@ size_t ProjectionStorage::build_index_streaming(ExternalRecordSort<N>& sorter, c
         // Flush tail page with next_leaf = 0 so read-side chain terminates.
         leaf_writer.finalize();
 
-        return unique_count;
+        if (stats_out) *stats_out = filter.stats();
+        return filter.unique_count();
     }
 
     // BITSET path — legacy leaf encoding, byte-identical to original output.
@@ -1323,9 +1400,7 @@ size_t ProjectionStorage::build_index_streaming(ExternalRecordSort<N>& sorter, c
     std::vector<Record<N>> page_records;
     page_records.reserve(max_records_per_leaf);
 
-    Record<N> prev_record;
-    bool has_prev = false;
-    size_t unique_count = 0;
+    GQL::Projection::SortedRunFilter<N> filter(widths);
     size_t leaf_page_number = 0;
 
     const bool compress_leaves = !leaf_compression_disabled();
@@ -1395,13 +1470,9 @@ size_t ProjectionStorage::build_index_streaming(ExternalRecordSort<N>& sorter, c
 
     // Stream sorted records with inline deduplication
     sorter.stream_sorted([&](const Record<N>& record) {
-        // Deduplication: skip if same as previous
-        if (has_prev && record == prev_record) {
+        if (!filter.accept(record)) {
             return;
         }
-        prev_record = record;
-        has_prev = true;
-        unique_count++;
 
         if (compress_leaves) {
             // Compressed: flush the current page when appending `record` would
@@ -1437,13 +1508,14 @@ size_t ProjectionStorage::build_index_streaming(ExternalRecordSort<N>& sorter, c
     // Write final partial page
     write_leaf_page(true);  // Is last page
 
-    return unique_count;
+    if (stats_out) *stats_out = filter.stats();
+    return filter.unique_count();
 }
 
 // Explicit template instantiations for streaming build
-template size_t ProjectionStorage::build_index_streaming<1>(ExternalRecordSort<1>&, const std::string&);
-template size_t ProjectionStorage::build_index_streaming<2>(ExternalRecordSort<2>&, const std::string&);
-template size_t ProjectionStorage::build_index_streaming<3>(ExternalRecordSort<3>&, const std::string&);
+template size_t ProjectionStorage::build_index_streaming<1>(ExternalRecordSort<1>&, const std::string&, typename GQL::Projection::SortedRunFilter<1>::Widths, GQL::Projection::IndexBuildStats*);
+template size_t ProjectionStorage::build_index_streaming<2>(ExternalRecordSort<2>&, const std::string&, typename GQL::Projection::SortedRunFilter<2>::Widths, GQL::Projection::IndexBuildStats*);
+template size_t ProjectionStorage::build_index_streaming<3>(ExternalRecordSort<3>&, const std::string&, typename GQL::Projection::SortedRunFilter<3>::Widths, GQL::Projection::IndexBuildStats*);
 
 // =========================================================================
 // Per-index build methods (extracted from build_all_indexes_bulk).
@@ -1459,7 +1531,7 @@ template size_t ProjectionStorage::build_index_streaming<3>(ExternalRecordSort<3
 
 void ProjectionStorage::build_nodes_index_() {
     // 1. Nodes index (Record<1>: node_id)
-    std::string sort_temp_dir = projection_dir + "/sort_tmp";
+    std::string sort_temp_dir = projection_dir + "/sort_tmp/nodes";
     std::filesystem::create_directories(sort_temp_dir);
     node_count = GQL::sort_and_build_index<1>(
         *node_records_buffer_,
@@ -1473,16 +1545,17 @@ void ProjectionStorage::build_nodes_index_() {
     );
 }
 
-void ProjectionStorage::build_from_to_edge_index_() {
+void ProjectionStorage::build_from_to_edge_index_(std::size_t sort_buffer_bytes) {
     // 2. From→To edge index (Record<3>: from, to, edge_id)
-    std::string sort_temp_dir = projection_dir + "/sort_tmp";
+    std::string sort_temp_dir = projection_dir + "/sort_tmp/from_to_edge";
     std::filesystem::create_directories(sort_temp_dir);
     GQL::sort_and_build_index<3>(
         *from_to_records_buffer_,
         projection_dir + "/from_to_edge",
         /*estimated_count=*/from_to_records_buffer_->size(),  // actual record count, used by the radix partition sort to size partitions correctly
         [this](ExternalRecordSort<3>& sorter, const std::string& path) {
-            return build_index_streaming<3>(sorter, path);
+            return build_index_streaming<3>(sorter, path, requested_edge_widths,
+                                            &from_to_build_stats_);
         },
         sort_temp_dir,
         requested_leaf_format,
@@ -1491,8 +1564,36 @@ void ProjectionStorage::build_from_to_edge_index_() {
         // callback and invokes BPTLeafCSRWriter directly, producing v3
         // leaf pages where the B+Tree leaf IS the CSR adjacency list.
         // BTREE (default) preserves legacy byte-identical output.
-        requested_graph_storage
+        requested_graph_storage,
+        requested_edge_widths,
+        &from_to_build_stats_,
+        sort_buffer_bytes
     );
+    // relationshipCount is the number of records in from_to_edge. With the
+    // default identity width this equals the scan counter, because every
+    // edge carries a distinct edge_id; with identity width 2 it is the
+    // collapsed count, which the scan counter cannot know. Under CSR_HYBRID
+    // and RADIX the stats arrive through the facade's sink rather than the
+    // callback; both fill the same member.
+    edge_count = from_to_build_stats_.unique_count;
+    // The observe width of every edge build is 2 (requested_edge_widths), so
+    // observe_repeat says whether two KEPT records agreed on (from, to): the
+    // exact predicate detect_parallel_edges evaluates by rescanning. The
+    // filter compares raw ids and the scan compares masked ones; both
+    // endpoints of an edge index carry the node type tag, so the two agree.
+    // Under deduplicateUndirected every such run was collapsed and the byte
+    // is 1 by construction.
+    parallel_edges_ = from_to_build_stats_.observe_repeat ? 2 : 1;
+    // The split counters are accumulated by the scan, written to the catalog
+    // beside edge_count and printed next to it by both inspectors, so the
+    // total must keep matching its parts. The collapse only ever runs on a
+    // projection whose single relationship type is UNDIRECTED (enforced by
+    // validate_undirected_dedup_preconditions_), and that path stores every
+    // edge with is_directed = false, so the whole difference belongs to the
+    // undirected bucket.
+    if (directed_edge_count == 0) {
+        undirected_edge_count = edge_count;
+    }
 
     // Integrated topology CSR sidecar emission (topology_fwd.csr).
     // The CSR sidecar is an mmap-backed file that provides O(1) neighbor
@@ -1520,22 +1621,34 @@ void ProjectionStorage::build_from_to_edge_index_() {
     }
 }
 
-void ProjectionStorage::build_to_from_edge_index_() {
+void ProjectionStorage::build_to_from_edge_index_(std::size_t sort_buffer_bytes) {
     // 3. To→From edge index (Record<3>: to, from, edge_id)
-    std::string sort_temp_dir = projection_dir + "/sort_tmp";
+    std::string sort_temp_dir = projection_dir + "/sort_tmp/to_from_edge";
     std::filesystem::create_directories(sort_temp_dir);
     GQL::sort_and_build_index<3>(
         *to_from_records_buffer_,
         projection_dir + "/to_from_edge",
         /*estimated_count=*/to_from_records_buffer_->size(),  // actual record count, used by the radix partition sort to size partitions correctly
         [this](ExternalRecordSort<3>& sorter, const std::string& path) {
-            return build_index_streaming<3>(sorter, path);
+            return build_index_streaming<3>(sorter, path, requested_edge_widths,
+                                            &to_from_build_stats_);
         },
         sort_temp_dir,
         requested_leaf_format,
         // Pass the per-projection graph-storage mode; see build_from_to_edge_index_() above.
-        requested_graph_storage
+        requested_graph_storage,
+        requested_edge_widths,
+        &to_from_build_stats_,
+        sort_buffer_bytes
     );
+    // The two edge indexes hold the same edges keyed (from, to) and
+    // (to, from). Under prefix deduplication each keeps the record with the
+    // smallest edge_id of every (from, to) run, and edge_id is the third
+    // field in both, so the surviving sets are identical by construction.
+    // A mismatch here means one backend or one site did not apply the key.
+    // The zero guard covers the serialized build order, in which the two
+    // methods may run in either sequence.
+    check_edge_index_agreement_();
 
     // Integrated topology CSR sidecar emission (topology_rev.csr).
     // Same gate and fallback logic as the FORWARD builder above: the
@@ -1559,9 +1672,20 @@ void ProjectionStorage::build_to_from_edge_index_() {
     }
 }
 
+void ProjectionStorage::check_edge_index_agreement_() {
+    if (from_to_build_stats_.unique_count != 0
+        && to_from_build_stats_.unique_count != 0
+        && to_from_build_stats_.unique_count != from_to_build_stats_.unique_count) {
+        throw std::runtime_error(
+            "Projection edge indexes disagree after build: from_to_edge has "
+            + std::to_string(from_to_build_stats_.unique_count) + " records, to_from_edge has "
+            + std::to_string(to_from_build_stats_.unique_count));
+    }
+}
+
 void ProjectionStorage::build_edge_direction_index_() {
     // 4. Edge direction index (Record<2>: edge_id, is_directed)
-    std::string sort_temp_dir = projection_dir + "/sort_tmp";
+    std::string sort_temp_dir = projection_dir + "/sort_tmp/edge_direction";
     std::filesystem::create_directories(sort_temp_dir);
     GQL::sort_and_build_index<2>(
         *direction_records_buffer_,
@@ -1577,7 +1701,7 @@ void ProjectionStorage::build_edge_direction_index_() {
 
 void ProjectionStorage::build_edge_from_to_index_() {
     // 5. Edge→From→To index for directed edges (Record<3>: edge_id, from, to)
-    std::string sort_temp_dir = projection_dir + "/sort_tmp";
+    std::string sort_temp_dir = projection_dir + "/sort_tmp/edge_from_to";
     std::filesystem::create_directories(sort_temp_dir);
     GQL::sort_and_build_index<3>(
         *edge_from_to_records_buffer_,
@@ -1593,7 +1717,7 @@ void ProjectionStorage::build_edge_from_to_index_() {
 
 void ProjectionStorage::build_edge_n1_n2_index_() {
     // 6. Edge→N1→N2 index for undirected edges (Record<3>: edge_id, n1, n2)
-    std::string sort_temp_dir = projection_dir + "/sort_tmp";
+    std::string sort_temp_dir = projection_dir + "/sort_tmp/edge_n1_n2";
     std::filesystem::create_directories(sort_temp_dir);
     GQL::sort_and_build_index<3>(
         *edge_n1_n2_records_buffer_,
@@ -1610,7 +1734,7 @@ void ProjectionStorage::build_edge_n1_n2_index_() {
 void ProjectionStorage::build_node_label_index_() {
     // Node→Label index (Record<2>: node_id, label_id)
     if (!features.include_node_labels || !node_label_records_buffer_) return;
-    std::string sort_temp_dir = projection_dir + "/sort_tmp";
+    std::string sort_temp_dir = projection_dir + "/sort_tmp/node_label";
     std::filesystem::create_directories(sort_temp_dir);
     GQL::sort_and_build_index<2>(
         *node_label_records_buffer_,
@@ -1627,7 +1751,7 @@ void ProjectionStorage::build_node_label_index_() {
 void ProjectionStorage::build_label_node_index_() {
     // Label→Node index (Record<2>: label_id, node_id)
     if (!features.include_node_labels || !label_node_records_buffer_) return;
-    std::string sort_temp_dir = projection_dir + "/sort_tmp";
+    std::string sort_temp_dir = projection_dir + "/sort_tmp/label_node";
     std::filesystem::create_directories(sort_temp_dir);
     GQL::sort_and_build_index<2>(
         *label_node_records_buffer_,
@@ -1644,7 +1768,7 @@ void ProjectionStorage::build_label_node_index_() {
 void ProjectionStorage::build_edge_label_index_() {
     // Edge→Label index (Record<2>: edge_id, label_id)
     if (!features.include_edge_labels || !edge_label_records_buffer_) return;
-    std::string sort_temp_dir = projection_dir + "/sort_tmp";
+    std::string sort_temp_dir = projection_dir + "/sort_tmp/edge_label";
     std::filesystem::create_directories(sort_temp_dir);
     GQL::sort_and_build_index<2>(
         *edge_label_records_buffer_,
@@ -1661,7 +1785,7 @@ void ProjectionStorage::build_edge_label_index_() {
 void ProjectionStorage::build_label_edge_index_() {
     // Label→Edge index (Record<2>: label_id, edge_id)
     if (!features.include_edge_labels || !label_edge_records_buffer_) return;
-    std::string sort_temp_dir = projection_dir + "/sort_tmp";
+    std::string sort_temp_dir = projection_dir + "/sort_tmp/label_edge";
     std::filesystem::create_directories(sort_temp_dir);
     GQL::sort_and_build_index<2>(
         *label_edge_records_buffer_,
@@ -1678,7 +1802,7 @@ void ProjectionStorage::build_label_edge_index_() {
 void ProjectionStorage::build_node_key_value_index_() {
     // Node→Key→Value index (Record<3>: node_id, key_id, value_id)
     if (!features.include_node_properties || !node_key_value_records_buffer_) return;
-    std::string sort_temp_dir = projection_dir + "/sort_tmp";
+    std::string sort_temp_dir = projection_dir + "/sort_tmp/node_key_value";
     std::filesystem::create_directories(sort_temp_dir);
     GQL::sort_and_build_index<3>(
         *node_key_value_records_buffer_,
@@ -1695,7 +1819,7 @@ void ProjectionStorage::build_node_key_value_index_() {
 void ProjectionStorage::build_key_value_node_index_() {
     // Key→Value→Node index (Record<3>: key_id, value_id, node_id)
     if (!features.include_node_properties || !key_value_node_records_buffer_) return;
-    std::string sort_temp_dir = projection_dir + "/sort_tmp";
+    std::string sort_temp_dir = projection_dir + "/sort_tmp/key_value_node";
     std::filesystem::create_directories(sort_temp_dir);
     GQL::sort_and_build_index<3>(
         *key_value_node_records_buffer_,
@@ -1712,7 +1836,7 @@ void ProjectionStorage::build_key_value_node_index_() {
 void ProjectionStorage::build_edge_key_value_index_() {
     // Edge→Key→Value index (Record<3>: edge_id, key_id, value_id)
     if (!features.include_edge_properties || !edge_key_value_records_buffer_) return;
-    std::string sort_temp_dir = projection_dir + "/sort_tmp";
+    std::string sort_temp_dir = projection_dir + "/sort_tmp/edge_key_value";
     std::filesystem::create_directories(sort_temp_dir);
     GQL::sort_and_build_index<3>(
         *edge_key_value_records_buffer_,
@@ -1729,7 +1853,7 @@ void ProjectionStorage::build_edge_key_value_index_() {
 void ProjectionStorage::build_key_value_edge_index_() {
     // Key→Value→Edge index (Record<3>: key_id, value_id, edge_id)
     if (!features.include_edge_properties || !key_value_edge_records_buffer_) return;
-    std::string sort_temp_dir = projection_dir + "/sort_tmp";
+    std::string sort_temp_dir = projection_dir + "/sort_tmp/key_value_edge";
     std::filesystem::create_directories(sort_temp_dir);
     GQL::sort_and_build_index<3>(
         *key_value_edge_records_buffer_,
@@ -1809,6 +1933,15 @@ void ProjectionStorage::end_serial_edge_pass_() {
     serial_write_mask_ = 0;
 }
 
+ProjectionIndex ProjectionStorage::classic_feed_mask_() {
+    if (!classic_feed_mask_ready_) {
+        classic_feed_mask_value_ = GQL::Projection::classic_feed_mask(
+            requested_index_set, gate_streams_by_index_set_);
+        classic_feed_mask_ready_ = true;
+    }
+    return classic_feed_mask_value_;
+}
+
 void ProjectionStorage::build_all_indexes_bulk() {
     // =========================================================================
     // STREAMING BULK IMPORT: Build indexes with bounded memory
@@ -1845,11 +1978,37 @@ void ProjectionStorage::build_all_indexes_bulk() {
     if (has_flag(active_mask, ProjectionIndex::NODES)) {
         build_nodes_index_();
     }
-    if (has_flag(active_mask, ProjectionIndex::FROM_TO_EDGE)) {
-        build_from_to_edge_index_();
-    }
-    if (has_flag(active_mask, ProjectionIndex::TO_FROM_EDGE)) {
-        build_to_from_edge_index_();
+    // The two edge builds consume different buffers, write different files
+    // and are CPU-bound on one thread each in their merge. Under the classic
+    // backend they run on two threads, each with half the adaptive sort
+    // buffer so the resident sum is what one build uses alone. Declared on
+    // every build so a cora run lists the switch.
+    const bool both_edges = has_flag(active_mask, ProjectionIndex::FROM_TO_EDGE)
+                         && has_flag(active_mask, ProjectionIndex::TO_FROM_EDGE);
+    const bool two_threads =
+        Ablation::choice("MDB_PROJECTION_INDEX_BUILD_THREADS", "2", {"1", "2"}) == "2";
+    if (both_edges && two_threads && get_sorter_backend() == SorterBackend::CLASSIC) {
+        const std::size_t each =
+            compute_adaptive_sort_buffer(DEFAULT_SORT_BUFFER_MIN) / 2;
+        std::exception_ptr from_to_error;
+        std::thread from_to_thread([&] {
+            try { build_from_to_edge_index_(each); }
+            catch (...) { from_to_error = std::current_exception(); }
+        });
+        std::exception_ptr to_from_error;
+        try { build_to_from_edge_index_(each); }
+        catch (...) { to_from_error = std::current_exception(); }
+        from_to_thread.join();
+        if (from_to_error) std::rethrow_exception(from_to_error);
+        if (to_from_error) std::rethrow_exception(to_from_error);
+        check_edge_index_agreement_();
+    } else {
+        if (has_flag(active_mask, ProjectionIndex::FROM_TO_EDGE)) {
+            build_from_to_edge_index_();
+        }
+        if (has_flag(active_mask, ProjectionIndex::TO_FROM_EDGE)) {
+            build_to_from_edge_index_();
+        }
     }
     if (has_flag(active_mask, ProjectionIndex::EDGE_DIRECTION)) {
         build_edge_direction_index_();
@@ -2031,8 +2190,10 @@ void ProjectionStorage::open_all_bplustree_readers_() {
     // available); env override forces the legacy sequential path for A/B
     // benchmarks and bisecting regressions. "0", "false", "off" all disable.
     bool use_parallel = true;
-    if (const char* env = std::getenv("MDB_PROJECTION_PARALLEL_READERS")) {
-        const std::string v(env);
+    {
+        // Re-read per call and declared volatile: projection_storage_test
+        // flips it between builds inside one process.
+        const std::string v = Ablation::watch("MDB_PROJECTION_PARALLEL_READERS", "");
         if (v == "0" || v == "false" || v == "off" || v == "FALSE" || v == "OFF") {
             use_parallel = false;
         }
@@ -2095,6 +2256,11 @@ template size_t ProjectionStorage::build_index_bulk<2>(std::vector<Record<2>>&, 
 template size_t ProjectionStorage::build_index_bulk<3>(std::vector<Record<3>>&, const std::string&);
 
 void ProjectionStorage::initialize_streaming_buffers() {
+    // Read on every build (init and open both come through here), so a cora
+    // run declares the switch. The mask itself waits for requested_index_set.
+    gate_streams_by_index_set_ = Ablation::flag("MDB_PROJECTION_GATE_STREAMS", true);
+    classic_feed_mask_ready_   = false;
+
     // =========================================================================
     // Initialize streaming record buffers for memory-bounded bulk import
     // =========================================================================

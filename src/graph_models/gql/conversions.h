@@ -5,6 +5,7 @@
 
 #include "graph_models/common/conversions.h" // IWYU pragma: export
 #include "graph_models/gql/gql_object_id.h" // IWYU pragma: export
+#include "storage/index/lists/list_offset.h"
 
 /**
  * @brief GQL-specific conversion utilities for ObjectId packing/unpacking.
@@ -128,9 +129,6 @@ ObjectId pack_edge_property(const std::string& key);
 
 /// Mask for extracting file ID from list ObjectId
 constexpr uint64_t LIST_FILE_ID_MASK = 0x00FF'FF00'0000'0000UL;
-
-/// Mask for extracting offset from list ObjectId
-constexpr uint64_t LIST_OFFSET_MASK = 0x0000'00FF'FFFF'FFFFUL;
 
 /// @brief Packs vector of ObjectIds into a list ObjectId
 ObjectId pack_list(const std::vector<ObjectId>& list);

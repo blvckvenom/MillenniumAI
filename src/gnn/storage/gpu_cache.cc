@@ -15,6 +15,7 @@
 #include <unistd.h>
 
 #include "gnn/storage/cache_file.h"
+#include "gnn/storage/cache_stream_writer.h"
 #include "gnn/storage/gnn_dtype.h"
 #include "misc/ablation_registry.h"
 
@@ -80,12 +81,24 @@ void GpuCache::build(
         return;
     }
 
+    // Read here, past the reuse check, so the switch is declared exactly when
+    // a cache is built. Shared with the CPU cache builder by name, so the two
+    // tiers cannot be filled in different orders.
+    static const bool row_order =
+        Ablation::flag("MDB_GNN_CACHE_FILL_ROW_ORDER", true);
+
     auto header = CacheFileHeader::make(N, D, dt);
     const size_t row_bytes = features.row_bytes();
 
     // Resolve OID -> row and sort by row to make the source mmap reads
     // sequential. The on-disk index is reordered but oid_table[i] still
     // maps to data[i] so the cache reader is semantically unchanged.
+    // MDB_GNN_CACHE_FILL_ROW_ORDER=0 skips the sort: entries keep the order
+    // the caller passed (access frequency from the tier plan; ascending row
+    // order when MDB_GNN_STORE_FREQUENCY_TIERS is off, which makes this
+    // switch a no-op), so the gather reads the source scattered and the file
+    // holds the same (oid, row) pairs in that order. Every reader rebuilds
+    // its hash from the file's own OID table, so served values do not change.
     struct Entry { uint64_t row; ObjectId oid; };
     std::vector<Entry> entries;
     entries.reserve(N);
@@ -101,8 +114,43 @@ void GpuCache::build(
         }
         entries.push_back({*row_idx, nodes[i]});
     }
-    std::sort(entries.begin(), entries.end(),
-              [](const Entry& a, const Entry& b) { return a.row < b.row; });
+    if (row_order) {
+        std::sort(entries.begin(), entries.end(),
+                  [](const Entry& a, const Entry& b) { return a.row < b.row; });
+    }
+
+    // Streamed write (default): the same bytes through a bounded buffer. The
+    // worker count is the one the single-buffer gather below resolves.
+    if (cache_streamed_write_enabled()) {
+        static const long stream_cache_workers = Ablation::number("MDB_GNN_CACHE_WORKERS", 1);
+        unsigned workers = stream_cache_workers > 1 ? static_cast<unsigned>(stream_cache_workers) : 1;
+        const unsigned hw = std::thread::hardware_concurrency();
+        if (hw > 0 && workers > hw) workers = hw;
+        int fd = ::open(output_path.c_str(), O_RDWR | O_CREAT | O_TRUNC, 0644);
+        if (fd < 0) {
+            throw std::runtime_error(
+                "GpuCache::build: cannot open " + output_path.string() +
+                ": " + std::string(std::strerror(errno)));
+        }
+        FdGuard guard(fd);
+        write_cache_file_streamed(fd, output_path.string(), header, entries,
+                                  features, workers, row_order);
+        if (::fsync(fd) < 0) {
+            throw std::runtime_error(
+                "GpuCache::build: fsync failed: " + std::string(std::strerror(errno)));
+        }
+        fsync_directory(output_path);
+        return;
+    }
+
+    // MDB_GNN_SOURCE_SCAN_RELEASE without the streamed write: the gather below
+    // still reads the source in row order, so it gets the sequential advice;
+    // the per-slice drop needs the slices the streamed writer makes.
+    struct AdviceGuard {
+        const FeatureMatrix* fm;
+        ~AdviceGuard() { if (fm != nullptr) fm->advise_mapping(MADV_NORMAL); }
+    } advice_guard { (source_scan_release_enabled() && row_order) ? &features : nullptr };
+    if (advice_guard.fm != nullptr) features.advise_mapping(MADV_SEQUENTIAL);
 
     // Single contiguous output buffer: header + OID table + features.
     const size_t oid_block  = N * sizeof(uint64_t);

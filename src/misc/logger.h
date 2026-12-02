@@ -123,6 +123,13 @@ public:
 
     static void write_time(std::ostream& os);
 
+    // Writes text to os as given, with no category, time or added newline,
+    // and flushes it. A stream that log lines also go to has one buffer for
+    // every thread, so a thread printing to it while others log takes the
+    // lock each log line takes. The caller formats the text beforehand, so
+    // nothing but the write runs while the lock is held.
+    static void write_unformatted(std::ostream& os, const std::string& text);
+
 private:
     OStream get(CategoryConfig& config);
 

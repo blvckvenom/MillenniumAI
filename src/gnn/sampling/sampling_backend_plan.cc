@@ -127,28 +127,29 @@ SamplingBackendPlan plan_sampling_backend(
     std::size_t   device_resident = 0;
 
     if (orientation == EdgeOrientation::UNDIRECTED) {
+        // An undirected sample draws from the union of both directions, and
+        // the GPU kernel forms that union only from the two CSRs it is
+        // handed: given one, it samples a directed graph, and nothing on the
+        // host fills in the other direction. So the GPU takes the request
+        // only when both directions are pinnable and fit together; otherwise
+        // the CPU sampler, which builds the union itself, does.
         const std::size_t both_locked = fwd.locked_bytes + rev.locked_bytes;
         if (fwd.present && rev.present && both_locked <= headroom) {
             dirs            = GpuDirections::BOTH;
             device_resident = fwd.csr_bytes + rev.csr_bytes;
-        } else if (cfg.allow_single_direction && (fits(fwd) || fits(rev))) {
-            // Only one direction fits: accelerate the one with the LARGER
-            // edge_count (more lookups to accelerate); the other falls back to
-            // the host. The neighbor union stays complete.
-            const bool fwd_fits = fits(fwd);
-            const bool rev_fits = fits(rev);
-            const bool pick_fwd = fwd_fits && (!rev_fits || fwd.edges >= rev.edges);
-            if (pick_fwd) {
-                dirs            = GpuDirections::FORWARD_ONLY;
-                device_resident = fwd.csr_bytes;
-            } else {
-                dirs            = GpuDirections::REVERSE_ONLY;
-                device_resident = rev.csr_bytes;
-            }
+        } else if (!fwd.present || !rev.present) {
+            const char* missing = (!fwd.present && !rev.present) ? "neither direction has a"
+                                : !fwd.present ? "the forward direction has no"
+                                               : "the reverse direction has no";
+            plan.reason = std::string("UNDIRECTED needs both directions on the GPU, but ")
+                        + missing + " pinnable narrow sidecar -> CPU (one direction "
+                          "alone would sample a directed graph)";
+            return plan;  // CPU
         } else {
-            plan.reason = "CSR exceeds RAM headroom (need "
-                        + need_str(fwd, rev) + " > "
-                        + std::to_string(headroom) + ") -> already out-of-core";
+            plan.reason = "CSR exceeds RAM headroom for UNDIRECTED, which needs both "
+                          "directions (need " + need_str(fwd, rev) + " > "
+                        + std::to_string(headroom) + ") -> CPU (one direction alone "
+                          "would sample a directed graph)";
             return plan;  // CPU
         }
     } else {
@@ -176,12 +177,20 @@ SamplingBackendPlan plan_sampling_backend(
     // tensors are resident, so the blanket derate (shared with other planners)
     // is too conservative here. If it does not fit, read over PCIe via UVA.
     const std::size_t vram_need = device_resident + cfg.vram_abs_headroom_bytes;
-    if (vram_need <= res.gpu.raw_free_vram) {
+    if (cfg.allow_vram_copy && vram_need <= res.gpu.raw_free_vram) {
         plan.backend = SamplingBackend::GPU_VRAM_COPY;
         plan.reason  = "GPU: CSR fits VRAM device-resident (" + std::to_string(device_resident)
                      + " + headroom " + std::to_string(cfg.vram_abs_headroom_bytes)
                      + " <= raw_free_vram " + std::to_string(res.gpu.raw_free_vram)
                      + "), directions=" + to_string(dirs);
+    } else if (!cfg.allow_vram_copy) {
+        // The caller ruled the device copy out, whatever the VRAM. Say so, or
+        // samplingPlanReason would blame a VRAM shortage that did not happen.
+        plan.backend = SamplingBackend::GPU_UVA;
+        plan.reason  = "GPU via UVA (device-resident copy disabled; device_resident "
+                     + std::to_string(device_resident) + ", raw_free_vram "
+                     + std::to_string(res.gpu.raw_free_vram) + "), directions="
+                     + to_string(dirs);
     } else {
         plan.backend = SamplingBackend::GPU_UVA;
         plan.reason  = "GPU via UVA (device_resident " + std::to_string(device_resident)

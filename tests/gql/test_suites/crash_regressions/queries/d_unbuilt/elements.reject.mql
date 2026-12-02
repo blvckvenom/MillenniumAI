@@ -1,0 +1,2 @@
+MATCH p = (a:R)-[e:E]->(b:R)
+RETURN ELEMENTS(p) AS v

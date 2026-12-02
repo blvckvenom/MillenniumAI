@@ -1,0 +1,3 @@
+MATCH (n:R)
+LET x = n.k
+RETURN n.k, MOD(x, 2) AS m

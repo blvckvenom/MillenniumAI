@@ -55,6 +55,9 @@ public:
     std::unique_ptr<MaterializeIter> split(const std::vector<VarId>& join_vars);
 
 private:
+    // Takes the tuples per page already checked by the public constructor
+    MaterializeIter(const std::vector<VarId>& vars, uint64_t depth, uint64_t tuples_per_page);
+
     // Materialized vars
     const std::vector<VarId>& vars;
 

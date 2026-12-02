@@ -184,3 +184,81 @@ TEST(ActiveSetEquivalence, GetEmbeddingsShape) {
     EXPECT_EQ(emb.size(1), 8);  // hidden_dim
     EXPECT_TRUE(emb.isfinite().all().item<bool>());
 }
+
+// 6. Full width (MDB_GNN_SHRINKING_ACTIVE_SETS off) against shrinking: the
+// argument at the top of this file, checked. Same weights, same fixture; the
+// full-width model runs every conv over all 10 rows and cuts the seeds out at
+// the end. Outputs, embeddings and every gradient must agree.
+TEST(ActiveSetEquivalence, FullWidthMatchesShrinking) {
+    // Both widths are set explicitly, so the environment of the test run
+    // cannot turn the first model into a second full-width one.
+    torch::manual_seed(42);
+    auto shrink = make_test_model(4, 8, 3, 3);
+    shrink.set_shrinking_active_sets(true);
+    torch::manual_seed(42);
+    auto full = make_test_model(4, 8, 3, 3);
+    full.set_shrinking_active_sets(false);
+
+    torch::manual_seed(7);
+    auto x = torch::randn({10, 4});
+    auto e0 = torch::tensor({{2, 3, 4}, {0, 0, 1}}, torch::kInt64);
+    auto e1 = torch::tensor({{5, 6, 7}, {2, 3, 4}}, torch::kInt64);
+    auto e2 = torch::tensor({{8, 9}, {5, 6}}, torch::kInt64);
+    std::vector<torch::Tensor> edges = {e0, e1, e2};
+    std::vector<int64_t> active_sizes = {2, 5, 8, 10};
+
+    shrink.eval();
+    full.eval();
+
+    // Which width each model runs. An edge 7 -> 6 at conv 1 has its
+    // destination outside A_1 (5 rows) but inside A_K (10 rows), so it
+    // scatters out of range at width |A_1| and into a real row at full width.
+    // Only the full-width model accepts it; were the setter or the width
+    // choice a no-op, both models would shrink and every comparison below
+    // would still pass. (A missing final cut shows in the shape checks.)
+    {
+        torch::NoGradGuard no_grad;
+        auto e1_out_of_a1 = torch::tensor({{5, 6, 7, 7}, {2, 3, 4, 6}}, torch::kInt64);
+        std::vector<torch::Tensor> edges_out_of_a1 = {e0, e1_out_of_a1, e2};
+        EXPECT_ANY_THROW(shrink.get_embeddings(x, edges_out_of_a1, active_sizes));
+        EXPECT_NO_THROW(full.get_embeddings(x, edges_out_of_a1, active_sizes));
+    }
+
+    {
+        torch::NoGradGuard no_grad;
+        auto out_shrink = shrink.forward(x, edges, active_sizes);
+        auto out_full   = full.forward(x, edges, active_sizes);
+        ASSERT_EQ(out_shrink.sizes().vec(), out_full.sizes().vec());
+        EXPECT_EQ(out_full.size(0), 2);  // num_seeds
+        EXPECT_EQ(out_full.size(1), 3);  // num_classes
+        EXPECT_TRUE(torch::allclose(out_full, out_shrink, /*rtol=*/1e-5, /*atol=*/1e-6));
+
+        auto emb_shrink = shrink.get_embeddings(x, edges, active_sizes);
+        auto emb_full   = full.get_embeddings(x, edges, active_sizes);
+        ASSERT_EQ(emb_shrink.sizes().vec(), emb_full.sizes().vec());
+        EXPECT_EQ(emb_full.size(0), 2);  // num_seeds
+        EXPECT_EQ(emb_full.size(1), 8);  // hidden_dim
+        EXPECT_TRUE(torch::allclose(emb_full, emb_shrink, /*rtol=*/1e-5, /*atol=*/1e-6));
+    }
+
+    // Train mode with dropout 0: the rows the full-width model adds feed
+    // nothing the loss reads, so they add zero to every gradient.
+    shrink.train();
+    full.train();
+    auto target = torch::tensor({0, 1}, torch::kInt64);
+    torch::nn::functional::cross_entropy(shrink.forward(x, edges, active_sizes), target)
+        .backward();
+    torch::nn::functional::cross_entropy(full.forward(x, edges, active_sizes), target)
+        .backward();
+
+    auto params_shrink = shrink.parameters();
+    auto params_full   = full.parameters();
+    ASSERT_EQ(params_shrink.size(), params_full.size());
+    for (size_t i = 0; i < params_shrink.size(); ++i) {
+        ASSERT_TRUE(params_shrink[i].grad().defined()) << "parameter " << i;
+        ASSERT_TRUE(params_full[i].grad().defined()) << "parameter " << i;
+        EXPECT_TRUE(torch::allclose(params_full[i].grad(), params_shrink[i].grad(),
+                                    /*rtol=*/1e-5, /*atol=*/1e-6))
+            << "gradient of parameter " << i << " differs between widths";
+    }
+}

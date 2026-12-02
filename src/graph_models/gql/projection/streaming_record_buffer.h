@@ -12,17 +12,23 @@
  */
 
 #include <algorithm>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <deque>
+#include <exception>
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "graph_models/gql/projection/spill_codec.h"
+#include "misc/ablation_registry.h"
 #include "storage/index/record.h"
 #include "storage/page/page.h"
 
@@ -82,20 +88,24 @@ public:
         , iter_memory_pos_(0)
         , iter_file_pos_(0)
         , compression_(resolve_default_spill_compression())
+        , sorted_spill_(Ablation::flag("MDB_PROJECTION_SORTED_SPILL", true))
     {
         // Reserve memory buffer capacity
         memory_buffer_.reserve(max_records_in_memory_);
     }
 
     ~StreamingRecordBuffer() {
+        // A destructor cannot throw; a failed spill would already have been
+        // reported to the emitter on its next push_back or finalize().
+        try { drain_spill_worker_(); } catch (...) {}
         cleanup_temp_files();
     }
-
-    // Non-copyable, movable
+    // Non-copyable and, since the spill worker (a thread, a mutex and two
+    // condition variables) lives inside, not movable either.
     StreamingRecordBuffer(const StreamingRecordBuffer&) = delete;
     StreamingRecordBuffer& operator=(const StreamingRecordBuffer&) = delete;
-    StreamingRecordBuffer(StreamingRecordBuffer&&) = default;
-    StreamingRecordBuffer& operator=(StreamingRecordBuffer&&) = default;
+    StreamingRecordBuffer(StreamingRecordBuffer&&) = delete;
+    StreamingRecordBuffer& operator=(StreamingRecordBuffer&&) = delete;
 
     /**
      * @brief Adds a record to the buffer.
@@ -132,12 +142,13 @@ public:
      */
     void finalize() {
         if (finalized_) return;
-
         // If we have spill files, flush remaining memory to disk too
         if (spill_file_count_ > 0 && !memory_buffer_.empty()) {
             spill_to_disk();
         }
-
+        // Every spill file is complete on disk from here: readers of
+        // get_spill_paths() and the iteration below rely on it.
+        drain_spill_worker_();
         finalized_ = true;
     }
 
@@ -227,6 +238,7 @@ public:
      * @brief Clears all data and resets the buffer.
      */
     void clear() {
+        drain_spill_worker_();
         cleanup_temp_files();
         memory_buffer_.clear();
         memory_buffer_.shrink_to_fit();
@@ -294,6 +306,16 @@ public:
     const std::vector<size_t>& get_spill_counts() const {
         return records_per_spill_;
     }
+    /**
+     * @brief Whether the i-th spill file was sorted before it was written.
+     *
+     * True for every spill of a buffer built with MDB_PROJECTION_SORTED_SPILL
+     * on; the external sort then merges the file in place instead of forming
+     * a run from it.
+     */
+    bool spill_is_sorted(size_t i) const {
+        return spill_sorted_[i];
+    }
 
     /**
      * @brief Takes ownership of the memory buffer (move semantics).
@@ -335,20 +357,103 @@ private:
      */
     void spill_to_disk() {
         if (memory_buffer_.empty()) return;
-
         std::string spill_path =
             temp_file_prefix_ + "_spill_" + std::to_string(spill_file_count_);
-
-        SpillWriter writer(spill_path, compression_);
-        writer.write(memory_buffer_.data(),
-                     memory_buffer_.size() * N * sizeof(uint64_t));
-        writer.finalize();
-
+        // Bookkeeping is synchronous whichever path writes the file, so the
+        // paths and counts keep their order and the flag sits beside them.
         spill_files_.push_back(spill_path);
         records_per_spill_.push_back(memory_buffer_.size());
+        spill_sorted_.push_back(sorted_spill_);
         spill_file_count_++;
 
-        memory_buffer_.clear();
+        if (!sorted_spill_) {
+            SpillWriter writer(spill_path, compression_);
+            writer.write(memory_buffer_.data(),
+                         memory_buffer_.size() * N * sizeof(uint64_t));
+            writer.finalize();
+            memory_buffer_.clear();
+            return;
+        }
+
+        // Sorted spill: the full buffer goes to the worker, which sorts it and
+        // writes it; the emitter continues into a fresh vector. At most
+        // kMaxPendingSpills full buffers wait (the one being written counts),
+        // so the emitter blocks beyond that and kMaxPendingSpills + 1 buffers
+        // of memory_threshold_ bytes is the most this stream ever holds.
+        std::vector<Record<N>> fresh;
+        fresh.reserve(max_records_in_memory_);
+        {
+            std::unique_lock<std::mutex> lk(worker_mutex_);
+            rethrow_worker_error_locked_();
+            emitter_cv_.wait(lk, [&] {
+                return jobs_.size() < kMaxPendingSpills || worker_error_;
+            });
+            rethrow_worker_error_locked_();
+            jobs_.push_back(SpillJob{std::move(memory_buffer_), spill_path});
+            if (!worker_.joinable()) {
+                worker_ = std::thread([this] { worker_loop_(); });
+            }
+        }
+        worker_cv_.notify_one();
+        memory_buffer_ = std::move(fresh);
+    }
+
+    void worker_loop_() {
+        for (;;) {
+            SpillJob* job = nullptr;
+            {
+                std::unique_lock<std::mutex> lk(worker_mutex_);
+                worker_cv_.wait(lk, [&] { return !jobs_.empty() || worker_stop_; });
+                if (jobs_.empty()) return;          // stop requested and drained
+                job = &jobs_.front();               // stays queued while written
+            }
+            try {
+                std::sort(job->records.begin(), job->records.end());
+                SpillWriter writer(job->path, compression_);
+                writer.write(job->records.data(),
+                             job->records.size() * N * sizeof(uint64_t));
+                writer.finalize();
+            } catch (...) {
+                std::lock_guard<std::mutex> lk(worker_mutex_);
+                worker_error_ = std::current_exception();
+                jobs_.clear();
+                emitter_cv_.notify_all();
+                return;
+            }
+            {
+                std::lock_guard<std::mutex> lk(worker_mutex_);
+                jobs_.pop_front();
+            }
+            emitter_cv_.notify_all();
+        }
+    }
+
+    void rethrow_worker_error_locked_() {
+        if (worker_error_) {
+            std::exception_ptr e = worker_error_;
+            worker_error_ = nullptr;
+            std::rethrow_exception(e);
+        }
+    }
+
+    /**
+     * @brief Joins the worker after it drained its queue. Idempotent.
+     *
+     * Called by finalize(), clear() and the destructor: after it every spill
+     * file this buffer registered is complete on disk, and a failure of the
+     * worker surfaces here as the exception it raised.
+     */
+    void drain_spill_worker_() {
+        if (!worker_.joinable()) return;
+        {
+            std::lock_guard<std::mutex> lk(worker_mutex_);
+            worker_stop_ = true;
+        }
+        worker_cv_.notify_all();
+        worker_.join();
+        worker_stop_ = false;
+        std::lock_guard<std::mutex> lk(worker_mutex_);
+        rethrow_worker_error_locked_();
     }
 
     /**
@@ -420,6 +525,7 @@ private:
         }
         spill_files_.clear();
         records_per_spill_.clear();
+        spill_sorted_.clear();
     }
 
     // Configuration
@@ -459,6 +565,25 @@ private:
     // same process; concurrent buffers sharing a process will all observe
     // the same env value unless explicitly configured otherwise.
     SpillCompression compression_;
+
+    // Sorted spill: one worker thread per buffer sorts and writes each full
+    // memory buffer while the emitter keeps filling a fresh one. Bounded by
+    // kMaxPendingSpills queued jobs (the emitter waits beyond that). See
+    // spill_to_disk() and drain_spill_worker_().
+    static constexpr size_t kMaxPendingSpills = 2;
+    struct SpillJob {
+        std::vector<Record<N>> records;
+        std::string            path;
+    };
+    bool                    sorted_spill_;
+    std::vector<bool>       spill_sorted_;
+    std::thread             worker_;
+    std::mutex              worker_mutex_;
+    std::condition_variable worker_cv_;    // the worker waits for jobs or stop
+    std::condition_variable emitter_cv_;   // the emitter waits for room or drain
+    std::deque<SpillJob>    jobs_;
+    bool                    worker_stop_ = false;
+    std::exception_ptr      worker_error_;
 };
 
 } // namespace GQL

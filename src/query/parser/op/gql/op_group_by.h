@@ -14,7 +14,11 @@ public:
     OpGroupBy(std::unique_ptr<Op> op, std::vector<std::unique_ptr<Expr>> exprs) :
         op(std::move(op)),
         exprs(std::move(exprs))
-    { }
+    {
+        for (const auto& expr : this->exprs) {
+            require_expr(expr);
+        }
+    }
 
     virtual std::unique_ptr<Op> clone() const override
     {
@@ -50,7 +54,7 @@ public:
             } else {
                 os << ", ";
             }
-            expr->accept_visitor(expr_printer);
+            expr_printer.print_child(expr.get());
         }
 
         os << ")\n";

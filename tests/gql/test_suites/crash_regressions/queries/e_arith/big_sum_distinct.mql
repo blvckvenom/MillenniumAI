@@ -1,0 +1,2 @@
+MATCH (n:Big)
+RETURN SUM(DISTINCT n.v) AS s

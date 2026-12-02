@@ -32,6 +32,7 @@
 #include "query/rewriter/sparql/op/rewrite_rules/remove_empty_filter.h"
 #include "query/rewriter/sparql/op/rewrite_rules/rewrite_filter_not_exists.h"
 #include "query/rewriter/sparql/op/rewrite_rules/simplify_bound.h"
+#include "query/rewriter/sparql/op/rewrite_rules/union_distribution_budget.h"
 #include "query/rewriter/sparql/op/translate_property_paths.h"
 
 namespace SPARQL {
@@ -77,14 +78,17 @@ public:
             visitor.current_op->accept_visitor(replace_parameters);
         }
 
-        auto res = rewrite(std::move(visitor.current_op));
+        // The copies that distributing UNIONs makes are charged to the same
+        // budget as the repetitions of paths, subqueries included.
+        UnionDistributionBudget union_budget(global_info.path_repetition_budget);
+        auto res = rewrite(std::move(visitor.current_op), union_budget);
 
         logger.debug() << *res;
 
         return res;
     }
 
-    static std::unique_ptr<Op> rewrite(std::unique_ptr<Op> op)
+    static std::unique_ptr<Op> rewrite(std::unique_ptr<Op> op, UnionDistributionBudget& union_budget)
     {
         logger.debug() << "Initial logical plan:\n" << *op;
 
@@ -100,7 +104,7 @@ public:
         ReplaceUnscopedVariables replace_unscoped_variables;
         op->accept_visitor(replace_unscoped_variables);
 
-        QueryParser::use_all_rewrite_rules(op);
+        QueryParser::use_all_rewrite_rules(op, union_budget);
 
         ChangeJoinToSequence join_to_sequence_visitor;
         op->accept_visitor(join_to_sequence_visitor);
@@ -108,12 +112,12 @@ public:
         ReplaceSingleValues replace_single_values;
         op->accept_visitor(replace_single_values);
 
-        RewriteExprSubqueries rewrite_expr_subqueries;
+        RewriteExprSubqueries rewrite_expr_subqueries(union_budget);
         op->accept_visitor(rewrite_expr_subqueries);
         return op;
     }
 
-    static void use_all_rewrite_rules(std::unique_ptr<Op>& op)
+    static void use_all_rewrite_rules(std::unique_ptr<Op>& op, UnionDistributionBudget& union_budget)
     {
         RewriteRuleVisitor rule_rewriter;
 
@@ -123,11 +127,11 @@ public:
             rule_rewriter.add_rule<PushJoinIntoOptional>();
         }
 
-        rule_rewriter.add_rule<DistributeJoinUnion>();
-        rule_rewriter.add_rule<DistributeOptionalsToUnion>();
-        rule_rewriter.add_rule<DistributeMinusToUnion>();
+        rule_rewriter.add_rule<DistributeJoinUnion>(union_budget);
+        rule_rewriter.add_rule<DistributeOptionalsToUnion>(union_budget);
+        rule_rewriter.add_rule<DistributeMinusToUnion>(union_budget);
         rule_rewriter.add_rule<FlattenUnion>();
-        rule_rewriter.add_rule<ExprIntoNormalForm>();
+        rule_rewriter.add_rule<ExprIntoNormalForm>(union_budget);
         rule_rewriter.add_rule<DecompressAndFilter>();
         rule_rewriter.add_rule<FlattenFilter>();
         rule_rewriter.add_rule<LiteralRemoval>();
@@ -136,7 +140,7 @@ public:
         rule_rewriter.add_rule<PushFilterInto<OpJoin>>();
         rule_rewriter.add_rule<PushFilterInto<OpOptional>>();
         rule_rewriter.add_rule<PushFilterInto<OpMinus>>();
-        rule_rewriter.add_rule<DistributeFilterOverUnion>();
+        rule_rewriter.add_rule<DistributeFilterOverUnion>(union_budget);
         rule_rewriter.add_rule<RewriteFilterNotExists>();
         rule_rewriter.add_rule<ExistsToSemiJoin>();
 

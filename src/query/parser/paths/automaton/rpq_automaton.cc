@@ -1,12 +1,30 @@
 #include "rpq_automaton.h"
 
+#include <algorithm>
 #include <cassert>
 #include <queue>
 #include <map>
 #include <stack>
+#include <string>
+#include <string_view>
+#include <tuple>
 #include <utility>
 
+#include "query/exceptions.h"
+#include "query/plan_interruption.h"
+
 using namespace std;
+
+namespace {
+// The most states the subset construction of transform_automaton() may
+// make. Turning an NFA into a DFA can take a number of states exponential in
+// the size of the path, within the budget of path repetitions:
+// (p|q)*/p/(p|q){18}, 54 steps, needs more than 500,000 states, one for each
+// choice of the last 19 steps, and held a Release worker for 130 s. The
+// largest automaton the test suites build has 901 states, a sequence of 900
+// steps at the edge of that budget; the limit leaves four times that.
+constexpr uint32_t MAX_DFA_STATES = 4096;
+} // namespace
 
 struct PartitionSet {
     uint_fast32_t states;
@@ -118,6 +136,9 @@ RPQ_DFA RPQ_DFA::optimize(const RPQ_DFA& automata) {
         int_fast32_t current_result_partition = -1; // will start at zero when ++ is applied
         // iterate over each partition
         for (uint_fast32_t p = 0; p < current_set.partitions_count; p++) {
+            // A round costs up to the square of the states, and a sequence
+            // of n steps takes n rounds.
+            PlanInterruption::check();
             auto partition_states = current_set.get_partition_states(p);
 
             assert(partition_states.size() > 0);
@@ -349,6 +370,7 @@ RPQ_DFA RPQ_NFA::transform_automaton(ObjectId(*f)(const std::string&)) {
 
     size_t new_state_count = 1;
     while (!open.empty()) {
+        PlanInterruption::check();
         auto current_set = open.top();
         open.pop();
 
@@ -383,8 +405,18 @@ RPQ_DFA RPQ_NFA::transform_automaton(ObjectId(*f)(const std::string&)) {
             }
 
             for (auto&& [type_inverse, set] : reached_grouped_by_type) {
+                // A state reaches a set on each of its types, and the start
+                // of a path of n alternatives has n types: looking up and
+                // adding n sets of every state can take seconds.
+                PlanInterruption::check();
                 auto mapping_found = mapping.find(set);
                 if (mapping_found == mapping.end()) {
+                    if (new_state_count == MAX_DFA_STATES) {
+                        throw QueryException(
+                            "the automaton of a path of this query would have more than "
+                            + std::to_string(MAX_DFA_STATES) + " states"
+                        );
+                    }
                     auto new_state = new_state_count++;
                     mapping.insert({set, new_state});
 
@@ -417,6 +449,9 @@ RPQ_DFA RPQ_NFA::transform_automaton(ObjectId(*f)(const std::string&)) {
 
 void RPQ_NFA::delete_epsilon_transitions() {
     for (size_t state = 0; state < outer_transitions.size(); state++) {
+        // The closure of a state can hold most of the automaton, as in a
+        // sequence of optional steps.
+        PlanInterruption::check();
         // For each state, get his epsilon closure
         auto epsilon_closure = get_epsilon_closure(state);
         // If a end state is in closure, then state will be in end_state
@@ -425,29 +460,34 @@ void RPQ_NFA::delete_epsilon_transitions() {
                 end_states.insert(state);
             }
         }
-        // Each epsilon transition of state will be replaced
-        // by a non epsilon transition that reaches
-        size_t transition_n = 0;
-        while (transition_n < outer_transitions[state].size()) {
-            // Epsilon transitions has empty type
-            if (outer_transitions[state][transition_n].type == nullptr) {
-                // Before delete transition, connect 'state' to states that
-                // states of epsilon closure reaches without a epsilon transition
-                for (const auto s : epsilon_closure) {
-                    for (const auto& t : outer_transitions[s]) {
-                        // Connect only if t is not epsilon transition. Always a state
-                        // s connect with another state by a non epsilon transition.
-                        if (t.type != nullptr) {
-                            add_transition(Transition(state, t.to, t.type, t.inverse));
-                        }
-                    }
-                }
-                // delete epsilon transition
-                outer_transitions[state].erase(
-                    outer_transitions[state].begin() + transition_n);
-            } else {
-                transition_n++;
+        // The epsilon transitions of state are replaced by the transitions
+        // on a type of the states of its closure, after the ones state has.
+        // Each is added once, found in a set: looking for it among the
+        // transitions of state, once for every epsilon transition, made the
+        // removal cubic in the size of a sequence of optional steps.
+        auto& transitions = outer_transitions[state];
+        const auto is_epsilon = [](const Transition& t) { return t.type == nullptr; };
+        if (std::none_of(transitions.begin(), transitions.end(), is_epsilon)) {
+            continue;
+        }
+        std::set<std::tuple<uint_fast32_t, std::string_view, bool>> present;
+        for (const auto& t : transitions) {
+            if (t.type != nullptr) {
+                present.emplace(t.to, *t.type, t.inverse);
             }
+        }
+        std::vector<Transition> added;
+        for (const auto s : epsilon_closure) {
+            for (const auto& t : outer_transitions[s]) {
+                if (t.type != nullptr && present.emplace(t.to, *t.type, t.inverse).second) {
+                    added.emplace_back(state, t.to, t.type, t.inverse);
+                }
+            }
+        }
+        transitions.erase(std::remove_if(transitions.begin(), transitions.end(), is_epsilon), transitions.end());
+        for (const auto& t : added) {
+            transitions.push_back(t);
+            inner_transitions[t.to].push_back(t);
         }
     }
 }
@@ -460,6 +500,8 @@ void RPQ_NFA::delete_unreachable_states() {
     for (size_t i = 1; i < outer_transitions.size(); i++) {
         // Check if 'i0 is reachable from start
         if (reachable_states.find(i) == reachable_states.end()) {
+            // Deleting a state walks the transitions of every state.
+            PlanInterruption::check();
             // Delete all transitions from and to 'i' if is not reachable
             outer_transitions[i].clear();
             inner_transitions[i].clear();

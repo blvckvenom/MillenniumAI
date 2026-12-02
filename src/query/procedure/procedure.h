@@ -11,6 +11,21 @@ namespace GQL {
 class ProcedureContext;
 
 /**
+ * A procedure's result rows produced one at a time, on demand.
+ *
+ * Each call to next() writes at most one row into the context, through
+ * ProcedureContext::yield() and yield_row(), and returns false once there are
+ * no more rows. The caller pulls a row only when the plan asks for one, so a
+ * LIMIT above the CALL stops the procedure's work, not just its output.
+ */
+class ProcedureRowStream {
+public:
+    virtual ~ProcedureRowStream() = default;
+
+    virtual bool next(ProcedureContext& ctx) = 0;
+};
+
+/**
  * Base class for all stored procedures callable via CALL statement.
  * Procedures can accept parameters and return results via YIELD.
  */
@@ -127,6 +142,19 @@ public:
      * @throws std::runtime_error if execution fails.
      */
     virtual void execute(ProcedureContext& ctx) = 0;
+
+    /**
+     * Opens the procedure's rows as a stream, for procedures whose rows can be
+     * produced lazily. The arguments are already in ctx. Returning nullptr,
+     * the default, makes the caller run execute() and read every row it
+     * yielded; a procedure that returns a stream is never executed that way.
+     *
+     * @throws std::runtime_error if the arguments are invalid.
+     */
+    virtual std::unique_ptr<ProcedureRowStream> open_stream(ProcedureContext&)
+    {
+        return nullptr;
+    }
 };
 
 } // namespace GQL

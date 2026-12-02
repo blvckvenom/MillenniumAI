@@ -10,7 +10,7 @@ using std::vector;
 
 template<size_t N>
 LeapfrogBptIter<N>::LeapfrogBptIter(
-    bool* interruption_requested,
+    InterruptionFlag interruption_requested,
     const BPlusTree<N>& btree,
     vector<unique_ptr<ScanRange>>&& _initial_ranges,
     vector<VarId>&& _intersection_vars,

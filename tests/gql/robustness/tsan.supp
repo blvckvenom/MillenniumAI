@@ -1,0 +1,4 @@
+# ThreadSanitizer suppressions for the robustness runs of tests/gql/robustness/concurrency.py.
+# Every entry needs the race it hides, why it is benign or out of reach here, and the date.
+# A race inside the GQL analyzer (query_visitor, GQLParser, antlr4, the rewriter) is never
+# suppressed: it is fixed.

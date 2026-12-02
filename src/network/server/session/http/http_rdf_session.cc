@@ -8,6 +8,7 @@
 #include "network/server/server.h"
 #include "network/server/session/http/request_parser.h"
 #include "network/server/session/http/response/http_response_buffer.h"
+#include "network/server/session/http/response/plan_error.h"
 #include "network/server/session/http/response/return_codes_helper.h"
 #include "network/server/session/http/sparql_request_parser.h"
 #include "query/executor/query_executor/query_executor.h"
@@ -42,13 +43,16 @@ HttpRdfSession<stream_t>::HttpRdfSession(
 template<typename stream_t>
 HttpRdfSession<stream_t>::~HttpRdfSession()
 {
+    // A destructor must not throw: a failed close is reported in ec and
+    // ignored, as nothing more can be done with the connection.
+    boost::system::error_code ec;
     if constexpr (std::is_same_v<stream_t, asio::ip::tcp::socket>) {
         if (stream.is_open()) {
-            stream.close();
+            stream.close(ec);
         }
     } else if constexpr (std::is_same_v<stream_t, beast::ssl_stream<asio::ip::tcp::socket>>) {
         if (stream.next_layer().is_open()) {
-            stream.next_layer().close();
+            stream.next_layer().close(ec);
         }
     }
 }
@@ -63,46 +67,65 @@ void HttpRdfSession<stream_t>::run(std::unique_ptr<HttpRdfSession> obj)
     // Without this line ConnectionException won't be caught properly
     response_ostream.exceptions(std::ifstream::failbit | std::ifstream::badbit);
 
-    auto request_type = SPARQL::RequestParser::get_request_type(obj->request.target());
-    if (request_type == Protocol::RequestType::INVALID) {
-        return send_not_found(response_ostream);
-    }
-    if (request_type == Protocol::RequestType::HEALTH_CHECK) {
-        return send_ok(response_ostream);
-    }
-
-    if (request_type == Protocol::RequestType::AUTH) {
-        auto&& [user, pass] = Common::RequestParser::parse_auth(obj->request);
-        auto&& [auth_token, valid_until] = obj->server.create_auth_token(user, pass);
-        if (auth_token.empty()) {
-            return send_unauthorized(response_ostream);
-        } else {
-            return send_token_authorized(response_ostream, auth_token, valid_until);
+    // Last barrier: this runs in a handler of an asio worker, and an exception
+    // that leaves it reaches the worker's loop, which logs it and leaves the
+    // client without an answer. The query paths below answer
+    // their own errors; this catches what escapes them, such as a failure to
+    // write that answer.
+    try {
+        auto request_type = SPARQL::RequestParser::get_request_type(obj->request.target());
+        if (request_type == Protocol::RequestType::INVALID) {
+            return send_not_found(response_ostream);
         }
-    }
-
-    auto auth_token = Common::RequestParser::get_auth(obj->request);
-
-    if (request_type == Protocol::RequestType::CANCEL) {
-        auto&& [worker_id, cancel_token] = Common::RequestParser::parse_cancel(obj->request);
-        auto cancel_res = obj->server.try_cancel(worker_id, cancel_token);
-        if (cancel_res) {
+        if (request_type == Protocol::RequestType::HEALTH_CHECK) {
             return send_ok(response_ostream);
-        } else {
-            return send_bad_request(response_ostream, "Not Canceled");
         }
-    }
 
-    auto&& [query, response_type] = SPARQL::RequestParser::parse_query(obj->request);
+        if (request_type == Protocol::RequestType::AUTH) {
+            auto&& [user, pass] = Common::RequestParser::parse_auth(obj->request);
+            auto&& [auth_token, valid_until] = obj->server.create_auth_token(user, pass);
+            if (auth_token.empty()) {
+                return send_unauthorized(response_ostream);
+            } else {
+                return send_token_authorized(response_ostream, auth_token, valid_until);
+            }
+        }
 
-    if (!obj->server.authorize(request_type, auth_token)) {
-        return send_unauthorized(response_ostream);
-    }
+        auto auth_token = Common::RequestParser::get_auth(obj->request);
 
-    if (request_type == Protocol::RequestType::UPDATE) {
-        obj->execute_update_query(query, response_ostream);
-    } else /* (request_type == Protocol::RequestType::QUERY) */ {
-        obj->execute_readonly_query(query, response_ostream, response_type);
+        if (request_type == Protocol::RequestType::CANCEL) {
+            auto&& [worker_id, cancel_token] = Common::RequestParser::parse_cancel(obj->request);
+            auto cancel_res = obj->server.try_cancel(worker_id, cancel_token);
+            if (cancel_res) {
+                return send_ok(response_ostream);
+            } else {
+                return send_bad_request(response_ostream, "Not Canceled");
+            }
+        }
+
+        auto&& [query, response_type] = SPARQL::RequestParser::parse_query(obj->request);
+
+        if (!obj->server.authorize(request_type, auth_token)) {
+            return send_unauthorized(response_ostream);
+        }
+
+        if (request_type == Protocol::RequestType::UPDATE) {
+            obj->execute_update_query(query, response_ostream);
+        } else /* (request_type == Protocol::RequestType::QUERY) */ {
+            obj->execute_readonly_query(query, response_ostream, response_type);
+        }
+    } catch (const std::exception& e) {
+        logger.error() << "Worker " << obj->worker << " uncaught exception in run(): " << e.what();
+        try {
+            send_internal_error(response_ostream, e.what());
+        } catch (...) {
+            // The answer may be half written or the client gone.
+        }
+    } catch (...) {
+        logger.error() << "Worker " << obj->worker << " uncaught unknown exception in run()";
+        try {
+            send_internal_error(response_ostream, "Unknown server error");
+        } catch (...) { }
     }
 }
 
@@ -127,20 +150,8 @@ void HttpRdfSession<stream_t>::execute_readonly_query(
     try {
         auto current_logical_plan = create_readonly_logical_plan(query);
         current_physical_plan = create_readonly_physical_plan(*current_logical_plan, response_type);
-    } catch (const QueryParsingException& e) {
-        std::string msg = "Parsing Exception. Line " + std::to_string(e.line)
-                        + ", col: " + std::to_string(e.column) + ": " + e.what();
-
-        logger.error() << msg << "\nQuery:\n" << query;
-        return send_bad_request(os, msg);
-    } catch (const QueryException& e) {
-        std::string msg = e.what();
-        logger.error() << "Worker " << worker << ": " << msg;
-        return send_bad_request(os, msg);
-    } catch (const LogicException& e) {
-        std::string msg = e.what();
-        logger.error() << "Worker " << worker << ": " << msg;
-        return send_internal_error(os, msg);
+    } catch (...) {
+        return send_plan_error(os, current_plan_error(), worker, query);
     }
 
     if (current_physical_plan == nullptr) {
@@ -248,20 +259,8 @@ void HttpRdfSession<stream_t>::execute_update_query(const std::string& query, st
     std::unique_ptr<SPARQL::OpUpdate> current_logical_plan;
     try {
         current_logical_plan = create_update_logical_plan(query);
-    } catch (const QueryParsingException& e) {
-        std::string msg = "Parsing Exception. Line " + std::to_string(e.line)
-                        + ", col: " + std::to_string(e.column) + ": " + e.what();
-
-        logger.error() << msg << "\nQuery:\n" << query;
-        return send_bad_request(os, msg);
-    } catch (const QueryException& e) {
-        std::string msg = e.what();
-        logger.error() << "Worker " << worker << ": " << msg;
-        return send_bad_request(os, msg);
-    } catch (const LogicException& e) {
-        std::string msg = e.what();
-        logger.error() << "Worker " << worker << ": " << msg;
-        return send_internal_error(os, msg);
+    } catch (...) {
+        return send_plan_error(os, current_plan_error(), worker, query);
     }
 
     const auto execution_start = chrono::system_clock::now();
@@ -271,7 +270,9 @@ void HttpRdfSession<stream_t>::execute_update_query(const std::string& query, st
         for (auto& update : current_logical_plan->updates) {
             update->accept_visitor(update_executor);
         }
+        update_executor.prepare_commit();
         version_scope->commited = true;
+        update_executor.commit();
         execution_duration = chrono::system_clock::now() - execution_start;
 
         logger.debug([&update_executor](std::ostream& os) {
@@ -291,6 +292,15 @@ void HttpRdfSession<stream_t>::execute_update_query(const std::string& query, st
         std::string msg = e.what();
         logger.error() << msg;
         return send_internal_error(os, msg);
+    } catch (const std::exception& e) {
+        // Nothing is written before the 204, so the client can still be told.
+        // The scope was not marked committed, so the update is rolled back.
+        std::string msg = e.what();
+        logger.error() << "Worker " << worker << " update error: " << msg;
+        return send_internal_error(os, msg);
+    } catch (...) {
+        logger.error() << "Worker " << worker << " unknown exception in an update";
+        return send_internal_error(os, "Unknown server error during the update");
     }
 
     os << "HTTP/1.1 204 No Content\r\n\r\n";

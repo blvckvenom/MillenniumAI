@@ -1,8 +1,28 @@
 #include "order_by.h"
 
+#include <string>
+
+#include "query/exceptions.h"
 #include "system/buffer_manager.h"
 
 using namespace std;
+
+namespace {
+// The sort writes whole rows into pages, and a row wider than a page would be
+// written past its end. Such a row is refused while the plan is built, before
+// the sort takes its temporary files.
+OrderInfo fitting_one_page(OrderInfo info)
+{
+    const auto values = info.saved_vars.size();
+    if (values > TupleCollectionPage::MAX_TUPLE_SIZE) {
+        throw NotSupportedException(
+            "sorting rows of " + to_string(values) + " values, more than the "
+            + to_string(TupleCollectionPage::MAX_TUPLE_SIZE) + " that one page of the sort holds"
+        );
+    }
+    return info;
+}
+} // namespace
 
 OrderBy::OrderBy(
     unique_ptr<BindingIter> child_iter,
@@ -12,7 +32,7 @@ OrderBy::OrderBy(
     int64_t (*_compare)(ObjectId, ObjectId)
 ) :
     child_iter(std::move(child_iter)),
-    order_info(std::move(order_vars), std::move(ascending), saved_vars),
+    order_info(fitting_one_page(OrderInfo(std::move(order_vars), std::move(ascending), saved_vars))),
     first_file_id(buffer_manager.get_tmp_file_id()),
     second_file_id(buffer_manager.get_tmp_file_id()),
     compare(_compare)

@@ -18,6 +18,7 @@
 #include <utility>
 
 #include <openssl/evp.h>
+#include "misc/ablation_registry.h"
 
 namespace GQL::Projection {
 
@@ -75,11 +76,17 @@ std::map<std::string, ShaCacheEntry>         g_sha_cache;
 // mismatch (conservative: an unverifiable sidecar must not be trusted).
 bool compute_sha256_64k(const std::filesystem::path& path,
                         std::array<uint8_t, 32>&     out) {
+    // Off skips both the lookup and the insert, so every verification
+    // re-hashes its .leaf, as before the cache existed. A sample verifies each
+    // directional source twice, so the off arm pays at least one more full
+    // pass per direction. The raw-fd reader below runs in both arms.
+    static const bool memo = Ablation::flag("MDB_GNN_SIDECAR_HASH_MEMO", true);
+
     // stat for the cache key (mtime + size). On failure fall through to the
     // open() below, which will also fail and return false.
     struct stat st{};
     int64_t key_mtime = 0, key_size = -1;
-    if (::stat(path.c_str(), &st) == 0) {
+    if (memo && ::stat(path.c_str(), &st) == 0) {
         key_mtime = static_cast<int64_t>(st.st_mtime) * 1000000000LL
                   + static_cast<int64_t>(st.st_mtim.tv_nsec);
         key_size  = static_cast<int64_t>(st.st_size);
@@ -148,7 +155,7 @@ bool compute_sha256_64k(const std::filesystem::path& path,
 
     // Populate the cache so the redundant second pass over the same .leaf is
     // an O(1) hit.
-    if (key_size >= 0) {
+    if (memo && key_size >= 0) {
         std::lock_guard<std::mutex> lk(g_sha_cache_mutex);
         g_sha_cache[path.string()] = ShaCacheEntry{key_mtime, key_size, out};
     }
@@ -355,6 +362,7 @@ TopologySnapshotReader TopologySnapshotReader::open(
     reader.map_base_  = map_base;
     reader.file_size_ = file_size;
     reader.fd_        = fd;
+    reader.path_      = path;
 
     reader.row_ptr_ = row_ptr;
     // COL_IDX starts right after ROW_PTR (uint64[N+1]); EDGE_IDS (if present)
@@ -398,8 +406,10 @@ TopologySnapshotReader TopologySnapshotReader::open(
     // sidecar silently producing wrong topology corrupts every downstream
     // sample, so trust must be explicit.
     {
-        const char* trust = std::getenv("MDB_GNN_TRUST_SIDECAR");
-        if (trust && (trust[0] == '1' || trust[0] == 't' || trust[0] == 'T')) {
+        // Re-read per call and declared volatile: topology_snapshot_reader_test
+        // sets it inside one process.
+        const std::string trust = Ablation::watch("MDB_GNN_TRUST_SIDECAR", "");
+        if (!trust.empty() && (trust[0] == '1' || trust[0] == 't' || trust[0] == 'T')) {
             std::cerr << "TopologySnapshotReader: " << path.string()
                       << ": MDB_GNN_TRUST_SIDECAR set — skipping source .leaf "
                          "SHA-256 staleness check (caller asserts freshness)\n";
@@ -584,6 +594,7 @@ TopologySnapshotReader TopologySnapshotReader::open_symmetric(
     reader.map_base_  = map_base;
     reader.file_size_ = file_size;
     reader.fd_        = fd;
+    reader.path_      = path;
 
     reader.row_ptr_ = row_ptr;
     const uint8_t* col_base = map_bytes + kTopologySnapshotHeaderSize
@@ -605,8 +616,10 @@ TopologySnapshotReader TopologySnapshotReader::open_symmetric(
     // Step 9 — two-source staleness gate (combined chained digest over BOTH
     // .leaf streams). MDB_GNN_TRUST_SIDECAR opts out, same as open().
     {
-        const char* trust = std::getenv("MDB_GNN_TRUST_SIDECAR");
-        if (trust && (trust[0] == '1' || trust[0] == 't' || trust[0] == 'T')) {
+        // Re-read per call and declared volatile: topology_snapshot_reader_test
+        // sets it inside one process.
+        const std::string trust = Ablation::watch("MDB_GNN_TRUST_SIDECAR", "");
+        if (!trust.empty() && (trust[0] == '1' || trust[0] == 't' || trust[0] == 'T')) {
             std::cerr << "TopologySnapshotReader: " << path.string()
                       << ": MDB_GNN_TRUST_SIDECAR set — skipping combined "
                          "two-source SHA-256 staleness check\n";
@@ -644,6 +657,7 @@ void TopologySnapshotReader::release_resources_() noexcept {
         ::close(fd_);
         fd_ = -1;
     }
+    path_.clear();
     has_data_ = false;
     header_   = {};
 }
@@ -664,6 +678,7 @@ TopologySnapshotReader::TopologySnapshotReader(
     , col_idx32_  (other.col_idx32_)
     , edge_ids32_ (other.edge_ids32_)
     , fd_         (other.fd_)
+    , path_       (std::move(other.path_))
 {
     // Detach `other` so its destructor is a no-op.
     other.has_data_   = false;
@@ -676,6 +691,7 @@ TopologySnapshotReader::TopologySnapshotReader(
     other.col_idx32_  = nullptr;
     other.edge_ids32_ = nullptr;
     other.fd_         = -1;
+    other.path_.clear();
 }
 
 TopologySnapshotReader& TopologySnapshotReader::operator=(
@@ -695,6 +711,7 @@ TopologySnapshotReader& TopologySnapshotReader::operator=(
     col_idx32_  = other.col_idx32_;
     edge_ids32_ = other.edge_ids32_;
     fd_         = other.fd_;
+    path_       = std::move(other.path_);
 
     other.has_data_   = false;
     other.header_     = {};
@@ -706,6 +723,7 @@ TopologySnapshotReader& TopologySnapshotReader::operator=(
     other.col_idx32_  = nullptr;
     other.edge_ids32_ = nullptr;
     other.fd_         = -1;
+    other.path_.clear();
     return *this;
 }
 
@@ -879,6 +897,18 @@ const uint32_t* TopologySnapshotReader::edge_ids32_row(uint64_t node_idx) const 
             + std::to_string(header_.num_nodes));
     }
     return edge_ids32_ + row_ptr_[node_idx];
+}
+
+bool TopologySnapshotReader::path_names_mapped_file() const noexcept {
+    if (!has_data_ || fd_ < 0 || path_.empty()) {
+        return false;
+    }
+    struct stat mapped{};
+    struct stat named{};
+    if (::fstat(fd_, &mapped) != 0 || ::stat(path_.c_str(), &named) != 0) {
+        return false;
+    }
+    return mapped.st_dev == named.st_dev && mapped.st_ino == named.st_ino;
 }
 
 void TopologySnapshotReader::advise_access(bool sequential) const noexcept {

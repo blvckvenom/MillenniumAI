@@ -25,14 +25,10 @@ public:
         visitor.visit(*this);
     }
 
-    bool has_aggregation() const override
+    void describe(ExprParts& parts) const override
     {
-        return expr->has_aggregation();
-    }
-
-    std::set<VarId> get_all_vars() const override
-    {
-        return expr->get_all_vars();
+        parts.slot(expr);
+        parts.slot(str_len);
     }
 };
 } // namespace GQL

@@ -31,7 +31,10 @@ public:
             );
         }
 
-        return std::make_unique<ExprSearchedCase>(std::move(cloned_when_clauses), else_clause->clone());
+        return std::make_unique<ExprSearchedCase>(
+            std::move(cloned_when_clauses),
+            else_clause != nullptr ? else_clause->clone() : nullptr
+        );
     }
 
     void accept_visitor(ExprVisitor& visitor) override
@@ -39,41 +42,13 @@ public:
         visitor.visit(*this);
     }
 
-    bool has_aggregation() const override
+    void describe(ExprParts& parts) const override
     {
         for (const auto& clause : when_clauses) {
-            if (clause.first->has_aggregation() || clause.second->has_aggregation()) {
-                return true;
-            }
+            parts.slot(clause.first);
+            parts.slot(clause.second);
         }
-
-        if (else_clause && else_clause->has_aggregation()) {
-            return true;
-        }
-
-        return false;
-    }
-
-    std::set<VarId> get_all_vars() const override
-    {
-        std::set<VarId> res;
-
-        for (const auto& clause : when_clauses) {
-            for (auto& var : clause.first->get_all_vars()) {
-                res.insert(var);
-            }
-            for (auto& var : clause.second->get_all_vars()) {
-                res.insert(var);
-            }
-        }
-
-        if (else_clause) {
-            for (auto& var : else_clause->get_all_vars()) {
-                res.insert(var);
-            }
-        }
-
-        return res;
+        parts.optional_slot(else_clause);
     }
 };
 } // namespace GQL

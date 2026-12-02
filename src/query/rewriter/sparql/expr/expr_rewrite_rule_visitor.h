@@ -4,6 +4,7 @@
 
 #include "query/parser/expr/sparql/expr_visitor.h"
 #include "query/parser/expr/sparql/exprs.h"
+#include "query/plan_interruption.h"
 #include "query/rewriter/sparql/expr/rewrite_rules/expr_rewrite_rule.h"
 
 namespace SPARQL {
@@ -26,9 +27,9 @@ private:
     // bool has_rewritten_father = false;
 
 public:
-    template <typename Rule>
-    void add_rule() {
-        rules.push_back(std::make_unique<Rule>());
+    template <typename Rule, typename... Args>
+    void add_rule(Args&... args) {
+        rules.push_back(std::make_unique<Rule>(args...));
     }
 
     void remove_rules() {
@@ -161,8 +162,14 @@ public:
     void visit(ExprReplace& expr) override { visit_expr_with_expr1_and_expr2_and_expr3_and_expr4<ExprReplace>(expr); }
 
 private:
+    // A rule can grow the expression it rewrites, as the distribution of OR
+    // over AND doubles it for every OR of ANDs, and the visit goes on into
+    // what the rule made, so every node visited checks whether the query was
+    // interrupted. Each of the helpers below that the others do not call
+    // first checks it.
     template <typename T>
     void visit_expr_with_one_expr(T& expr) {
+        PlanInterruption::check();
         for (auto& rule : rules) {
             if (rule->is_possible_to_regroup(expr.expr)) {
                 expr.expr = rule->regroup(std::move(expr.expr));
@@ -175,6 +182,7 @@ private:
 
     template <typename T>
     void visit_expr_with_exprs(T& expr) {
+        PlanInterruption::check();
         for (auto& rule : rules) {
             for (auto& child : expr.exprs) {
                 if (rule->is_possible_to_regroup(child)) {
@@ -192,6 +200,7 @@ private:
 
     template <typename T>
     void visit_expr_with_expr1_and_expr2(T& expr) {
+        PlanInterruption::check();
         for (auto& rule : rules) {
             if (rule->is_possible_to_regroup(expr.expr1)) {
                 expr.expr1 = rule->regroup(std::move(expr.expr1));
@@ -210,6 +219,7 @@ private:
 
     template <typename T>
     void visit_expr_with_lhs(T& expr) {
+        PlanInterruption::check();
         for (auto& rule : rules) {
             if (rule->is_possible_to_regroup(expr.lhs)) {
                 expr.lhs = rule->regroup(std::move(expr.lhs));
@@ -222,6 +232,7 @@ private:
 
     template <typename T>
     void visit_expr_with_rhs(T& expr) {
+        PlanInterruption::check();
         for (auto& rule : rules) {
             if (rule->is_possible_to_regroup(expr.rhs)) {
                 expr.rhs = rule->regroup(std::move(expr.rhs));

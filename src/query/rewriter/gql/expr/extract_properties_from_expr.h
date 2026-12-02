@@ -9,25 +9,6 @@ public:
     std::vector<Property> properties;
 
     std::unique_ptr<Expr> tmp;
-    bool key_setted = false;
-    bool value_setted = false;
-
-    VarId current_object;
-    ObjectId current_key;
-    VarId current_var_with_property;
-    ObjectId current_value;
-    VarType::Type current_type;
-
-    ExtractPropertiesFromExpr() :
-        current_object(0),
-        current_var_with_property(0)
-    { }
-
-    void reset_key_value()
-    {
-        key_setted = false;
-        value_setted = false;
-    }
 
     void clear_properties()
     {
@@ -52,42 +33,42 @@ public:
         }
     }
 
+    // An equality becomes a property of the element only when it compares a
+    // property with a constant directly. Any other equality stays a
+    // predicate, also one whose operand is itself a comparison, such as
+    // (a.k = 0) = (a.k = 1) or the chain 1 = a.k0 = a.k1: the inner
+    // comparisons are values being compared, not conditions the element
+    // must meet, and pulling them out would change the answer.
     void visit(ExprEquals& expr_equals)
     {
-        reset_key_value();
-        expr_equals.lhs->accept_visitor(*this);
-        auto lhs = std::move(tmp);
-        expr_equals.rhs->accept_visitor(*this);
-        auto rhs = std::move(tmp);
+        auto property = dynamic_cast<ExprProperty*>(expr_equals.lhs.get());
+        auto term = dynamic_cast<ExprTerm*>(expr_equals.rhs.get());
+        if (property == nullptr || term == nullptr) {
+            property = dynamic_cast<ExprProperty*>(expr_equals.rhs.get());
+            term = dynamic_cast<ExprTerm*>(expr_equals.lhs.get());
+        }
 
-        if (key_setted && value_setted) {
+        if (property != nullptr && term != nullptr) {
             properties.emplace_back(
-                current_object,
-                current_key,
-                current_var_with_property,
-                current_value,
-                current_type
+                property->object,
+                property->key,
+                property->value,
+                term->term,
+                property->type
             );
             tmp = nullptr;
         } else {
-            tmp = std::make_unique<ExprEquals>(std::move(lhs), std::move(rhs));
+            tmp = expr_equals.clone();
         }
     }
 
     void visit(ExprProperty& expr_property)
     {
-        current_object = expr_property.object;
-        current_key = expr_property.key;
-        current_var_with_property = expr_property.value;
-        current_type = expr_property.type;
-        key_setted = true;
         tmp = expr_property.clone();
     }
 
     void visit(ExprTerm& expr_term)
     {
-        current_value = expr_term.term;
-        value_setted = true;
         tmp = expr_term.clone();
     }
 

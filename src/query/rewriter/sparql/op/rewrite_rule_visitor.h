@@ -4,6 +4,7 @@
 
 #include "query/parser/op/sparql/op_visitor.h"
 #include "query/parser/op/sparql/ops.h"
+#include "query/plan_interruption.h"
 #include "query/rewriter/sparql/op/rewrite_rules/rewrite_rule.h"
 
 namespace SPARQL {
@@ -16,6 +17,10 @@ namespace SPARQL {
     * without this logic, it is necessary to pass the visitors
     * one after the other. It is assumed that the rewrite
     * rules do not create infinite loops.
+    *
+    * The rounds repeat until no rule applies, and a rule can copy a
+    * subtree, so every round and every operation visited checks whether the
+    * query was interrupted.
     *
     * Begin the visitation with the begin_visit() function.
     */
@@ -31,10 +36,10 @@ public:
         rules(std::move(rules))
     { }
 
-    template<typename Rule>
-    void add_rule()
+    template<typename Rule, typename... Args>
+    void add_rule(Args&... args)
     {
-        rules.push_back(std::make_unique<Rule>());
+        rules.push_back(std::make_unique<Rule>(args...));
     }
 
     void begin_visit(std::unique_ptr<Op>& op)
@@ -46,6 +51,7 @@ public:
      | do not use op->accept_visitor directly                           |
      +-----------------------------------------------------------------*/
         do {
+            PlanInterruption::check();
             has_rewritten = false;
             for (auto& rule : rules) {
                 if (rule->is_possible_to_regroup(op)) {

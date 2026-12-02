@@ -10,6 +10,7 @@
 #include "system/tmp_manager.h"
 #include "third_party/dragonbox/dragonbox_to_chars.h"
 #include "storage/index/lists/list_encoder.h"
+#include "storage/index/lists/list_offset.h"
 
 namespace MQL { namespace Conversions {
 using namespace Common::Conversions;
@@ -20,7 +21,6 @@ constexpr uint8_t OPTYPE_FLOAT = 0x02;
 constexpr uint8_t OPTYPE_INVALID = 0x03;
 
 constexpr uint64_t LIST_FILE_ID_MASK = 0x00FF'FF00'0000'0000UL;
-constexpr uint64_t LIST_OFFSET_MASK = 0x0000'00FF'FFFF'FFFFUL;
 
 inline uint64_t unpack_blank(ObjectId oid)
 {

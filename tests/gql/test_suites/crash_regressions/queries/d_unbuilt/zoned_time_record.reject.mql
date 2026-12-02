@@ -1,0 +1,1 @@
+RETURN ZONED_TIME({hour: 1}) AS t

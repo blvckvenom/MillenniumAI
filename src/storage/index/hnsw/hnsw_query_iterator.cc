@@ -7,7 +7,7 @@
 using namespace HNSW;
 
 HNSWQueryIterator::HNSWQueryIterator(
-    const bool* interruption_requested_,
+    InterruptionFlag interruption_requested_,
     HNSWIndex* index_,
     tensor::Tensor<float>&& query_tensor_,
     uint64_t num_neighbors_,

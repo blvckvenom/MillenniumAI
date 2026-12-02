@@ -3,10 +3,13 @@
 #include <memory>
 
 #include "query/parser/op/gql/op_visitor.h"
+#include "query/plan_interruption.h"
 #include "query/rewriter/gql/op/rewrite_rules/rewrite_rule.h"
 
 namespace GQL {
 
+// Applies the rules at every operation, in rounds until none applies. Every
+// round and every operation visited checks whether the query was interrupted.
 class RewriteRuleVisitor : public OpVisitor {
 private:
     std::vector<std::unique_ptr<RewriteRule>> rules;
@@ -28,6 +31,7 @@ public:
     void begin_visit(std::unique_ptr<Op>& op)
     {
         do {
+            PlanInterruption::check();
             has_rewritten = false;
             for (auto& rule : rules) {
                 if (rule->is_possible_to_regroup(op)) {

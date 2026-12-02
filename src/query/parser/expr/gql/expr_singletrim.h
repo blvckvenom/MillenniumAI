@@ -20,7 +20,11 @@ public:
 
     virtual std::unique_ptr<Expr> clone() const override
     {
-        return std::make_unique<ExprSingleTrim>(str->clone(), single_char->clone(), specification);
+        return std::make_unique<ExprSingleTrim>(
+            str->clone(),
+            single_char != nullptr ? single_char->clone() : nullptr,
+            specification
+        );
     }
 
     void accept_visitor(ExprVisitor& visitor) override
@@ -28,14 +32,10 @@ public:
         visitor.visit(*this);
     }
 
-    bool has_aggregation() const override
+    void describe(ExprParts& parts) const override
     {
-        return str->has_aggregation();
-    }
-
-    std::set<VarId> get_all_vars() const override
-    {
-        return str->get_all_vars();
+        parts.slot(str);
+        parts.optional_slot(single_char);
     }
 };
 } // namespace GQL

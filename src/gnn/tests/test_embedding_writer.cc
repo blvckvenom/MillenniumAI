@@ -17,6 +17,12 @@
  *     the orchestration paths executable without the full database stack.
  *   - Tests 19-20 cover the Coverage option's default and the arithmetic
  *     behind the Coverage::ALL affordability gate.
+ *   - Test 21 checks that the constructor builds the TopologyAccessor only
+ *     when MDB_GNN_WRITER_LAZY_TOPOLOGY is off.  CMake runs it a second
+ *     time with the switch off.
+ *   - Tests 22-27 drive the REAL statics of the extra-node write: the seeded
+ *     draw of rows, the keyed neighbour choice and the keyed sampler, the
+ *     last one also through the assembler and the model.
  *
  * Strategy:
  *   - Use the same GnnStorageTest fixture pattern as test_batch_assembler.cc
@@ -48,6 +54,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <numeric>
 #include <optional>
 #include <sstream>
@@ -75,6 +82,7 @@
 #include "gnn/tests/test_helpers.h"
 #include "graph_models/gql/projection/projection_storage.h"
 #include "graph_models/object_id.h"
+#include "misc/ablation_registry.h"
 
 namespace fs = std::filesystem;
 using namespace mdb::gnn;
@@ -1192,7 +1200,292 @@ TEST_F(EmbeddingWriterTest, WriteBytesEstimateSeparatesSeedsFromFullCoverage) {
     EXPECT_EQ(EmbeddingWriter::estimate_all_write_bytes(0, HIDDEN, 0), 0u);
 }
 
+// =============================================================================
+// Test 21: EagerTopologyOnlyWhenLazySwitchIsOff
+//
+// With MDB_GNN_WRITER_LAZY_TOPOLOGY at its default the constructor must not
+// build the TopologyAccessor; with the switch off it must, and say how long
+// that took.  The accessor's constructor prints its "TopologyAccessor: fwd="
+// line, so stderr tells the two apart.  The empty projection directory holds
+// no sidecars, so opening them returns before touching any page and the test
+// needs no System.
+//
+// The switch is memoised for the process, so the expectation reads it the
+// same way the writer does; CMake runs this test once more with the switch
+// set to 0 to cover the other side.
+// =============================================================================
+
+TEST_F(EmbeddingWriterTest, EagerTopologyOnlyWhenLazySwitchIsOff) {
+    const std::string sname = "eager_topology_test";
+    auto [storage, catalog] = create_storage_empty_batch(sname);
+
+    auto fm = FeatureMatrix::open(fmat_path_);
+    auto rm = RowMapping::open(rmap_path_);
+    auto ls = LabelStore::open(labels_path_);
+
+    BatchAssembler assembler(fm, storage, &ls, nullptr, rm);
+    GraphSAGEModel model = make_model();
+
+    fs::path proj_dir = test_dir_ / "proj_eager_topology";
+    fs::create_directories(proj_dir);
+    GQL::ProjectionStorage proj_storage(
+        proj_dir.string(), test_dir_.string(), "proj_eager_topology");
+
+    EmbeddingWriter::Config wconfig;
+    wconfig.property_name       = "embedding";
+    wconfig.batch_size          = 4;
+    wconfig.fanouts             = {};
+    wconfig.feature_matrix_path = fmat_path_;
+
+    testing::internal::CaptureStderr();
+    {
+        EmbeddingWriter writer(model, assembler, storage, rm, catalog,
+                               proj_storage, std::move(wconfig));
+    }
+    const std::string err = testing::internal::GetCapturedStderr();
+
+    const bool lazy = Ablation::flag("MDB_GNN_WRITER_LAZY_TOPOLOGY", true);
+    const bool built =
+        err.find("TopologyAccessor: fwd=") != std::string::npos;
+    const bool timed =
+        err.find("[EmbeddingWriter] TopologyAccessor built eagerly in ")
+        != std::string::npos;
+
+    EXPECT_EQ(built, !lazy)
+        << "lazy=" << lazy << ", captured stderr:\n" << err;
+    EXPECT_EQ(timed, !lazy)
+        << "lazy=" << lazy << ", captured stderr:\n" << err;
+}
+
 // The directory-split separator regression that this suite once carried now
 // lives in src/tests/bpt_dir_split_separator_test.cc. It is a defect in core
 // storage, and this suite only builds under ENABLE_GNN, which is OFF by
 // default, so the gate belonged somewhere a default build always compiles.
+
+// =============================================================================
+// Tests 22-27: the extra-node write (Coverage::SEEDS with extra_nodes > 0)
+//
+// The pieces that decide which nodes are written and which neighbourhoods
+// they get: the seeded draw of rows, the keyed neighbour choice, and the
+// keyed sampler, whose tree for a node must not depend on the other nodes of
+// its chunk. Test 27 runs that last property through the assembler and the
+// model, which is what the parallel path relies on.
+// =============================================================================
+
+namespace {
+
+// Adjacency lists over node ids, served as the writer's NeighborSource.
+class MapNeighbors final : public EmbeddingWriter::NeighborSource {
+public:
+    explicit MapNeighbors(std::unordered_map<uint64_t, std::vector<uint64_t>> adj)
+        : adj_(std::move(adj)) { }
+
+    uint64_t degree(uint64_t node_id) override {
+        auto it = adj_.find(node_id);
+        return it == adj_.end() ? 0 : it->second.size();
+    }
+
+    EmbeddingWriter::AdjEntry at(uint64_t node_id, uint64_t j) override {
+        return {adj_.at(node_id)[j], 0};
+    }
+
+private:
+    std::unordered_map<uint64_t, std::vector<uint64_t>> adj_;
+};
+
+// (hop, dst node) -> sorted src nodes of the sampled edges into it.
+std::map<std::pair<size_t, uint64_t>, std::vector<uint64_t>>
+sampled_edges_by_dst(const GraphSample& s) {
+    std::map<std::pair<size_t, uint64_t>, std::vector<uint64_t>> out;
+    for (size_t k = 0; k < s.edges_per_layer.size(); ++k) {
+        const auto& e = s.edges_per_layer[k];
+        for (size_t i = 0; i < e.size(); ++i) {
+            const uint64_t dst = s.nodes_per_layer[k][static_cast<size_t>(e.dst_indices[i])].id;
+            const uint64_t src = s.nodes_per_layer[k + 1][static_cast<size_t>(e.src_indices[i])].id;
+            out[{k, dst}].push_back(src);
+        }
+    }
+    for (auto& kv : out) std::sort(kv.second.begin(), kv.second.end());
+    return out;
+}
+
+} // namespace
+
+TEST(EmbeddingWriterExtra, SelectExtraRowsExcludesSeedsAndIsNested) {
+    const uint64_t rows = 1000;
+    std::vector<uint64_t> seeds;
+    for (uint64_t r = 0; r < rows; r += 3) seeds.push_back(r);   // 334 seeds
+    const uint64_t non_seed = rows - seeds.size();
+
+    auto small = EmbeddingWriter::select_extra_rows(rows, seeds, 50, 42);
+    auto large = EmbeddingWriter::select_extra_rows(rows, seeds, 400, 42);
+    auto again = EmbeddingWriter::select_extra_rows(rows, seeds, 400, 42);
+    auto other = EmbeddingWriter::select_extra_rows(rows, seeds, 400, 7);
+    auto all   = EmbeddingWriter::select_extra_rows(rows, seeds, non_seed, 42);
+
+    ASSERT_EQ(small.size(), 50u);
+    ASSERT_EQ(large.size(), 400u);
+    EXPECT_EQ(large, again) << "the draw must depend only on its arguments";
+    EXPECT_NE(large, other) << "another seed must give another draw";
+    EXPECT_TRUE(std::is_sorted(large.begin(), large.end()));
+    EXPECT_EQ(std::adjacent_find(large.begin(), large.end()), large.end()) << "no repeated row";
+    for (uint64_t r : large) {
+        EXPECT_NE(r % 3, 0u) << "row " << r << " is a seed";
+        EXPECT_LT(r, rows);
+    }
+    EXPECT_TRUE(std::includes(large.begin(), large.end(), small.begin(), small.end()))
+        << "the smaller draw must be a subset of the larger one";
+    EXPECT_EQ(all.size(), non_seed) << "asking for every non-seed row returns them all";
+    EXPECT_THROW(EmbeddingWriter::select_extra_rows(rows, seeds, non_seed + 1, 42),
+                 std::invalid_argument);
+}
+
+TEST(EmbeddingWriterExtra, SelectExtraRowsIsUniform) {
+    // 20 non-seed rows, 5 drawn, 4000 seeds of the generator: each row should
+    // be drawn with probability 1/4, so about 1000 times. A count outside
+    // 1000 +- 150 (more than 5 standard deviations of 27.4) is a defect.
+    const uint64_t rows = 30;
+    std::vector<uint64_t> seeds;
+    for (uint64_t r = 0; r < 10; ++r) seeds.push_back(r * 3);
+    std::unordered_map<uint64_t, int> hits;
+    for (uint64_t s = 0; s < 4000; ++s) {
+        for (uint64_t r : EmbeddingWriter::select_extra_rows(rows, seeds, 5, s)) ++hits[r];
+    }
+    EXPECT_EQ(hits.size(), 20u);
+    for (const auto& [r, h] : hits) {
+        EXPECT_NEAR(h, 1000, 150) << "row " << r;
+    }
+}
+
+TEST(EmbeddingWriterExtra, KeyedChooseDrawsDistinctIndicesUniformly) {
+    std::vector<uint64_t> out;
+    EmbeddingWriter::keyed_choose(5, 9, 123, out);
+    EXPECT_EQ(out, (std::vector<uint64_t>{0, 1, 2, 3, 4})) << "f >= n takes the whole list in order";
+
+    std::vector<uint64_t> again;
+    EmbeddingWriter::keyed_choose(1000, 20, 99, out);
+    EmbeddingWriter::keyed_choose(1000, 20, 99, again);
+    EXPECT_EQ(out, again);
+    std::vector<uint64_t> sorted = out;
+    std::sort(sorted.begin(), sorted.end());
+    EXPECT_EQ(std::adjacent_find(sorted.begin(), sorted.end()), sorted.end());
+    EXPECT_LT(sorted.back(), 1000u);
+
+    // n = 10, f = 3 over 20000 keys: each index about 6000 times (sd 64.8).
+    std::vector<int> hits(10, 0);
+    for (uint64_t key = 0; key < 20000; ++key) {
+        EmbeddingWriter::keyed_choose(10, 3, EmbeddingWriter::keyed_stream_seed(42, 0, key), out);
+        ASSERT_EQ(out.size(), 3u);
+        for (uint64_t i : out) ++hits[i];
+    }
+    for (size_t i = 0; i < hits.size(); ++i) {
+        EXPECT_NEAR(hits[i], 6000, 400) << "index " << i;
+    }
+    EXPECT_NE(EmbeddingWriter::keyed_stream_seed(42, 0, 5), EmbeddingWriter::keyed_stream_seed(42, 1, 5));
+    EXPECT_NE(EmbeddingWriter::keyed_stream_seed(42, 0, 5), EmbeddingWriter::keyed_stream_seed(43, 0, 5));
+}
+
+TEST(EmbeddingWriterExtra, KeyedSampleTreeDoesNotDependOnTheChunk) {
+    // 40 nodes, each linked to the next 7 (mod 40) in both directions, so
+    // every degree is 14 and a fanout of 3 has to choose.
+    std::unordered_map<uint64_t, std::vector<uint64_t>> adj;
+    const uint64_t tag = 0xD400000000000000ULL;
+    for (uint64_t i = 0; i < 40; ++i) {
+        for (uint64_t d = 1; d <= 7; ++d) {
+            adj[tag | i].push_back(tag | ((i + d) % 40));
+            adj[tag | ((i + d) % 40)].push_back(tag | i);
+        }
+    }
+    MapNeighbors source(adj);
+    const std::vector<uint64_t> fanouts = {3, 2};
+
+    auto alone = EmbeddingWriter::build_keyed_sample({ObjectId(tag | 5)}, 100, fanouts, 42, source);
+    auto chunk = EmbeddingWriter::build_keyed_sample(
+        {ObjectId(tag | 17), ObjectId(tag | 5), ObjectId(tag | 30)}, 7, fanouts, 42, source);
+
+    ASSERT_EQ(alone.nodes_per_layer.size(), 3u);
+    ASSERT_EQ(alone.edges_per_layer.size(), 2u);
+    EXPECT_EQ(alone.edges_per_layer[0].size(), 3u);
+    for (const auto& le : alone.edges_per_layer) EXPECT_TRUE(le.is_valid());
+
+    // Every edge of the lone tree is in the chunk's sample, into the same
+    // node at the same hop, with the same sources.
+    const auto a = sampled_edges_by_dst(alone);
+    const auto c = sampled_edges_by_dst(chunk);
+    for (const auto& [key, srcs] : a) {
+        auto it = c.find(key);
+        ASSERT_NE(it, c.end()) << "hop " << key.first << " node " << (key.second & ObjectId::VALUE_MASK);
+        EXPECT_EQ(it->second, srcs);
+    }
+
+    auto other_seed = EmbeddingWriter::build_keyed_sample({ObjectId(tag | 5)}, 100, fanouts, 43, source);
+    EXPECT_NE(sampled_edges_by_dst(other_seed), a) << "the seed must change the draws";
+}
+
+TEST(EmbeddingWriterExtra, KeyedSampleTakesWholeListsBelowTheFanout) {
+    const uint64_t tag = 0xD400000000000000ULL;
+    std::unordered_map<uint64_t, std::vector<uint64_t>> adj = {
+        {tag | 0, {tag | 1, tag | 2}},
+        {tag | 1, {tag | 0}},
+        {tag | 2, {tag | 0, tag | 3}},
+    };
+    MapNeighbors source(adj);
+    auto s = EmbeddingWriter::build_keyed_sample({ObjectId(tag | 0)}, 0, {5, 5}, 42, source);
+    const auto e = sampled_edges_by_dst(s);
+    EXPECT_EQ(e.at({0, tag | 0}), (std::vector<uint64_t>{tag | 1, tag | 2}));
+    EXPECT_EQ(e.at({1, tag | 1}), (std::vector<uint64_t>{tag | 0}));
+    EXPECT_EQ(e.at({1, tag | 2}), (std::vector<uint64_t>{tag | 0, tag | 3}));
+    EXPECT_EQ(s.edges_per_layer[0].size() + s.edges_per_layer[1].size(), 5u);
+}
+
+TEST_F(EmbeddingWriterTest, KeyedSampleEmbeddingDoesNotDependOnAFarChunk) {
+    // The 8 nodes of the fixture as two disjoint 4-cycles with a chord (0-3
+    // and 4-7). The embedding of node 2 computed alone and inside a chunk
+    // whose other seeds lie in the other component must agree: its sampled
+    // tree is the same and no other seed reaches into it, so the batch only
+    // adds rows the model never mixes with node 2's.
+    std::unordered_map<uint64_t, std::vector<uint64_t>> adj;
+    auto link = [&](uint64_t a, uint64_t b) {
+        adj[node_oids_[a].id].push_back(node_oids_[b].id);
+        adj[node_oids_[b].id].push_back(node_oids_[a].id);
+    };
+    for (uint64_t base : {0ULL, 4ULL}) {
+        for (uint64_t i = 0; i < 4; ++i) link(base + i, base + (i + 1) % 4);
+        link(base, base + 2);
+    }
+    MapNeighbors source(adj);
+
+    const std::string sname = "keyed_chunk_test";
+    auto [storage, catalog] = create_storage_no_overlap(sname);
+    auto fm = FeatureMatrix::open(fmat_path_);
+    auto rm = RowMapping::open(rmap_path_);
+    BatchAssembler assembler(fm, storage, nullptr, nullptr, rm);
+    assembler.set_block_mode_override(true, true);
+
+    GraphSAGEConfig cfg{
+        .input_dim   = static_cast<int64_t>(D),
+        .hidden_dim  = 16,
+        .num_classes = static_cast<int64_t>(NUM_CLASSES),
+        .num_layers  = 2,
+        .dropout     = 0.0,
+        .normalize   = false,
+    };
+    torch::manual_seed(42);
+    GraphSAGEModel model(cfg);
+    model.eval();
+    torch::NoGradGuard no_grad;
+
+    const std::vector<uint64_t> fanouts = {2, 2};
+    auto embed = [&](const std::vector<ObjectId>& seeds) {
+        GraphSample s = EmbeddingWriter::build_keyed_sample(seeds, 50, fanouts, 42, source);
+        MiniBatch mini = assembler.assemble_from_sample(s);
+        return model.get_embeddings(mini.features, mini.edge_indices, mini.active_sizes_per_layer);
+    };
+
+    auto alone = embed({node_oids_[2]});
+    auto chunk = embed({node_oids_[6], node_oids_[2], node_oids_[5]});
+    ASSERT_EQ(alone.size(0), 1);
+    ASSERT_EQ(chunk.size(0), 3);
+    EXPECT_TRUE(torch::allclose(alone[0], chunk[1], 1e-5, 1e-6))
+        << "alone: " << alone[0] << "\nchunk: " << chunk[1];
+}

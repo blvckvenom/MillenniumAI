@@ -43,11 +43,16 @@ class OrderedGroupPage {
 public:
     OrderedGroupPage(PPage& page, OrderedGroupInfo& info);
 
+    // The most values one tuple can hold. A page keeps its tuples from its
+    // start and their count in its last bytes, and a tuple never spans two
+    // pages.
+    static constexpr uint64_t MAX_TUPLE_SIZE = (PPage::SIZE - sizeof(uint64_t)) / sizeof(ObjectId);
+
     ~OrderedGroupPage();
 
     bool is_full() const
     {
-        return sizeof(tuple_count) + (sizeof(ObjectId) * info.saved_vars.size() * (1 + *tuple_count))
+        return sizeof(*tuple_count) + (sizeof(ObjectId) * info.saved_vars.size() * (1 + *tuple_count))
              > PPage::SIZE;
     }
 

@@ -32,7 +32,7 @@ public:
 
     std::unique_ptr<Op> clone() const override
     {
-        return std::make_unique<OpGraphPattern>(op->clone(), mode, path_var_id.value());
+        return std::make_unique<OpGraphPattern>(op->clone(), mode, path_var_id);
     }
 
     void accept_visitor(OpVisitor& visitor) override

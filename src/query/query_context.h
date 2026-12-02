@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cassert>
 #include <chrono>
 #include <ostream>
@@ -25,7 +26,13 @@ namespace GQL {
 }
 
 struct ThreadInfo {
-    bool interruption_requested = false;
+    std::atomic<bool> interruption_requested { false };
+
+    // Set when the server begins to shut down, under its lock on the workers'
+    // contexts. The server's callers of prepare() hold that lock too, so a
+    // query a worker starts after the shutdown began is interrupted at once
+    // instead of running with nothing left to time it out.
+    bool shutting_down = false;
 
     uint_fast32_t worker_index = 0;
 
@@ -48,6 +55,13 @@ public:
 
     uint64_t start_version = 0;
     uint64_t result_version = 0;
+
+    // Set by prepare(). A context that never ran a query in a version scope,
+    // like the one System installs, writes pages in place at version 0: the
+    // strings and tensors hashes do so when System builds them, and so do
+    // tools like mdb-projection. Inside a scope only an editable one may
+    // write.
+    bool in_version_scope = false;
 
     std::string cancellation_token;
 
@@ -104,12 +118,13 @@ public:
         var_ctx.var_map.clear();
 
         const auto start = std::chrono::system_clock::now();
-        thread_info.interruption_requested = false;
+        thread_info.interruption_requested = thread_info.shutting_down;
         thread_info.time_start = start;
         thread_info.timeout = start + timeout;
 
         start_version = version_scope.start_version;
         result_version = version_scope.start_version + (version_scope.is_editable ? 1 : 0);
+        in_version_scope = true;
 
         cancellation_token = get_uuid();
 

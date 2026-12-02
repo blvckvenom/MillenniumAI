@@ -14,6 +14,7 @@
 #include "query/exceptions.h"
 #include "query/id.h"
 #include "query/parser/expr/sparql/exprs.h"
+#include "query/parser/grammar/query_numbers.h"
 #include "query/parser/grammar/sparql/mdb_extensions.h"
 #include "query/parser/grammar/sparql/sparql_parser_context_traits.h"
 #include "query/parser/op/sparql/op_show.h"
@@ -25,6 +26,7 @@
 #include "query/parser/paths/path_kleene_star.h"
 #include "query/parser/paths/path_negated_set.h"
 #include "query/parser/paths/path_optional.h"
+#include "query/parser/paths/path_repetition_limits.h"
 #include "query/parser/paths/path_sequence.h"
 #include "query/parser/paths/regular_path_expr.h"
 #include "query/query_context.h"
@@ -36,29 +38,84 @@ using antlrcpp::Any;
 
 #ifdef DEBUG_QUERY_VISITORS
 
-struct VisitorLogger {
-    std::string context;
-    static uint64_t indentation_level;
+#include <mutex>
 
-    VisitorLogger(std::string context) : context(context) {
-        std::cout << std::string(indentation_level * 2, ' ') << "> " << context << std::endl;
+#include "misc/logger.h"
+
+// Traces every visited grammar rule. Each server thread analyses its own query, so
+// the depth is per thread. main() turns off sync_with_stdio, so nothing synchronizes
+// the standard output between threads: every line goes out under Logger::mutex, the
+// lock the server's logger takes for its own writes, and LOG_INFO formats its
+// argument before taking it because that mutex is not recursive. The destructor
+// never throws, since an exception leaving it ends the process. The anonymous
+// namespace keeps the struct private to this file: the GQL visitor defines another
+// one with the same name and a different layout.
+namespace {
+struct VisitorLogger {
+    const char* context;
+    static thread_local uint64_t indentation_level;
+
+    explicit VisitorLogger(const char* context) :
+        context(context)
+    {
+        write("> ", context);
         indentation_level++;
     }
 
-    ~VisitorLogger() {
-        indentation_level--;
-        std::cout << std::string(indentation_level * 2, ' ') << "< " << context << std::endl;
+    ~VisitorLogger()
+    {
+        if (indentation_level > 0) {
+            indentation_level--;
+        }
+        write("< ", context);
+    }
+
+    static void write(const char* mark, const char* text) noexcept
+    {
+        try {
+            std::lock_guard<std::mutex> guard(Logger::mutex);
+            std::cout << std::string(indentation_level * 2, ' ') << mark << text << std::endl;
+        } catch (...) {
+        }
     }
 };
-uint64_t VisitorLogger::indentation_level = 0;
+thread_local uint64_t VisitorLogger::indentation_level = 0;
+} // namespace
 
 #define LOG_VISITOR VisitorLogger logger_instance(__func__);
-#define LOG_INFO(arg) std::cout << std::string(VisitorLogger::indentation_level * 2, ' ') << arg << std::endl
+#define LOG_INFO(arg)                                            \
+    do {                                                         \
+        std::ostringstream log_info_text;                        \
+        log_info_text << arg;                                    \
+        VisitorLogger::write("", log_info_text.str().c_str());   \
+    } while (false)
 
 #else
 #define LOG_VISITOR
 #define LOG_INFO(arg)
 #endif
+
+namespace {
+// Each object of a list takes its own copy of the path of its predicate, so a
+// list of n objects holds n copies of a path that the text writes once, and
+// the path may be a repetition already as large as the budget allows. The
+// first copy stands in for the path itself; every later one is charged to the
+// budget of the query's repetitions before it is made, like a copy that a
+// repetition makes.
+void charge_object_copy(
+    const IdOrPath& predicate,
+    size_t object_index,
+    PathRepetitionLimits::Budget& budget
+)
+{
+    if (object_index > 0 && predicate.is_path()) {
+        budget.charge_copies(
+            PathRepetitionLimits::size(predicate.peek_path()),
+            "the path of a predicate for each of its objects"
+        );
+    }
+}
+} // namespace
 
 Any QueryVisitor::visitConstructQuery(SparqlParser::ConstructQueryContext* ctx) {
     LOG_VISITOR
@@ -202,11 +259,11 @@ Any QueryVisitor::visitSolutionModifier(SparqlParser::SolutionModifierContext* c
     if (limit_offset_clauses) {
         auto limit_clause = limit_offset_clauses->limitClause();
         if (limit_clause) {
-            limit = std::stoull(limit_clause->INTEGER()->getText());
+            limit = QueryNumbers::parse_unsigned<uint64_t>(limit_clause->INTEGER()->getText(), "LIMIT");
         }
         auto offset_clause = limit_offset_clauses->offsetClause();
         if (offset_clause) {
-            offset = std::stoull(offset_clause->INTEGER()->getText());
+            offset = QueryNumbers::parse_unsigned<uint64_t>(offset_clause->INTEGER()->getText(), "OFFSET");
         }
     }
     // GROUP BY
@@ -1484,8 +1541,10 @@ Any QueryVisitor::visitPropertyListPathNotEmpty(SparqlParser::PropertyListPathNo
     predicate_stack.push(std::move(current_sparql_element));
 
     // 2. Visit the first object list
-    for (auto& objectPath : ctx->objectListPath()->objectPath()) {
-        visit(objectPath);
+    const auto object_paths = ctx->objectListPath()->objectPath();
+    for (size_t i = 0; i < object_paths.size(); ++i) {
+        charge_object_copy(predicate_stack.top(), i, global_info.path_repetition_budget);
+        visit(object_paths[i]);
     }
     predicate_stack.pop();
 
@@ -1500,8 +1559,10 @@ Any QueryVisitor::visitPropertyListPathNotEmpty(SparqlParser::PropertyListPathNo
         predicate_stack.push(std::move(current_sparql_element));
 
         // 2. Visit the object list
-        for (auto& object : propertyListPathNotEmptyList->objectList()->object()) {
-            visit(object);
+        const auto objects = propertyListPathNotEmptyList->objectList()->object();
+        for (size_t i = 0; i < objects.size(); ++i) {
+            charge_object_copy(predicate_stack.top(), i, global_info.path_repetition_budget);
+            visit(objects[i]);
         }
         predicate_stack.pop();
     }
@@ -1518,8 +1579,10 @@ Any QueryVisitor::visitPropertyListNotEmpty(SparqlParser::PropertyListNotEmptyCo
         visit(verbs[i]);
 
         predicate_stack.push(std::move(current_sparql_element));
-        for (auto& object : ctx->objectList(i)->object()) {
-            visit(object);
+        const auto objects = ctx->objectList(i)->object();
+        for (size_t j = 0; j < objects.size(); ++j) {
+            charge_object_copy(predicate_stack.top(), j, global_info.path_repetition_budget);
+            visit(objects[j]);
         }
         predicate_stack.pop();
     }
@@ -2114,14 +2177,26 @@ Any QueryVisitor::visitPathEltOrInverse(SparqlParser::PathEltOrInverseContext* c
         if (mod->pathQuantity()) {
             std::vector<std::unique_ptr<RegularPathExpr>> seq;
             if (mod->pathQuantity()->pathQuantityExact()) {
-                unsigned exact = std::stoul(mod->pathQuantity()->pathQuantityExact()->INTEGER()->getText());
+                unsigned exact = PathRepetitionLimits::parse_count(
+                    mod->pathQuantity()->pathQuantityExact()->INTEGER()->getText(),
+                    "property path repetition count"
+                );
+                global_info.path_repetition_budget.charge(*current_path, exact);
                 for (unsigned i = 0; i < exact; i++) {
                     seq.push_back(current_path->clone());
                 }
             }
             else if (mod->pathQuantity()->pathQuantityRange()) {
-                unsigned min = std::stoul(mod->pathQuantity()->pathQuantityRange()->min->getText());
-                unsigned max = std::stoul(mod->pathQuantity()->pathQuantityRange()->max->getText());
+                unsigned min = PathRepetitionLimits::parse_count(
+                    mod->pathQuantity()->pathQuantityRange()->min->getText(),
+                    "property path repetition minimum"
+                );
+                unsigned max = PathRepetitionLimits::parse_count(
+                    mod->pathQuantity()->pathQuantityRange()->max->getText(),
+                    "property path repetition maximum"
+                );
+                PathRepetitionLimits::check_range(min, max);
+                global_info.path_repetition_budget.charge(*current_path, max);
                 unsigned i = 0;
                 for (; i < min; i++) {
                     seq.push_back(current_path->clone());
@@ -2131,19 +2206,41 @@ Any QueryVisitor::visitPathEltOrInverse(SparqlParser::PathEltOrInverseContext* c
                 }
             }
             else if (mod->pathQuantity()->pathQuantityMax()) {
-                unsigned max = std::stoul(mod->pathQuantity()->pathQuantityMax()->max->getText());
+                unsigned max = PathRepetitionLimits::parse_count(
+                    mod->pathQuantity()->pathQuantityMax()->max->getText(),
+                    "property path repetition maximum"
+                );
+                global_info.path_repetition_budget.charge(*current_path, max);
                 for (unsigned i = 0; i < max; i++) {
                     seq.push_back(std::make_unique<PathOptional>(current_path->clone()));
                 }
             }
             else if (mod->pathQuantity()->pathQuantityMin()) {
-                unsigned min = std::stoul(mod->pathQuantity()->pathQuantityMin()->min->getText());
+                unsigned min = PathRepetitionLimits::parse_count(
+                    mod->pathQuantity()->pathQuantityMin()->min->getText(),
+                    "property path repetition minimum"
+                );
+                // The copies and the one under the star.
+                global_info.path_repetition_budget.charge(*current_path, uint64_t { min } + 1);
                 for (unsigned i = 0; i < min; i++) {
                     seq.push_back(current_path->clone());
                 }
                 seq.push_back(std::make_unique<PathKleeneStar>(current_path->clone()));
             }
-            current_path = std::make_unique<PathSequence>(std::move(seq));
+            if (seq.empty()) {
+                // A path repeated at most zero times matches only paths of
+                // length zero, which no path expression here can say, and a
+                // sequence is read through its first step.
+                throw NotSupportedException("a property path repeated at most zero times");
+            }
+            if (seq.size() == 1) {
+                // One step is that step alone. The rewriting into triples
+                // takes the first and the last step of a sequence as two
+                // different ones, and would move the same step twice.
+                current_path = std::move(seq.front());
+            } else {
+                current_path = std::make_unique<PathSequence>(std::move(seq));
+            }
         } else {
             switch(mod->getText()[0]) {
             case '*':

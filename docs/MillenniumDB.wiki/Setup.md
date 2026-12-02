@@ -41,7 +41,7 @@ brew install cmake ncurses openssl@3 icu4c
 
 ## Clone the repository
 
-Clone this repository and enter the repository root directory, where the commands below run. No script needs `MDB_HOME`: every script finds the checkout from its own location when it is not set.
+Clone this repository and enter the repository root directory, where the commands below run. No script reads `MDB_HOME`: every script takes the checkout from its own location.
 
 ```bash
 git clone git@github.com:MillenniumDB/MillenniumDB.git

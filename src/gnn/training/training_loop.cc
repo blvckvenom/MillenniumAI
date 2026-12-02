@@ -249,6 +249,7 @@ void TrainingLoop::record_batch_stage_timings_(BatchTiming&     bt,
 void TrainingLoop::forward_backward_step_(MiniBatch&     mini,
                                           BatchTiming&   bt,
                                           torch::Tensor& epoch_loss_sum,
+                                          double&        host_loss_sum,
                                           uint64_t&      num_labeled_batches,
                                           Result&        result)
 {
@@ -274,8 +275,12 @@ void TrainingLoop::forward_backward_step_(MiniBatch&     mini,
     // Sync-avoidance optimization: guard backward on
     // CPU-side num_labeled (computed in BatchAssembler) instead of
     // `label_mask.any().item<bool>()` — the latter incurs a per-batch
-    // GPU→CPU sync.
-    if (mini.num_labeled > 0) {
+    // GPU→CPU sync. With defer_loss_sync off the mask is read back anyway;
+    // both say whether any seed is labeled, so they pick the same batches.
+    const bool has_labels = config_.defer_loss_sync
+        ? (mini.num_labeled > 0)
+        : mini.label_mask.any().item<bool>();
+    if (has_labels) {
         auto masked_logits = logits.index({mini.label_mask});
         auto masked_labels = mini.labels.index({mini.label_mask});
 
@@ -295,8 +300,15 @@ void TrainingLoop::forward_backward_step_(MiniBatch&     mini,
 
         // Defer .item() to end-of-epoch (sync-avoidance). loss.detach()
         // keeps the scalar on-device; the add is a tiny GPU kernel. One
-        // sync per epoch instead of ~train_batches per epoch.
-        epoch_loss_sum += loss.detach().to(epoch_loss_sum.dtype());
+        // sync per epoch instead of ~train_batches per epoch. With the
+        // deferral off, each loss is read back here instead: the same float
+        // widened to double and added in the same order, so the epoch loss
+        // keeps every bit.
+        if (config_.defer_loss_sync) {
+            epoch_loss_sum += loss.detach().to(epoch_loss_sum.dtype());
+        } else {
+            host_loss_sum += loss.item<double>();
+        }
         ++num_labeled_batches;
     }
 }
@@ -320,6 +332,8 @@ double TrainingLoop::run_training_phase_(const torch::Device& device,
             {},
             torch::TensorOptions().dtype(torch::kFloat64).device(device));
     }
+    // Host-side accumulator, used instead when config_.defer_loss_sync is off.
+    double   host_loss_sum       = 0.0;
     uint64_t num_labeled_batches = 0;
     uint64_t num_train_batches   = 0;
 
@@ -452,9 +466,9 @@ double TrainingLoop::run_training_phase_(const torch::Device& device,
                 profile_log_->append(bt);
             }
 #ifdef GNN_CUDA_ENABLED
-            if (config_.empty_cache_every_n_batches > 0 &&
-                num_train_batches % config_.empty_cache_every_n_batches == 0 &&
-                !device.is_cpu())
+            if (!device.is_cpu() &&
+                cuda_reclaim_due(config_.empty_cache_every_n_batches,
+                                 num_train_batches, /*end_of_epoch=*/false))
             {
                 c10::cuda::CUDACachingAllocator::emptyCache();
             }
@@ -462,7 +476,7 @@ double TrainingLoop::run_training_phase_(const torch::Device& device,
             continue;
         }
 
-        forward_backward_step_(mini, bt, epoch_loss_sum,
+        forward_backward_step_(mini, bt, epoch_loss_sum, host_loss_sum,
                                num_labeled_batches, result);
 
         ++num_train_batches;
@@ -479,9 +493,9 @@ double TrainingLoop::run_training_phase_(const torch::Device& device,
         // fragmentation-driven OOM mid-epoch, well before any epoch
         // boundary where a full reclaim would otherwise run.
 #ifdef GNN_CUDA_ENABLED
-        if (config_.empty_cache_every_n_batches > 0 &&
-            num_train_batches % config_.empty_cache_every_n_batches == 0 &&
-            !device.is_cpu())
+        if (!device.is_cpu() &&
+            cuda_reclaim_due(config_.empty_cache_every_n_batches,
+                             num_train_batches, /*end_of_epoch=*/false))
         {
             c10::cuda::CUDACachingAllocator::emptyCache();
         }
@@ -500,8 +514,12 @@ double TrainingLoop::run_training_phase_(const torch::Device& device,
 
 #ifdef GNN_CUDA_ENABLED
     // End-of-epoch reclaim so validation runs against a defragged pool
-    // and the next epoch starts clean.
-    if (!device.is_cpu()) {
+    // and the next epoch starts clean. A period of 0 turns this one off
+    // too, so 0 means no reclaim during training at all.
+    if (!device.is_cpu() &&
+        cuda_reclaim_due(config_.empty_cache_every_n_batches,
+                         num_train_batches, /*end_of_epoch=*/true))
+    {
         c10::cuda::CUDACachingAllocator::emptyCache();
     }
 #endif
@@ -512,9 +530,9 @@ double TrainingLoop::run_training_phase_(const torch::Device& device,
     // by num_train_batches preserves the previous behavior exactly —
     // total_loss only accrues from labeled batches, but the average is
     // computed across all batches (including those skipped due to no
-    // labels).
+    // labels). With defer_loss_sync off the sum is already on the host.
     const double total_loss = (num_labeled_batches > 0)
-        ? epoch_loss_sum.item<double>()
+        ? (config_.defer_loss_sync ? epoch_loss_sum.item<double>() : host_loss_sum)
         : 0.0;
     double avg_loss = (num_train_batches > 0)
         ? (total_loss / static_cast<double>(num_train_batches))
@@ -947,8 +965,12 @@ double TrainingLoop::evaluate(uint64_t start_batch, uint64_t count)
         // num_labeled (computed in BatchAssembler) to avoid the
         // `label_mask.any().item<bool>()` per-batch GPU→CPU sync. The remaining
         // `.sum().item<int64_t>()` collects validation accuracy — out of scope
-        // for this sync-avoidance change.
-        if (mini.num_labeled > 0) {
+        // for this sync-avoidance change. With defer_loss_sync off the mask
+        // is read back, as in training.
+        const bool has_labels = config_.defer_loss_sync
+            ? (mini.num_labeled > 0)
+            : mini.label_mask.any().item<bool>();
+        if (has_labels) {
             auto masked_logits = logits.index({mini.label_mask});
             auto masked_labels = mini.labels.index({mini.label_mask});
 

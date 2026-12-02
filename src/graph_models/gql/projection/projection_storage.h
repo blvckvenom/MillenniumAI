@@ -9,6 +9,7 @@
 
 #include "graph_models/gql/projection/bloom_filter.h"
 #include "graph_models/gql/projection/edge_keep_bitmap.h"
+#include "graph_models/gql/projection/sorted_run_filter.h"
 #include "graph_models/gql/projection/streaming_record_buffer.h"
 #include "graph_models/object_id.h"
 #include "storage/index/bplus_tree/bpt_leaf_format.h"
@@ -353,6 +354,15 @@ public:
 
     /// @brief Returns count of undirected edge entries
     uint64_t get_undirected_edge_count() const { return undirected_edge_count; }
+
+    /// Whether two edge records share (from, to). Answers from the catalog's
+    /// v1.7 byte when the projection was built with it, and otherwise scans
+    /// from_to_edge once (detect_parallel_edges) and memoises the answer for
+    /// this object's lifetime without rewriting the catalog: a read path must
+    /// not write. Emits one [PARALLEL_EDGES] line naming the source, so a run
+    /// log shows whether the 23 s scan was paid. Every reader that used to
+    /// call detect_parallel_edges directly goes through here.
+    bool has_parallel_edges();
     /// @}
 
     /**
@@ -706,6 +716,18 @@ public:
     /// do not use the CSR-hybrid graph storage mode.
     BPT::GraphStorage requested_graph_storage = BPT::GraphStorage::BTREE;
 
+    /// Filter widths for the from_to_edge and to_from_edge builds. The
+    /// identity width decides what is kept: full record by default (every
+    /// distinct edge), width 2 when NativeProjectionBuilder applies the
+    /// graph_project key `deduplicateUndirected` after its preconditions
+    /// pass. The observe width is 2 always, so every edge build also reports
+    /// whether two kept records shared (from, to); nothing reads that report
+    /// yet, it is the hook for a catalog byte that would spare
+    /// detect_parallel_edges its full scan. Consumed by
+    /// build_from_to_edge_index_() and build_to_from_edge_index_().
+    GQL::Projection::SortedRunFilter<3>::Widths requested_edge_widths{
+        GQL::Projection::full_record_width<3>(), GQL::Projection::DedupKeyWidth{2}};
+
     /// @brief Returns the graph-storage mode this projection was built under.
     BPT::GraphStorage get_graph_storage() const noexcept {
         return requested_graph_storage;
@@ -824,6 +846,17 @@ private:
     uint64_t edge_count = 0;            ///< Total edge entries (including both directions for undirected)
     uint64_t directed_edge_count = 0;   ///< Count of directed edge entries
     uint64_t undirected_edge_count = 0; ///< Count of undirected edge entries
+    /// Kept count and observe report of each edge index build. The two kept
+    /// counts must agree: they are the same edge set keyed two ways. Zero
+    /// until built.
+    GQL::Projection::IndexBuildStats from_to_build_stats_;
+    GQL::Projection::IndexBuildStats to_from_build_stats_;
+    /// The catalog's parallel-edges byte: 0 unknown, 1 none, 2 present.
+    /// Restored from catalog.dat on open; set from from_to_build_stats_ when
+    /// the from_to_edge index is built; written back by save_catalog().
+    uint8_t parallel_edges_ = 0;
+    /// Memo of the scan fallback, used only while parallel_edges_ is 0.
+    std::optional<bool> parallel_edges_scan_;
     /// @}
 
     /// @name Property Key Mappings
@@ -980,6 +1013,15 @@ private:
     uint32_t serial_write_mask_ = 0;
     /// @}
 
+    /// Classic-mode feed set: the streams the scan writes, from
+    /// classic_feed_mask(requested_index_set, gate). Computed on first use
+    /// because requested_index_set is assigned by the builder after
+    /// construction. Serial mode ignores it (it has serial_write_mask_).
+    bool            gate_streams_by_index_set_ = true;
+    bool            classic_feed_mask_ready_   = false;
+    ProjectionIndex classic_feed_mask_value_   = static_cast<ProjectionIndex>(0);
+    ProjectionIndex classic_feed_mask_();
+
     /// @name Write Buffers
     /// @{
     std::vector<ProjectedNode> node_batch;  ///< Buffered nodes pending B+tree insertion
@@ -1052,8 +1094,13 @@ private:
     void build_label_node_index_();
     void build_node_key_value_index_();
     void build_key_value_node_index_();
-    void build_from_to_edge_index_();
-    void build_to_from_edge_index_();
+    // sort_buffer_bytes: 0 keeps the adaptive sort buffer; the concurrent
+    // build passes each of the two edge builds half of it.
+    void build_from_to_edge_index_(std::size_t sort_buffer_bytes = 0);
+    void build_to_from_edge_index_(std::size_t sort_buffer_bytes = 0);
+    // The two edge indexes must keep the same number of records; checked
+    // after both are built, in whichever order or thread.
+    void check_edge_index_agreement_();
     void build_edge_direction_index_();
     void build_edge_from_to_index_();
     void build_edge_n1_n2_index_();
@@ -1096,7 +1143,9 @@ private:
      * @return Number of unique records written to the index
      */
     template<std::size_t N>
-    size_t build_index_streaming(ExternalRecordSort<N>& sorter, const std::string& base_path);
+    size_t build_index_streaming(ExternalRecordSort<N>& sorter, const std::string& base_path,
+                                 typename GQL::Projection::SortedRunFilter<N>::Widths widths = {},
+                                 GQL::Projection::IndexBuildStats* stats_out = nullptr);
     /// @}
 };
 

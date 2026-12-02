@@ -3,6 +3,7 @@
 #include <limits>
 
 #include "query/optimizer/plan/join/index_nested_loop_plan.h"
+#include "query/plan_interruption.h"
 
 std::unique_ptr<Plan> GreedyOptimizer::get_plan(const std::vector<std::unique_ptr<Plan>>& real_base_plans)
 {
@@ -34,6 +35,10 @@ std::unique_ptr<Plan> GreedyOptimizer::get_plan(const std::vector<std::unique_pt
         std::unique_ptr<Plan> best_step_plan = nullptr;
 
         for (size_t j = 0; j < base_plans_size; j++) {
+            // Every candidate copies the plan built so far, so a step costs
+            // the candidates times the steps before it, and the query can be
+            // interrupted at each.
+            PlanInterruption::check();
             if (base_plans[j] != nullptr && !base_plans[j]->cartesian_product_needed(*root_plan)) {
                 auto nested_loop_plan = std::make_unique<IndexNestedLoopPlan>(
                     root_plan->clone(),
@@ -65,6 +70,7 @@ std::unique_ptr<Plan> GreedyOptimizer::get_plan(const std::vector<std::unique_pt
             best_index = 0;
 
             for (size_t j = 0; j < base_plans_size; j++) {
+                PlanInterruption::check();
                 if (base_plans[j] == nullptr) {
                     continue;
                 }

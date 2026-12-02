@@ -22,7 +22,7 @@
 #   NUM_SEEDS=5000 FANOUTS="15,10" ./scripts/bench_topology_micro.sh
 #
 # Env:
-#   MDB            Path to mdb binary (default: ./build/Release/bin/mdb)
+#   MDB_BIN        Path to mdb binary (default: build/Release/bin/mdb in this checkout)
 #   BENCH          Path to bench binary (default: ./build/Release/bin/bench_topology_micro)
 #   PORT_BASE      Starting port for graph_project server (default: 19971; +1 per dataset)
 #   NUM_SEEDS      Seeds for the timed pass (default: 10000)
@@ -34,10 +34,10 @@
 set -euo pipefail
 
 # Resolved from this script rather than from the caller's directory, so the
-# benchmark runs from anywhere. MDB_HOME still overrides.
-MDB_HOME="${MDB_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-MDB=${MDB:-$MDB_HOME/build/Release/bin/mdb}
-BENCH=${BENCH:-./build/Release/bin/bench_topology_micro}
+# benchmark runs from anywhere. The binary is MDB_BIN if given, else build/Release/bin/mdb here.
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$REPO/scripts/lib/mdb_bin.sh"
+BENCH=${BENCH:-$REPO/build/Release/bin/bench_topology_micro}
 PORT_BASE=${PORT_BASE:-19971}
 NUM_SEEDS=${NUM_SEEDS:-10000}
 WARMUP=${WARMUP:-100}
@@ -52,9 +52,9 @@ ORIENTATION=${ORIENTATION:-UNDIRECTED}
 
 # Dataset configuration: name|db_path|node_label|edge_type|proj_name
 declare -a DATASETS_DEFAULT=(
-    "cora_gnn|data/dbs/gql/cora_gnn|Paper|CITES|cora_proj"
-    "ogbn-arxiv|data/dbs/gql/ogbn-arxiv|Node|CONNECTS|bench_topo_micro_arxiv"
-    "ogbn-products|data/dbs/gql/ogbn-products|Node|CONNECTS|bench_topo_micro_products"
+    "cora_gnn|$REPO/data/dbs/gql/cora_gnn|Paper|CITES|cora_proj"
+    "ogbn-arxiv|$REPO/data/dbs/gql/ogbn-arxiv|Node|CONNECTS|bench_topo_micro_arxiv"
+    "ogbn-products|$REPO/data/dbs/gql/ogbn-products|Node|CONNECTS|bench_topo_micro_products"
 )
 
 if [[ -n "${DATASETS:-}" ]]; then

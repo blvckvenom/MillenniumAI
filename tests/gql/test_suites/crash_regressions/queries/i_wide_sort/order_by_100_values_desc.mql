@@ -1,0 +1,3 @@
+MATCH (n:Wide)
+RETURN n.v
+ORDER BY n.p0, n.p1, n.p2, n.p3, n.p4, n.p5, n.p6, n.p7, n.p8, n.p9, n.p10, n.p11, n.p12, n.p13, n.p14, n.p15, n.p16, n.p17, n.p18, n.p19, n.p20, n.p21, n.p22, n.p23, n.p24, n.p25, n.p26, n.p27, n.p28, n.p29, n.p30, n.p31, n.p32, n.p33, n.p34, n.p35, n.p36, n.p37, n.p38, n.p39, n.p40, n.p41, n.p42, n.p43, n.p44, n.p45, n.p46, n.p47, n.p48, n.p49, n.p50, n.p51, n.p52, n.p53, n.p54, n.p55, n.p56, n.p57, n.p58, n.p59, n.p60, n.p61, n.p62, n.p63, n.p64, n.p65, n.p66, n.p67, n.p68, n.p69, n.p70, n.p71, n.p72, n.p73, n.p74, n.p75, n.p76, n.p77, n.p78, n.p79, n.p80, n.p81, n.p82, n.p83, n.p84, n.p85, n.p86, n.p87, n.p88, n.p89, n.p90, n.p91, n.p92, n.p93, n.p94, n.p95, n.p96, n.p97, n.p98, n.v DESC

@@ -34,8 +34,11 @@ StreamingTCPSession::StreamingTCPSession(
 
 StreamingTCPSession::~StreamingTCPSession()
 {
+    // A destructor must not throw: a failed close is reported in close_ec
+    // and ignored, as nothing more can be done with the connection.
+    boost::system::error_code close_ec;
     if (socket.is_open()) {
-        socket.close();
+        socket.close(close_ec);
     }
 }
 

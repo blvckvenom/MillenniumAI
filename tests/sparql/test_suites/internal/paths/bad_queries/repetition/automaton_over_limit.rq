@@ -1,0 +1,6 @@
+PREFIX path: <http://www.path.com/>
+
+SELECT ?x
+WHERE {
+    path:Al (path:none|((path:knows|path:owns)*/path:knows/(path:knows|path:owns){18})) ?x
+}

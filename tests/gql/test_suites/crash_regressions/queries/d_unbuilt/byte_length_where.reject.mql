@@ -1,0 +1,3 @@
+MATCH (n:R)
+WHERE BYTE_LENGTH(n.c) > 0
+RETURN n.k

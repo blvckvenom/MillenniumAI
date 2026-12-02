@@ -80,7 +80,7 @@ public:
     /// @{
     static constexpr uint8_t MAJOR_VERSION = 1;    ///< Catalog format major version
     /// Minor version (1.6 adds per-projection graphStorage byte for CSR-hybrid graph storage)
-    static constexpr uint8_t MINOR_VERSION = 6;
+    static constexpr uint8_t MINOR_VERSION = 7;
     static constexpr uint8_t magic_number[] = {0x10, 0x0D, 0xEC, 0xAD, 0xE5, 0xDB};  ///< File type identifier
     static constexpr uint8_t MODEL_ID = 255;       ///< Special ID distinguishing from GQL/RDF catalogs
     /// @}
@@ -235,6 +235,29 @@ public:
     /// byte. Never throws; returns the in-memory value populated by load()
     /// (or the default 1 = BTREE if no catalog has been loaded yet).
     uint8_t get_graph_storage() const noexcept { return graph_storage; }
+
+    /// @name Parallel edges (v1.7+)
+    /// @{
+    /// Whether two edge records of the projection share (from, to), decided
+    /// at build time by the sorted-run filter's observe report and cached
+    /// here so readers stop rescanning from_to_edge to answer it (23.1 s per
+    /// evaluation on papers100M, one to three evaluations per sampling run).
+    /// Tri-state:
+    ///   0 = unknown   every catalog written before this byte existed; readers
+    ///                 fall back to the scan, so old projections behave as
+    ///                 before.
+    ///   1 = none      no two kept records agree on (from, to): a simple graph.
+    ///   2 = present   at least one pair does: a multigraph for the sampler.
+    /// The value is a pure function of the two edge indexes, which are
+    /// immutable after finalize() (topology leaves are v1/v2/v3 pages that are
+    /// never inserted into; only property indexes change later). It is written
+    /// by the builder only. Any future procedure that mutates projection
+    /// topology must reset it to 0 in the same commit.
+    uint8_t parallel_edges = 0;  // default = unknown
+    /// @}
+
+    /// @brief The persisted parallel-edges byte (0 unknown, 1 none, 2 present).
+    uint8_t get_parallel_edges() const noexcept { return parallel_edges; }
 
     /// @name Debug Information
     /// @{

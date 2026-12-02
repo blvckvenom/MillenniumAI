@@ -39,8 +39,14 @@ public:
     }
 
     RPQ_NFA get_rpq_base_automaton() const override {
-        auto automaton = path->get_rpq_base_automaton();
-        // Make start state a end state
+        // The empty path is accepted at a start state of its own, which no
+        // transition enters, for the reason PathKleeneStar gives: (p+/q)?
+        // would accept p.
+        RPQ_NFA automaton;
+        auto path_automaton = path->get_rpq_base_automaton();
+        automaton.rename_and_merge(path_automaton);
+        automaton.add_epsilon_transition(automaton.get_start(), path_automaton.get_start());
+        automaton.end_states = std::move(path_automaton.end_states);
         automaton.end_states.insert(automaton.get_start());
         return automaton;
     }

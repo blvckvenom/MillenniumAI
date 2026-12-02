@@ -1,5 +1,6 @@
 #pragma once
 
+#include "query/interruption_flag.h"
 #include "storage/index/bplus_tree/bplus_tree.h"
 #include "storage/index/leapfrog/leapfrog_iter.h"
 
@@ -7,7 +8,7 @@ template<std::size_t N>
 class LeapfrogBptIter : public LeapfrogIter {
 public:
     LeapfrogBptIter(
-        bool* interruption_requested,
+        InterruptionFlag interruption_requested,
         const BPlusTree<N>& btree,
         std::vector<std::unique_ptr<ScanRange>>&& initial_ranges,
         std::vector<VarId>&& intersection_vars,

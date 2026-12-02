@@ -92,6 +92,16 @@ public:
 
     const GraphSAGEConfig& config() const { return config_; }
 
+    /**
+     * @brief Choose between active-set shrinking (true) and full width (false).
+     *
+     * The constructor sets it from MDB_GNN_SHRINKING_ACTIVE_SETS (default on).
+     * Off, every conv produces all |A_K| rows and only the final result is
+     * cut to the seeds: more work and memory for the same embeddings. Public
+     * so a test can compare both widths inside one process.
+     */
+    void set_shrinking_active_sets(bool on) { shrink_active_sets_ = on; }
+
 private:
     /**
      * @brief One MEAN-aggregation sage layer with active-set output.
@@ -115,6 +125,7 @@ private:
     std::vector<torch::nn::Linear> convs_;
     torch::nn::Linear classifier_{nullptr};
     GraphSAGEConfig config_;
+    bool shrink_active_sets_ = true;  ///< conv k outputs |A_k| rows, not |A_K|
 };
 
 } // namespace mdb::gnn

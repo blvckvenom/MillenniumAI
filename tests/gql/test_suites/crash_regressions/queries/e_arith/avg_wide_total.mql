@@ -1,0 +1,3 @@
+MATCH (n:Wide)
+RETURN SUM(n.v) AS s, 'avg ' || CAST(AVG(n.v) AS STRING) AS a,
+    'avg ' || CAST(AVG(DISTINCT n.v) AS STRING) AS ad

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from io import SEEK_END
 from itertools import zip_longest
 from pathlib import Path
 from subprocess import Popen
@@ -19,13 +18,23 @@ from .logging import Level, log
 from .options import IGNORED_TESTS
 from .options import OUTPUT_COLUMN_WIDTH as CW
 from .options import TEST_SUITE_DIR
-from .server_utils import create_db, execute_query, kill_server, start_server
+from .server_utils import (
+    create_db,
+    execute_query,
+    kill_server,
+    log_server_output,
+    probe_alive,
+    start_server,
+)
 from .types import (
     BadTest,
     ExecutionStats,
     QueryTest,
+    QueryTransportException,
+    RejectTest,
     Result,
     ServerCrashedException,
+    SurviveTest,
     Test,
     TestSuite,
 )
@@ -183,6 +192,29 @@ def execute_bad_test(server: Popen[bytes] | None, test: BadTest, stats: Executio
     stats.correct += 1
 
 
+def execute_survive_test(server: Popen[bytes] | None, test: SurviveTest, stats: ExecutionStats) -> None:
+    log(Level.DEBUG, str(test))
+    execute_query(server, test, stats)  # any answer is fine; a crash raises
+    if not probe_alive(server):
+        stats.error += 1
+        log(Level.ERROR, str(test), "Server stopped answering after the query")
+        raise ServerCrashedException
+    log(Level.CORRECT, str(test))
+    stats.correct += 1
+
+
+def execute_reject_test(server: Popen[bytes] | None, test: RejectTest, stats: ExecutionStats) -> None:
+    log(Level.DEBUG, str(test))
+    result = execute_query(server, test, stats)
+    if result != 400:
+        stats.error += 1
+        shown = "a result" if isinstance(result, str) else f"HTTP {result}"
+        log(Level.ERROR, str(test), f"Expected HTTP 400 but got {shown}")
+        return
+    log(Level.CORRECT, str(test))
+    stats.correct += 1
+
+
 def execute_tests(
     *,
     executable: Path,
@@ -220,20 +252,28 @@ def execute_tests(
                     execute_query_test(server, test, stats)
                 elif isinstance(test, BadTest):
                     execute_bad_test(server, test, stats)
+                elif isinstance(test, SurviveTest):
+                    execute_survive_test(server, test, stats)
+                elif isinstance(test, RejectTest):
+                    execute_reject_test(server, test, stats)
             except ServerCrashedException:
                 if not client_only:
                     assert server is not None  # server has been started
                     assert log_file is not None  # log_file has been set
                     assert database is not None  # database has been set
-                    assert server.poll() is not None  # server process has terminated
+                    if server.poll() is None:
+                        kill_server(server)  # alive but no longer answering
 
-                    log_file.flush()
-                    log_file.seek(0)
-                    for line in log_file:
-                        log(Level.SERVER_LOG, "SERVER:", line.strip())
-                    log_file.seek(0, SEEK_END)
-
+                    log_server_output(log_file)
                     server, log_file = start_server(executable, database)  # restart server
+            except QueryTransportException as exc:
+                stats.error += 1
+                log(Level.ERROR, str(test), f"No answer: {exc}")
+                if not client_only:
+                    assert server is not None and log_file is not None and database is not None
+                    kill_server(server)
+                    log_server_output(log_file)
+                    server, log_file = start_server(executable, database)
             except Exception as exc:
                 if not client_only:
                     assert server is not None  # server has been started

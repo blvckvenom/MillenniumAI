@@ -1,6 +1,7 @@
 #pragma once
 
 #include "graph_models/common/datatypes/tensor/tensor.h"
+#include "query/interruption_flag.h"
 #include "storage/index/hnsw/hnsw_heap.h"
 #include "storage/index/hnsw/hnsw_visited_set.h"
 
@@ -11,7 +12,7 @@ class HNSWIndex;
 class HNSWQueryIterator {
 public:
     explicit HNSWQueryIterator(
-        const bool* interruption_requested,
+        InterruptionFlag interruption_requested,
         HNSWIndex* index_,
         tensor::Tensor<float>&& query_tensor,
         uint64_t num_neighbors,
@@ -35,7 +36,7 @@ public:
 
 private:
     HNSWIndex* index;
-    const bool* interruption_requested;
+    InterruptionFlag interruption_requested;
     const tensor::Tensor<float> query_tensor;
     const uint64_t num_neighbors;
     const uint64_t num_candidates;

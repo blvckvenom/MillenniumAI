@@ -3,6 +3,7 @@
 #include <memory>
 
 #include "graph_models/gql/conversions.h"
+#include "query/exceptions.h"
 #include "query/executor/binding_iter/binding_expr/binding_expr.h"
 
 namespace GQL {
@@ -27,7 +28,12 @@ public:
         case GQL::Conversions::OpType::INTEGER: {
             auto lhs = GQL::Conversions::to_integer(lhs_oid);
             auto rhs = GQL::Conversions::to_integer(rhs_oid);
-            return GQL::Conversions::pack_int(lhs * rhs);
+            int64_t product;
+            if (__builtin_mul_overflow(lhs, rhs, &product)) {
+                // Like every result wider than the 56 bits pack_int stores.
+                return ObjectId::get_null();
+            }
+            return GQL::Conversions::pack_int(product);
         }
         case GQL::Conversions::OpType::DECIMAL: {
             auto lhs = GQL::Conversions::to_decimal(lhs_oid);
@@ -44,13 +50,15 @@ public:
             auto rhs = GQL::Conversions::to_double(rhs_oid);
             return GQL::Conversions::pack_double(lhs * rhs);
         }
+        // A tensor, such as an embedding a GNN wrote, is not a number: arithmetic
+        // over it has no value, as over any other operand that is not a number.
+        case GQL::Conversions::OpType::TENSOR_FLOAT:
+        case GQL::Conversions::OpType::TENSOR_DOUBLE:
         case GQL::Conversions::OpType::INVALID: {
             return ObjectId::get_null();
         }
-        default: {
-            assert(false);
-            return ObjectId::get_null();
-        }
+        default:
+            throw LogicException("operand of an unknown numeric type");
         }
     }
 

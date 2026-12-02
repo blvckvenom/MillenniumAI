@@ -1,0 +1,2 @@
+MATCH (n:R)
+RETURN n.k, RIGHT('abc', n.k) AS s

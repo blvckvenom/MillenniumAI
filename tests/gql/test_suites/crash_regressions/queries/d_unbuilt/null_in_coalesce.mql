@@ -1,0 +1,2 @@
+MATCH (n:R)
+RETURN n.k, COALESCE(n.missing, NULL, 7) AS c

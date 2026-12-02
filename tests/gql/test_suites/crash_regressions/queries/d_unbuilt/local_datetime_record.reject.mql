@@ -1,0 +1,1 @@
+RETURN LOCAL_DATETIME({year: 2020}) AS t

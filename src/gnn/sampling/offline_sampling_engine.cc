@@ -20,6 +20,7 @@
 #include "gnn/projection/pinned_topology_view.h"
 #include "gnn/projection/topology_accessor.h"
 #include "gnn/sampling/basic_khop_sampler.h"
+#include "gnn/sampling/directional_release_steps.h"
 #include "gnn/sampling/gpu_khop_sampler.h"
 #include "gnn/sampling/node_counts_io.h"
 #include "gnn/sampling/sample_fingerprint.h"
@@ -59,7 +60,14 @@ bool lean_symmetric_gpu_eligible(GQL::ProjectionStorage& storage,
     // value leaves the decision to SamplingConfig.
     static const std::string backend_env = Ablation::choice(
         "MDB_GNN_SAMPLING_BACKEND", "config", {"auto", "cpu", "gpu"});
+    // Off sends every sample through the full four-level build (L1/L2 tiers
+    // and the symmetric tier) and, at pin time, the heap copy of the slice,
+    // which is what ran before this path existed. The sample is the same; only
+    // where the topology lives and what the build costs change. Checked before
+    // the probes below, so the off arm does not open the sidecar either.
+    static const bool lean_enabled = Ablation::flag("MDB_GNN_SAMPLING_LEAN", true);
     if (backend_env == "cpu") return false;
+    if (!lean_enabled) return false;
     if (!config.use_four_level_topology_store) return false;
     if (!config.symmetric_resolved_on(config.orientation)) return false;
     auto sym = GQL::Projection::TopologySnapshotReader::open_symmetric(
@@ -145,6 +153,12 @@ struct OfflineSamplingEngine::Impl {
                              "path eligible: skipping the four-level L1/L2 build "
                              "(pinning the symmetric slice tiled)\n";
             }
+#else
+            static const bool lean_declared = [] {
+                Ablation::inert("MDB_GNN_SAMPLING_LEAN", "built without CUDA");
+                return true;
+            }();
+            (void) lean_declared;
 #endif
             khop_sampler = std::make_unique<BasicKHopSampler>(storage, cfg);
         }
@@ -313,6 +327,22 @@ struct OfflineSamplingEngine::Impl {
                 // single slice that gets pinned) instead of the directional pair.
                 DirCsrDims sym_dims;
                 if (config.symmetric_resolved_on(config.orientation)) {
+#ifdef GNN_CUDA_ENABLED
+                    // Off charges the RAM gate the whole symmetric CSR, as a
+                    // full pin would, instead of ROW_PTR plus the staging
+                    // window. It only bites when MemAvailable is below the
+                    // full CSR over the headroom factor, as on the second
+                    // sample of a server session; there the plan falls to CPU.
+                    static const bool tiled_ram_gate =
+                        Ablation::flag("MDB_GNN_TILED_RAM_GATE", true);
+#else
+                    // Without CUDA nothing is pinned, so the switch cannot
+                    // change what runs; the gate keeps today's sizing.
+                    static const bool tiled_ram_gate = [] {
+                        Ablation::inert("MDB_GNN_TILED_RAM_GATE", "built without CUDA");
+                        return true;
+                    }();
+#endif
                     auto sym = GQL::Projection::TopologySnapshotReader::open_symmetric(
                         storage.get_projection_dir());
                     if (sym.has_data() && sym.id_width() == 4) {
@@ -322,7 +352,8 @@ struct OfflineSamplingEngine::Impl {
                         // cache). Without this flag, the second run of a server
                         // session fell back to CPU (headroom < full CSR).
                         sym_dims = DirCsrDims{sym.num_nodes(), sym.num_edges(),
-                                              /*present=*/true, /*tiled_mmap=*/true};
+                                              /*present=*/true,
+                                              /*tiled_mmap=*/tiled_ram_gate};
                     } else {
                         // The narrow topology_sym.csr is not baked yet — the common
                         // case on a default (wide uint64) projection and on any cold
@@ -344,16 +375,38 @@ struct OfflineSamplingEngine::Impl {
                             // Also tiled_mmap: the auto-bake guarantees that by
                             // pin time the slice exists as an mmap.
                             sym_dims = DirCsrDims{n, 2ull * e,
-                                                  /*present=*/true, /*tiled_mmap=*/true};
+                                                  /*present=*/true,
+                                                  /*tiled_mmap=*/tiled_ram_gate};
                         }
                     }
                 }
+                // The planner's thresholds, each at its default unless a
+                // switch below moves it.
+                SamplingBackendConfig plan_cfg;
+#ifdef GNN_CUDA_ENABLED
+                // "uva" rules out the device-resident copy even when the CSR
+                // fits VRAM, so the plan is GPU_UVA: on the lean symmetric
+                // path the slice is then read window by window from the mmap,
+                // otherwise from a whole host registration. Neither view is
+                // resident, so the worker pool falls back to the serial GPU
+                // loop below. "auto" leaves the choice to the VRAM gate.
+                static const std::string gpu_view =
+                    Ablation::choice("MDB_GNN_SAMPLING_GPU_VIEW", "auto", {"auto", "uva"});
+                plan_cfg.allow_vram_copy = gpu_view != "uva";
+#else
+                static const bool gpu_view_declared = [] {
+                    Ablation::inert("MDB_GNN_SAMPLING_GPU_VIEW", "built without CUDA");
+                    return true;
+                }();
+                (void) gpu_view_declared;
+#endif
                 SamplingBackendPlan plan = sym_dims.present
                     ? plan_sampling_backend(res, EdgeOrientation::NATURAL, sym_dims,
-                                            DirCsrDims{}, backend_choice)
+                                            DirCsrDims{}, backend_choice, plan_cfg)
                     : plan_sampling_backend(res, config.orientation,
                                             l3_dims(topo.l3_fwd()),
-                                            l3_dims(topo.l3_rev()), backend_choice);
+                                            l3_dims(topo.l3_rev()), backend_choice,
+                                            plan_cfg);
 
                 // Symmetric single-slice override: when resolved-on (AUTO =>
                 // UNDIRECTED) and a pinnable substrate exists, serve ONE
@@ -383,7 +436,20 @@ struct OfflineSamplingEngine::Impl {
                 if (plan.backend != SamplingBackend::CPU_OUT_OF_CORE) {
                     auto& topo_store = khop_sampler->get_topology();
                     bool sym_freed_before_pin = false;
+                    // Which of the two release sites below act. Set on the
+                    // symmetric path only; the site after the pin is
+                    // symmetric-only too.
+                    DirectionalReleaseSteps release_steps;
                     if (plan.use_symmetric) {
+                        // "after" moves the release of the directional tiers
+                        // behind the pin even when the slice is baked, so they
+                        // coexist with the slice while it is copied and pinned;
+                        // "never" keeps them for the whole run. Both keep the
+                        // peak capture and reset at the same sites, so the RSS
+                        // yields cover the same windows as "before".
+                        static const std::string release_mode =
+                            Ablation::choice("MDB_GNN_RELEASE_DIRECTIONAL_TIERS", "before",
+                                             {"before", "after", "never"});
                         // Ensure the pre-merged symmetric slice is baked on disk
                         // (topology_sym.csr) so enable_pinned_gpu_view OPENS +
                         // pins it (mmap, zero-copy) instead of merging the two
@@ -430,11 +496,15 @@ struct OfflineSamplingEngine::Impl {
                         // ~28 -> ~13 GB). Only safe when baked: the in-RAM
                         // fallback merge (taken when !sym_present) consumes the
                         // tiers and frees them after the pin instead.
-                        if (sym_present) {
+                        release_steps =
+                            directional_release_steps(release_mode, sym_present);
+                        if (release_steps.pre_pin_site) {
                             result.rss_peak_before_free_bytes = peak_rss_bytes();
-                            result.directional_ram_freed_bytes =
-                                topo_store
-                                    .release_directional_for_baked_symmetric();
+                            if (release_steps.release_before_pin) {
+                                result.directional_ram_freed_bytes =
+                                    topo_store
+                                        .release_directional_for_baked_symmetric();
+                            }
                             reset_peak_rss();
                             sym_freed_before_pin = true;
                         }
@@ -466,17 +536,29 @@ struct OfflineSamplingEngine::Impl {
                         // Symmetric-only: the non-symmetric pin registers the L3
                         // sidecars directly, so those must outlive the kernel.
                         if (plan.use_symmetric && !sym_freed_before_pin) {
-                            // Fallback path only: the in-RAM merge consumed the
+                            // On the fallback path the in-RAM merge consumed the
                             // directional tiers, so they can only be freed now,
                             // after the pin. (The baked path freed them before
-                            // the copy+pin above, setting sym_freed_before_pin.)
+                            // the copy+pin above, setting sym_freed_before_pin,
+                            // unless the "after" mode moved its release here.)
                             result.rss_peak_before_free_bytes = peak_rss_bytes();
-                            result.directional_ram_freed_bytes =
-                                topo_store
-                                    .release_directional_after_symmetric_pin();
+                            if (release_steps.release_after_pin) {
+                                result.directional_ram_freed_bytes =
+                                    topo_store
+                                        .release_directional_after_symmetric_pin();
+                            }
                             reset_peak_rss();
                         }
                     }
+                }
+#else
+                {
+                    static const bool release_declared = [] {
+                        Ablation::inert("MDB_GNN_RELEASE_DIRECTIONAL_TIERS",
+                                        "built without CUDA");
+                        return true;
+                    }();
+                    (void) release_declared;
                 }
 #endif
                 // CPU / no-pin path: the symmetric tier (single dispatch)
@@ -693,15 +775,30 @@ struct OfflineSamplingEngine::Impl {
                 // default-init is indeterminate, so the explicit store-0 loop
                 // is required). Declared on this frame, which outlives every
                 // worker (all threads are joined below before the frame returns).
-                const std::size_t tally_n = static_cast<std::size_t>(
-                    khop_sampler->get_topology().get_node_count());
+                //
+                // Off leaves the array empty and uninstalled, so every sampler
+                // tallies into its own vector, grown to N on its first tally,
+                // and the primary adds the workers' vectors up after the join.
+                // The sum is commutative, so node_counts.bin and the sample do
+                // not change; the cost is (workers - 1) more N-sized vectors.
+                // The samplers must not be given an empty array instead: a
+                // non-null pointer with n = 0 would take the shared branch and
+                // drop every count.
+                static const bool shared_access_counts =
+                    Ablation::flag("MDB_GNN_SHARED_ACCESS_COUNTS", true);
+                const std::size_t tally_n = shared_access_counts
+                    ? static_cast<std::size_t>(
+                          khop_sampler->get_topology().get_node_count())
+                    : 0;
                 std::vector<std::atomic<uint64_t>> shared_counts(tally_n);
-                for (std::size_t i = 0; i < tally_n; ++i) {
-                    shared_counts[i].store(0, std::memory_order_relaxed);
-                }
-                khop_sampler->set_shared_access_counts(shared_counts.data(), tally_n);
-                for (auto& w : worker_samplers) {
-                    w->set_shared_access_counts(shared_counts.data(), tally_n);
+                if (shared_access_counts) {
+                    for (std::size_t i = 0; i < tally_n; ++i) {
+                        shared_counts[i].store(0, std::memory_order_relaxed);
+                    }
+                    khop_sampler->set_shared_access_counts(shared_counts.data(), tally_n);
+                    for (auto& w : worker_samplers) {
+                        w->set_shared_access_counts(shared_counts.data(), tally_n);
+                    }
                 }
 
                 std::atomic<std::size_t> next_idx{0};
@@ -958,7 +1055,7 @@ struct OfflineSamplingEngine::Impl {
                 // the shared array FIRST so the about-to-be-destroyed
                 // `shared_counts` stack object is never referenced after this
                 // frame returns.
-                {
+                if (shared_access_counts) {
                     std::vector<uint64_t> materialized(tally_n);
                     for (std::size_t i = 0; i < tally_n; ++i) {
                         materialized[i] =
@@ -969,6 +1066,13 @@ struct OfflineSamplingEngine::Impl {
                         w->set_shared_access_counts(nullptr, 0);
                     }
                     khop_sampler->adopt_counts(std::move(materialized));
+                } else {
+                    // Merge per-worker tallies into the primary's vector so the
+                    // node_counts.bin write at the end of do_run reflects every
+                    // worker's contribution.
+                    for (const auto& w : worker_samplers) {
+                        khop_sampler->merge_counts_from(w->node_access_counts());
+                    }
                 }
 
                 // Rethrow now — threads joined, shared tally detached. The
@@ -981,6 +1085,10 @@ struct OfflineSamplingEngine::Impl {
                 return !cancel_requested.load();
             };
 
+            // Counted over the batch loop only, so the store build and the
+            // cold-start profile before it do not enter the tier counts.
+            const topology_tier_counters::Totals tiers_before =
+                topology_tier_counters::snapshot();
             if (effective_workers == 0) {
                 // Process all splits (single pass, no epoch loop)
                 if (process_batches_legacy(batches.train_batches, SplitType::TRAIN) &&
@@ -993,6 +1101,9 @@ struct OfflineSamplingEngine::Impl {
                     result.cancelled = true;
                 }
             }
+            result.topology_tiers = topology_tier_counters::snapshot() - tiers_before;
+            std::cerr << "[OfflineSamplingEngine] topology lookups by source: "
+                      << topology_tier_counters::format(result.topology_tiers) << "\n";
 
             // Commit the sample only when the run completed. A cancelled run
             // must not leave a self-consistent catalog on disk: abort()

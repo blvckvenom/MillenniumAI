@@ -7,6 +7,7 @@
 #include "query/parser/op/sparql/op_visitor.h"
 #include "query/parser/op/sparql/ops.h"
 #include "rewrite_rule.h"
+#include "union_distribution_budget.h"
 
 namespace SPARQL {
 /**
@@ -23,7 +24,14 @@ namespace SPARQL {
  * (U_{i=0}^n Ao) \ Ao = U_{i=0}^n(Ai \ Ao)
  */
 class DistributeMinusToUnion : public RewriteRule {
+private:
+    UnionDistributionBudget& budget;
+
 public:
+    explicit DistributeMinusToUnion(UnionDistributionBudget& budget) :
+        budget(budget)
+    { }
+
     bool is_possible_to_regroup(std::unique_ptr<Op>& unknown_op) override {
         if (!is_castable_to<OpMinus>(unknown_op)) {
             return false;
@@ -34,6 +42,7 @@ public:
 
     std::unique_ptr<Op> regroup(std::unique_ptr<Op> unknown_op) override {
         auto op_minus = cast_to<OpMinus>(std::move(unknown_op));
+        budget.charge(dynamic_cast<OpUnion&>(*op_minus->lhs).unions.size(), *op_minus->rhs);
         auto op_union = cast_to<OpUnion>(std::move(op_minus->lhs));
 
         std::vector<std::unique_ptr<Op>> distributed_minuses;

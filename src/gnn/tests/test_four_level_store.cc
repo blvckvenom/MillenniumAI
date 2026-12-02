@@ -1,14 +1,25 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cctype>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <set>
+#include <sstream>
+#include <string>
+#include <utility>
 #include <vector>
 
+#include <fcntl.h>
 #include <sys/resource.h>
+#include <unistd.h>
 
+#include "gnn/storage/block_store.h"
 #include "gnn/storage/cache_file.h"
+#include "gnn/storage/cache_stream_writer.h"
 #include "gnn/storage/cpu_cache.h"
 #include "gnn/storage/four_level_store.h"
 #include "gnn/storage/gpu_cache.h"
@@ -17,13 +28,35 @@
 #include "gnn/storage/packed_batch_store.h"
 #include "gnn/storage/row_mapping.h"
 #include "gnn/sampling/graph_sample.h"
+#include "gnn/sampling/minhash_reorderer.h"
 #include "gnn/sampling/sample_storage.h"
 #include "gnn/sampling/sampling_config.h"
+#include "gnn/training/batch_assembler.h"
 #include "graph_models/object_id.h"
 #include "gnn/tests/test_helpers.h"
+#include "misc/ablation_registry.h"
 
 namespace fs = std::filesystem;
 using namespace mdb::gnn;
+
+namespace {
+
+// The value a boolean ablation switch takes in this process, decided the way
+// Ablation::flag decides it: unset gives the fallback; "0", "false", "no" or
+// the empty string, in any letter case, give false; anything else gives true.
+// The OFF ctest entries set the variable for the whole binary, so a test that
+// tells the two arms apart reads it to know which arm it is checking.
+bool ablation_flag_expected(const char* name, bool fallback) {
+    const char* v = std::getenv(name);
+    if (v == nullptr) return fallback;
+    std::string low(v);
+    for (auto& c : low) {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    return !(low.empty() || low == "0" || low == "false" || low == "no");
+}
+
+}  // namespace
 
 // =============================================================================
 // Test Fixture
@@ -868,6 +901,57 @@ protected:
                 s.nodes_per_layer.resize(1);
                 s.nodes_per_layer[0].push_back(node_oids_[idx]);
                 s.all_unique_nodes.push_back(node_oids_[idx]);
+            }
+            storage.write_sample(s);
+        }
+        storage.finalize();
+
+        return SampleStorage::open(
+            SampleStorage::get_storage_path(db_folder_, name));
+    }
+
+    /// Create SampleStorage with two-layer batches: seeds[b] in layer 0,
+    /// neighbours[b] in layer 1, and one edge from every neighbour to a seed,
+    /// each with its own edge id. A baked block is readable only for a batch
+    /// with at least one hop, so tests that read baked blocks back need these
+    /// rather than the seed-only batches of create_samples.
+    SampleStorage create_two_layer_samples(
+        const std::string& name,
+        const std::vector<std::vector<uint64_t>>& seeds,
+        const std::vector<std::vector<uint64_t>>& neighbours)
+    {
+        SamplingConfig config;
+        config.projection_name = "test_proj";
+        config.sample_name = name;
+        config.fanouts = {2};
+        config.batch_size = 2;
+        config.train_ratio = 1.0;
+        config.val_ratio = 0.0;
+        config.test_ratio = 0.0;
+
+        auto storage = SampleStorage::create(db_folder_, config);
+        uint64_t next_edge = 1;
+        for (uint64_t bid = 0; bid < seeds.size(); ++bid) {
+            GraphSample s;
+            s.batch_id = bid;
+            s.split = SplitType::TRAIN;
+            s.nodes_per_layer.resize(2);
+            s.edges_per_layer.resize(1);
+            for (uint64_t idx : seeds[bid]) {
+                s.nodes_per_layer[0].push_back(node_oids_[idx]);
+            }
+            for (size_t j = 0; j < neighbours[bid].size(); ++j) {
+                s.nodes_per_layer[1].push_back(node_oids_[neighbours[bid][j]]);
+                auto& e = s.edges_per_layer[0];
+                e.src_indices.push_back(static_cast<int32_t>(j));
+                e.dst_indices.push_back(static_cast<int32_t>(j % seeds[bid].size()));
+                e.edge_ids.push_back(ObjectId(0xD500000000000000ULL | next_edge++));
+            }
+            std::set<uint64_t> seen;
+            for (const auto& layer : s.nodes_per_layer) {
+                for (const auto& oid : layer) {
+                    if (seen.insert(oid.id).second) s.all_unique_nodes.push_back(oid);
+                }
             }
             storage.write_sample(s);
         }
@@ -2221,5 +2305,461 @@ TEST_F(FourLevelStoreCoordTest, LoadBatchFeatures_WarnsOnZeroFilledNodes) {
     auto acc = cpu.accessor<float, 2>();
     for (uint64_t d = 0; d < D; ++d) {
         EXPECT_FLOAT_EQ(acc[0][d], 0.0f);
+    }
+}
+
+// =============================================================================
+// v2 assembly: the pinned destination is filled either directly (one pass) or
+// through a heap staging vector (two passes), as MDB_GNN_DIRECT_PINNED_ASSEMBLY
+// says. Both arms must serve exactly the source features. With one node in L1
+// and one in L2, the batches carry L1, L2 and L4 rows, so every tier the
+// switch touches is exercised.
+// =============================================================================
+
+TEST_F(FourLevelStoreCoordTest, V2AssemblyMatchesWithDirectPinnedSwitch) {
+    if (!torch::cuda::is_available()) {
+        GTEST_SKIP() << "CUDA not available: the v2 path needs an L1 cache on the GPU";
+    }
+    if (!ablation_flag_expected("MDB_GNN_ADDR_TABLE_GATHER", true)) {
+        GTEST_SKIP() << "MDB_GNN_ADDR_TABLE_GATHER is off: no batch reaches the v2 assembly";
+    }
+    auto samples = create_frequency_samples("fls_direct_pinned");
+    auto config = make_config(/*cpu_budget_nodes=*/1, /*reorder=*/false);
+    config.gpu.budget_bytes = 1 * D * sizeof(float);  // one node in L1
+
+    auto build_result = FourLevelStore::build(
+        FeatureMatrix::open(fmat_path_),
+        RowMapping::open(rmap_path_),
+        samples, config, db_folder_, "test_feat");
+    ASSERT_EQ(build_result.l1_nodes, 1u);
+    ASSERT_EQ(build_result.l2_nodes, 1u);
+
+    auto samples2 = SampleStorage::open(
+        SampleStorage::get_storage_path(db_folder_, "fls_direct_pinned"));
+    FourLevelStore store(db_folder_, "test_feat", samples2);
+    auto rm = RowMapping::open(rmap_path_);
+
+    for (uint64_t b = 0; b < 5; ++b) {
+        auto sample = samples2.read_sample(b);
+        bool used_v2 = false;
+        auto tensor = store.load_batch_features(sample, &used_v2);
+        EXPECT_TRUE(used_v2) << "batch " << b << " must be served by v2";
+        auto cpu = tensor.cpu().contiguous();
+        ASSERT_EQ(cpu.size(0), static_cast<int64_t>(sample.all_unique_nodes.size()));
+        ASSERT_EQ(cpu.size(1), static_cast<int64_t>(D));
+        auto acc = cpu.accessor<float, 2>();
+        for (size_t i = 0; i < sample.all_unique_nodes.size(); ++i) {
+            auto row = rm.find(sample.all_unique_nodes[i]);
+            ASSERT_TRUE(row.has_value());
+            for (uint64_t d = 0; d < D; ++d) {
+                EXPECT_EQ(acc[i][d], expected_feature(*row, d))
+                    << "batch " << b << " node " << i << " dim " << d;
+            }
+        }
+    }
+
+    // The switch is resolved inside the v2 assembly, so its line in the
+    // registry proves that assembly ran, and with the arm the env asked for.
+    const bool direct = ablation_flag_expected("MDB_GNN_DIRECT_PINNED_ASSEMBLY", true);
+    std::ostringstream report;
+    Ablation::report(report);
+    const std::string want = std::string("MDB_GNN_DIRECT_PINNED_ASSEMBLY=")
+                           + (direct ? "true" : "false");
+    EXPECT_NE(report.str().find(want), std::string::npos)
+        << "expected '" << want << "' in the ablation report:\n" << report.str();
+}
+
+// =============================================================================
+// Dispatch: with MDB_GNN_ADDR_TABLE_GATHER on, every batch whose addr table
+// exists is served by v2; with it off, every batch is served by the legacy
+// per-node classification although addr_tables/ is on disk. Both arms must
+// serve exactly the source features.
+// =============================================================================
+
+TEST_F(FourLevelStoreCoordTest, DispatchFollowsAddrGatherSwitch) {
+    if (!torch::cuda::is_available()) {
+        GTEST_SKIP() << "CUDA not available: the v2 path needs an L1 cache on the GPU";
+    }
+    auto samples = create_frequency_samples("fls_addr_gather");
+    auto config = make_config(/*cpu_budget_nodes=*/1, /*reorder=*/false);
+    config.gpu.budget_bytes = 1 * D * sizeof(float);  // one node in L1, so the gate holds
+
+    FourLevelStore::build(
+        FeatureMatrix::open(fmat_path_),
+        RowMapping::open(rmap_path_),
+        samples, config, db_folder_, "test_feat");
+
+    auto samples2 = SampleStorage::open(
+        SampleStorage::get_storage_path(db_folder_, "fls_addr_gather"));
+    FourLevelStore store(db_folder_, "test_feat", samples2);
+    auto rm = RowMapping::open(rmap_path_);
+
+    const bool gather = ablation_flag_expected("MDB_GNN_ADDR_TABLE_GATHER", true);
+    EXPECT_EQ(FourLevelStore::addr_table_gather_enabled(), gather);
+
+    for (uint64_t b = 0; b < 5; ++b) {
+        auto sample = samples2.read_sample(b);
+        bool used_v2 = !gather;  // poison: the call must always overwrite it
+        auto tensor = store.load_batch_features(sample, &used_v2);
+        EXPECT_EQ(used_v2, gather) << "batch " << b;
+        auto cpu = tensor.cpu().contiguous();
+        ASSERT_EQ(cpu.size(0), static_cast<int64_t>(sample.all_unique_nodes.size()));
+        auto acc = cpu.accessor<float, 2>();
+        for (size_t i = 0; i < sample.all_unique_nodes.size(); ++i) {
+            auto row = rm.find(sample.all_unique_nodes[i]);
+            ASSERT_TRUE(row.has_value());
+            for (uint64_t d = 0; d < D; ++d) {
+                EXPECT_EQ(acc[i][d], expected_feature(*row, d))
+                    << "batch " << b << " node " << i << " dim " << d;
+            }
+        }
+    }
+}
+
+// =============================================================================
+// BatchAssembler: self-contained blocks need the v2 gather, and the v2 gather
+// needs an L1 resident on the GPU. So the assembler is self-contained only when
+// the switch is on, CUDA is available and L1 holds a node; with the switch off
+// it must choose per-batch (Option-A) blocks even though addr_tables/ and
+// self-contained blocks are both on disk.
+// =============================================================================
+
+TEST_F(FourLevelStoreCoordTest, SelfContainedModeFollowsAddrGatherSwitch) {
+    // Seed-only batches bake blocks with zero hops, which the block reader
+    // rejects, so they would leave both arms in Option-A mode.
+    auto samples = create_two_layer_samples("fls_addr_gather_sc",
+        {{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 7}},
+        {{2, 3, 4}, {0, 5}, {1, 6, 7}, {2}, {3, 4, 5}});
+    auto config = make_config(/*cpu_budget_nodes=*/1, /*reorder=*/false);
+    config.bake_blocks = true;
+    config.gpu.budget_bytes = 1 * D * sizeof(float);  // one node in L1 on the GPU
+
+    auto build_result = FourLevelStore::build(
+        FeatureMatrix::open(fmat_path_),
+        RowMapping::open(rmap_path_),
+        samples, config, db_folder_, "test_feat");
+    ASSERT_TRUE(build_result.blocks_built_ok);
+
+    auto samples2 = SampleStorage::open(
+        SampleStorage::get_storage_path(db_folder_, "fls_addr_gather_sc"));
+    // The switch alone must decide the mode: the blocks on disk are
+    // self-contained for this sample set in both arms.
+    const uint64_t catalog_fp = samples2.get_catalog().sample_content_fp;
+    ASSERT_NE(catalog_fp, 0u);
+    ASSERT_EQ(BlockReader::read_store_fp(block_filename(samples2.get_path() / "blocks", 0)),
+              catalog_fp);
+
+    FourLevelStore store(db_folder_, "test_feat", samples2);
+    auto rm = RowMapping::open(rmap_path_);
+
+    testing::internal::CaptureStderr();
+    BatchAssembler assembler(store, samples2, nullptr, nullptr, rm, "test_feat");
+    const std::string err = testing::internal::GetCapturedStderr();
+
+    const bool gather = ablation_flag_expected("MDB_GNN_ADDR_TABLE_GATHER", true);
+    const bool v2 = gather && torch::cuda::is_available();
+    const std::string want = v2 ? "feature-load mode: self-contained"
+                                : "feature-load mode: Option-A blocks";
+    EXPECT_NE(err.find(want), std::string::npos)
+        << "expected '" << want << "', got: " << err;
+}
+
+// =============================================================================
+// BatchAssembler: the v2 gather serves only from an L1 resident on the GPU. With
+// no GPU L1, self-contained blocks would hand the store a placeholder sample it
+// cannot serve: every batch would be gathered twice and the legacy pass would
+// read zeros. The assembler must stay in Option-A blocks mode for either setting
+// of the switch, with or without CUDA.
+// =============================================================================
+
+TEST_F(FourLevelStoreCoordTest, SelfContainedModeNeedsGpuResidentL1) {
+    auto samples = create_two_layer_samples("fls_sc_no_gpu_l1",
+        {{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 7}},
+        {{2, 3, 4}, {0, 5}, {1, 6, 7}, {2}, {3, 4, 5}});
+    auto config = make_config(/*cpu_budget_nodes=*/1, /*reorder=*/false);  // no GPU L1
+    config.bake_blocks = true;
+
+    auto build_result = FourLevelStore::build(
+        FeatureMatrix::open(fmat_path_),
+        RowMapping::open(rmap_path_),
+        samples, config, db_folder_, "test_feat");
+    ASSERT_TRUE(build_result.blocks_built_ok);
+    ASSERT_EQ(build_result.l1_nodes, 0u);
+
+    auto samples2 = SampleStorage::open(
+        SampleStorage::get_storage_path(db_folder_, "fls_sc_no_gpu_l1"));
+    // The self-contained blocks are on disk and their fingerprint matches the
+    // sample, so the missing GPU L1 is the only reason to stay out of that mode.
+    const uint64_t catalog_fp = samples2.get_catalog().sample_content_fp;
+    ASSERT_NE(catalog_fp, 0u);
+    ASSERT_EQ(BlockReader::read_store_fp(block_filename(samples2.get_path() / "blocks", 0)),
+              catalog_fp);
+
+    FourLevelStore store(db_folder_, "test_feat", samples2);
+    auto rm = RowMapping::open(rmap_path_);
+
+    testing::internal::CaptureStderr();
+    BatchAssembler assembler(store, samples2, nullptr, nullptr, rm, "test_feat");
+    const std::string err = testing::internal::GetCapturedStderr();
+
+    EXPECT_NE(err.find("feature-load mode: Option-A blocks"), std::string::npos)
+        << "got: " << err;
+    EXPECT_EQ(err.find("feature-load mode: self-contained"), std::string::npos)
+        << "got: " << err;
+}
+
+// =============================================================================
+// Build with reorder: the MinHash pass re-reads every batch either without its
+// edges (the default) or in full (MDB_GNN_MINHASH_SKIP_EDGES=0). The
+// permutation depends only on each batch's node set, so in both arms the
+// reordered RowMapping must equal one computed independently from full
+// samples. These samples carry real edges, so skipping them is not trivially
+// the same as reading them.
+// =============================================================================
+
+TEST_F(FourLevelStoreCoordTest, Build_ReorderPermutationIndependentOfEdgeSkip) {
+    // Two-layer batches: seeds in layer 0, neighbours in layer 1, and one edge
+    // from every neighbour to a seed, each with its own edge id.
+    const std::vector<std::vector<uint64_t>> seeds = {
+        {0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 7}};
+    const std::vector<std::vector<uint64_t>> neighbours = {
+        {2, 3, 4}, {0, 5}, {1, 6, 7}, {2}, {3, 4, 5}};
+    const std::string name = "fls_minhash_edges";
+    auto samples = create_two_layer_samples(name, seeds, neighbours);
+    auto config = make_config(/*cpu_budget_nodes=*/1, /*reorder=*/true);
+
+    FourLevelStore::build(
+        FeatureMatrix::open(fmat_path_),
+        RowMapping::open(rmap_path_),
+        samples, config, db_folder_, "test_feat");
+
+    // The build restores the read mode after the MinHash pass: the same
+    // storage object must still hand back each batch's edges.
+    auto after = samples.read_sample(0);
+    ASSERT_EQ(after.edges_per_layer.size(), 1u);
+    EXPECT_EQ(after.edges_per_layer[0].src_indices.size(), neighbours[0].size());
+    EXPECT_EQ(after.edges_per_layer[0].edge_ids.size(), neighbours[0].size());
+
+    // The permutation computed independently, from full samples read through
+    // a fresh storage, mapped to source rows the way the build maps them.
+    auto fresh = SampleStorage::open(SampleStorage::get_storage_path(db_folder_, name));
+    auto rm = RowMapping::open(rmap_path_);
+    MinHashReorderer reorderer(config.minhash);
+    reorderer.build_access_graph(seeds.size(),
+        [&](uint64_t batch_id) -> std::vector<uint64_t> {
+            auto s = fresh.read_sample(batch_id);
+            std::vector<uint64_t> rows;
+            rows.reserve(s.all_unique_nodes.size());
+            for (const auto& oid : s.all_unique_nodes) {
+                auto row = rm.find(oid);
+                if (row.has_value()) rows.push_back(*row);
+            }
+            return rows;
+        });
+    auto perm = reorderer.compute_permutation(N);
+    ASSERT_EQ(perm.size(), N);
+
+    auto reord_rm = RowMapping::open(gnn_dir_ / "test_feat_reordered.rmap");
+    ASSERT_EQ(reord_rm.size(), N);
+    for (uint64_t i = 0; i < N; ++i) {
+        EXPECT_EQ(reord_rm.get(i).id, rm.get(perm[i]).id) << "position " << i;
+    }
+}
+
+// =============================================================================
+// Build: which accessed nodes fill the cache follows
+// MDB_GNN_STORE_FREQUENCY_TIERS. Node 7 is in all four batches and nodes 1-4
+// in one each, so the hottest node is NOT the lowest accessed row (the
+// frequency fixture above cannot tell the arms apart: its hottest node is
+// row 0). With a one-node L2: on, the sort puts node 7 first and it is
+// cached; off, the ascending row order puts node 1 first and node 7, accessed
+// more than once, is counted as L3. Nodes 0, 5 and 6 are never accessed and
+// count as L4 in both arms.
+// =============================================================================
+
+TEST_F(FourLevelStoreCoordTest, Build_TierFillFollowsFrequencySwitch) {
+    auto samples = create_samples("fls_freq_tiers", {{7, 1}, {7, 2}, {7, 3}, {7, 4}});
+    auto config = make_config(/*cpu_budget_nodes=*/1, /*reorder=*/false);
+
+    auto result = FourLevelStore::build(
+        FeatureMatrix::open(fmat_path_),
+        RowMapping::open(rmap_path_),
+        samples, config, db_folder_, "test_feat");
+
+    const bool by_frequency = ablation_flag_expected("MDB_GNN_STORE_FREQUENCY_TIERS", true);
+    EXPECT_EQ(result.l1_nodes, 0u);
+    EXPECT_EQ(result.l2_nodes, 1u);
+
+    CpuCache cache(gnn_dir_ / "test_feat_cpu_cache.bin");
+    ASSERT_EQ(cache.num_nodes(), 1u);
+    if (by_frequency) {
+        EXPECT_TRUE(cache.contains(node_oids_[7]));
+        EXPECT_FALSE(cache.contains(node_oids_[1]));
+        EXPECT_EQ(result.l3_nodes, 0u);
+        EXPECT_EQ(result.l4_nodes, 7u);
+    } else {
+        EXPECT_TRUE(cache.contains(node_oids_[1]));
+        EXPECT_FALSE(cache.contains(node_oids_[7]));
+        EXPECT_EQ(result.l3_nodes, 1u);
+        EXPECT_EQ(result.l4_nodes, 6u);
+    }
+}
+
+// =============================================================================
+// Cache files: the on-disk entry order follows MDB_GNN_CACHE_FILL_ROW_ORDER.
+// On, the entries are sorted by source row; off, they keep the order the
+// caller passed. Readers hash the file's own OID table, so a lookup serves
+// the same values in both arms.
+// =============================================================================
+
+TEST_F(FourLevelStoreTest, CacheFileOrderFollowsFillSwitch) {
+    const bool row_order = ablation_flag_expected("MDB_GNN_CACHE_FILL_ROW_ORDER", true);
+    const std::vector<uint64_t> rows = {5, 2, 7};  // input order, not row order
+    std::vector<ObjectId> nodes;
+    for (uint64_t r : rows) nodes.push_back(node_oids_[r]);
+    const std::vector<uint64_t> want = row_order
+        ? std::vector<uint64_t>{node_oids_[2].id, node_oids_[5].id, node_oids_[7].id}
+        : std::vector<uint64_t>{node_oids_[5].id, node_oids_[2].id, node_oids_[7].id};
+
+    // The OID table sits right after the fixed-size header.
+    auto read_oid_table = [](const fs::path& path, size_t n) {
+        std::vector<uint64_t> ids(n, 0);
+        std::ifstream f(path, std::ios::binary);
+        f.seekg(static_cast<std::streamoff>(CacheFileHeader::SIZE));
+        f.read(reinterpret_cast<char*>(ids.data()),
+               static_cast<std::streamsize>(n * sizeof(uint64_t)));
+        EXPECT_TRUE(f.good()) << "short read of the OID table in " << path;
+        return ids;
+    };
+
+    auto cpu_path = test_dir_ / "cpu_fill_order.bin";
+    CpuCache::build(nodes, *fm_, *rm_, cpu_path);
+    EXPECT_EQ(read_oid_table(cpu_path, nodes.size()), want);
+
+    auto gpu_path = test_dir_ / "gpu_fill_order.bin";
+    GpuCache::build(nodes, *fm_, *rm_, gpu_path);
+    EXPECT_EQ(read_oid_table(gpu_path, nodes.size()), want);
+
+    // Served values, queried in input order: each hit carries its own row.
+    CpuCache cpu(cpu_path);
+    auto cr = cpu.lookup(nodes);
+    ASSERT_EQ(cr.hit_positions.size(), nodes.size());
+    const float* cdata = reinterpret_cast<const float*>(cr.features.data());
+    for (size_t h = 0; h < nodes.size(); ++h) {
+        EXPECT_EQ(cr.hit_positions[h], h);
+        for (uint64_t c = 0; c < D; ++c) {
+            EXPECT_EQ(cdata[h * D + c], expected_feature(rows[h], c))
+                << "CPU cache hit " << h << " dim " << c;
+        }
+    }
+
+    GpuCache gpu(gpu_path);
+    auto gr = gpu.lookup(nodes);
+    ASSERT_EQ(gr.hit_positions.size(), nodes.size());
+    auto gfeat = gr.features.cpu().contiguous();
+    auto gacc = gfeat.accessor<float, 2>();
+    for (size_t h = 0; h < nodes.size(); ++h) {
+        EXPECT_EQ(gr.hit_positions[h], h);
+        for (uint64_t c = 0; c < D; ++c) {
+            EXPECT_EQ(gacc[h][c], expected_feature(rows[h], c))
+                << "GPU cache hit " << h << " dim " << c;
+        }
+    }
+}
+
+// =============================================================================
+// Cache files: the same bytes whichever writer produced them
+// =============================================================================
+
+namespace {
+
+std::vector<char> read_whole_file(const fs::path& path) {
+    std::ifstream f(path, std::ios::binary);
+    return std::vector<char>((std::istreambuf_iterator<char>(f)),
+                             std::istreambuf_iterator<char>());
+}
+
+// The GNNC layout written from first principles: header, then the OID of each
+// entry, then the source row of each entry, in entry order.
+std::vector<char> expected_cache_bytes(const std::vector<std::pair<uint64_t, uint64_t>>& row_oid,
+                                       const FeatureMatrix& fm) {
+    const auto header = CacheFileHeader::make(row_oid.size(), fm.num_cols(), fm.dtype());
+    std::vector<char> out(reinterpret_cast<const char*>(&header),
+                          reinterpret_cast<const char*>(&header) + sizeof(header));
+    for (const auto& [row, oid] : row_oid) {
+        out.insert(out.end(), reinterpret_cast<const char*>(&oid),
+                   reinterpret_cast<const char*>(&oid) + sizeof(oid));
+    }
+    for (const auto& [row, oid] : row_oid) {
+        const char* src = static_cast<const char*>(fm.row(row));
+        out.insert(out.end(), src, src + fm.row_bytes());
+    }
+    return out;
+}
+
+}  // namespace
+
+// Runs under the default arm and under the arm with the streamed write and the
+// scan release off: both must produce exactly the bytes laid out above.
+TEST_F(FourLevelStoreTest, CacheFileBytesIndependentOfWriter) {
+    const bool row_order = ablation_flag_expected("MDB_GNN_CACHE_FILL_ROW_ORDER", true);
+    const std::vector<uint64_t> rows = {6, 1, 4, 3};
+    std::vector<ObjectId> nodes;
+    std::vector<std::pair<uint64_t, uint64_t>> row_oid;
+    for (uint64_t r : rows) {
+        nodes.push_back(node_oids_[r]);
+        row_oid.emplace_back(r, node_oids_[r].id);
+    }
+    if (row_order) std::sort(row_oid.begin(), row_oid.end());
+    const auto want = expected_cache_bytes(row_oid, *fm_);
+
+    auto cpu_path = test_dir_ / "cpu_bytes.bin";
+    CpuCache::build(nodes, *fm_, *rm_, cpu_path);
+    EXPECT_EQ(read_whole_file(cpu_path), want);
+
+    auto gpu_path = test_dir_ / "gpu_bytes.bin";
+    GpuCache::build(nodes, *fm_, *rm_, gpu_path);
+    EXPECT_EQ(read_whole_file(gpu_path), want);
+}
+
+// The streamed writer with slices of a few rows, so a file spans many slices
+// and the source spans many pages: the bytes must match the layout for every
+// worker count, and every source row must still read back after the drops.
+TEST_F(FourLevelStoreTest, CacheStreamedWriterSlicesAndDrops) {
+    constexpr uint64_t kRows = 3000;  // 16-byte rows: about 12 pages of source
+    std::vector<float> values(kRows * D);
+    std::vector<ObjectId> oids(kRows);
+    for (uint64_t r = 0; r < kRows; ++r) {
+        oids[r] = ObjectId(0xD400000000000000ULL | (r + 100));
+        for (uint64_t c = 0; c < D; ++c) values[r * D + c] = static_cast<float>(r * 10 + c);
+    }
+    auto fm = FeatureMatrix::create(test_dir_ / "big.fmat", kRows, D, GnnDtype::FLOAT32,
+                                    values.data());
+
+    struct Entry { uint64_t row; ObjectId oid; };
+    std::vector<Entry> entries;
+    std::vector<std::pair<uint64_t, uint64_t>> row_oid;
+    for (uint64_t r = 1; r < kRows; r += 3) {
+        entries.push_back({r, oids[r]});
+        row_oid.emplace_back(r, oids[r].id);
+    }
+    const auto want = expected_cache_bytes(row_oid, fm);
+    const auto header = CacheFileHeader::make(entries.size(), D, GnnDtype::FLOAT32);
+
+    for (unsigned workers : {1u, 3u}) {
+        auto path = test_dir_ / ("streamed_" + std::to_string(workers) + ".bin");
+        int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        ASSERT_GE(fd, 0);
+        write_cache_file_streamed(fd, path.string(), header, entries, fm, workers,
+                                  /*rows_ascending=*/true,
+                                  /*slice_bytes=*/7 * fm.row_bytes());
+        ::close(fd);
+        EXPECT_EQ(read_whole_file(path), want) << "workers=" << workers;
+    }
+    for (uint64_t r = 0; r < kRows; ++r) {
+        const float* row = fm.row_as<float>(r);
+        for (uint64_t c = 0; c < D; ++c) {
+            ASSERT_EQ(row[c], static_cast<float>(r * 10 + c)) << "row " << r;
+        }
     }
 }

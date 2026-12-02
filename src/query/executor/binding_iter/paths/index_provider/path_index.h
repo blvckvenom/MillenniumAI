@@ -14,6 +14,7 @@ Timeout Exceptions:
 #include "query/executor/binding_iter/paths/index_provider/trie/edge_trie.h"
 #include "query/executor/binding_iter/paths/index_provider/trie/hash_trie.h"
 #include "query/executor/binding_iter/paths/index_provider/trie/trie.h"
+#include "query/interruption_flag.h"
 #include "storage/index/bplus_tree/bplus_tree.h"
 
 namespace Paths {
@@ -68,7 +69,7 @@ public:
     virtual ~Index() = default;
 
     // Get iterator for current results
-    virtual std::unique_ptr<EdgeIter> get_iter(uint64_t node_id, bool* interruption_requested) = 0;
+    virtual std::unique_ptr<EdgeIter> get_iter(uint64_t node_id, InterruptionFlag interruption_requested) = 0;
 };
 
 /*
@@ -164,10 +165,10 @@ private:
     uint64_t* end;
 
     // Interruption
-    bool* interruption_requested;
+    InterruptionFlag interruption_requested;
 
 public:
-    TrieIndexIterator(bool* interruption_requested, uint64_t* start, uint64_t* end) :
+    TrieIndexIterator(InterruptionFlag interruption_requested, uint64_t* start, uint64_t* end) :
         current                (start - 1),
         end                    (end),
         interruption_requested (interruption_requested) { }
@@ -190,7 +191,7 @@ public:
     TrieIndex(std::unique_ptr<Trie> trie) :
         trie (std::move(trie)) { }
 
-    std::unique_ptr<EdgeIter> get_iter(uint64_t node_id, bool* interruption_requested) override;
+    std::unique_ptr<EdgeIter> get_iter(uint64_t node_id, InterruptionFlag interruption_requested) override;
 };
 
 /*
@@ -205,10 +206,10 @@ private:
     std::pair<uint64_t, uint64_t>* end;
 
     // Interruption
-    bool* interruption_requested;
+    InterruptionFlag interruption_requested;
 
 public:
-    EdgeTrieIndexIterator(bool* interruption_requested, std::pair<uint64_t, uint64_t>* start, std::pair<uint64_t, uint64_t>* end) :
+    EdgeTrieIndexIterator(InterruptionFlag interruption_requested, std::pair<uint64_t, uint64_t>* start, std::pair<uint64_t, uint64_t>* end) :
         current                (start - 1),
         end                    (end),
         interruption_requested (interruption_requested) { }
@@ -232,7 +233,7 @@ public:
     EdgeTrieIndex(std::unique_ptr<EdgeTrie> trie) :
         trie (std::move(trie)) { }
 
-    std::unique_ptr<EdgeIter> get_iter(uint64_t node_id, bool* interruption_requested) override;
+    std::unique_ptr<EdgeIter> get_iter(uint64_t node_id, InterruptionFlag interruption_requested) override;
 };
 
 /*
@@ -247,10 +248,10 @@ private:
     uint64_t* end;
 
     // Interruption
-    bool* interruption_requested;
+    InterruptionFlag interruption_requested;
 
 public:
-    HashTrieIndexIterator(bool* interruption_requested, uint64_t* start, uint64_t* end) :
+    HashTrieIndexIterator(InterruptionFlag interruption_requested, uint64_t* start, uint64_t* end) :
         current                (start - 1),
         end                    (end),
         interruption_requested (interruption_requested) { }
@@ -273,7 +274,7 @@ public:
     HashTrieIndex(std::unique_ptr<HashTrie> hash_trie) :
         hash_trie (std::move(hash_trie)) { }
 
-    std::unique_ptr<EdgeIter> get_iter(uint64_t node_id, bool* interruption_requested) override;
+    std::unique_ptr<EdgeIter> get_iter(uint64_t node_id, InterruptionFlag interruption_requested) override;
 };
 
 } // namespace Paths

@@ -23,6 +23,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace mdb::gnn {
 
@@ -79,6 +80,15 @@ struct HostCsrArrays {
     std::size_t     n_rows       = 0;
     std::size_t     n_edges      = 0;
     uint64_t        dst_type_tag = 0;        // tag << 56
+
+    // Optional file backing of `col_idx`. When `col_file_path` is non-empty,
+    // col_idx[0, n_edges) holds the same bytes as the file range starting at
+    // `col_file_offset`, and the resident upload reads that range from the file
+    // in large sequential blocks instead of faulting the pages in through
+    // `col_idx`. Empty => the upload copies from `col_idx`, as do the pinned and
+    // tiled paths in every case.
+    std::string     col_file_path;
+    std::uint64_t   col_file_offset = 0;
 };
 
 /**
@@ -171,7 +181,10 @@ public:
      * Leaves `resident=true, tiled=false` and d_row_ptr/d_col_idx pointing at
      * the owned device buffers. Silent no-op without GPU/CUDA. The kernel's
      * output is byte-identical to build_and_register's (the RNG does not depend
-     * on where col_idx lives).
+     * on where col_idx lives). When `col_file_path` is set, COL_IDX is read
+     * from that file range in large sequential blocks through two pinned
+     * staging buffers; any read or staging failure falls back to copying from
+     * `col_idx`, so the device bytes are the same either way.
      *
      * @throws std::logic_error if a registration is already active.
      * @throws CudaException if a CUDA call fails (partial buffers freed).

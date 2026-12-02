@@ -50,6 +50,8 @@ Server usage: mdb server <db_folder> [options]
     --log-debug <bool>                 Include debug category in log
     --log-error <bool>                 Include error category in log
     --log-info <bool>                  Include info category in log
+    --query-log <dir>                  Write a JSONL log of queries and procedure calls in <dir>
+    --query-log-files <bool>           Also write each query's text and output to a file
 )";
 }
 

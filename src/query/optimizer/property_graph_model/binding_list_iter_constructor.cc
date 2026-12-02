@@ -3,6 +3,7 @@
 #include "graph_models/gql/comparisons.h"
 #include "graph_models/gql/conversions.h"
 #include "graph_models/gql/gql_model.h"
+#include "query/exceptions.h"
 #include "query/executor/binding_iter/aggregation/aggregation.h"
 #include "query/executor/binding_iter/binding_expr/binding_expr_var.h"
 #include "query/executor/binding_iter/distinct_hash.h"
@@ -493,6 +494,16 @@ void PathBindingIterConstructor::visit(OpLinearPattern& op_linear_pattern)
         for (auto var : plan->get_vars()) {
             assigned_vars.insert(var);
         }
+    }
+
+    join_steps += base_plans.size();
+    if (join_steps > MAX_JOIN_STEPS) {
+        throw QueryException(
+            "query too large to plan: more than " + std::to_string(MAX_JOIN_STEPS)
+            + " join steps in all, counting each edge, lone node, property and label of its path"
+            + " patterns after the properties and labels of a WHERE are pushed into every pattern"
+            + " that holds their variable"
+        );
     }
 
     std::unique_ptr<Plan> root_plan = GreedyOptimizer::get_plan(base_plans);

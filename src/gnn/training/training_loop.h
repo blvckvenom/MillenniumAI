@@ -140,8 +140,15 @@ public:
         // c10::cuda::CUDACachingAllocator::emptyCache() periodically
         // releases unused blocks back to CUDA. Cost: ~1-2 ms per call on
         // RTX 5070 Ti; default 100 ⇒ ~24 ms overhead per 1200-batch
-        // epoch (<0.05%). Set to 0 to disable.
+        // epoch (<0.05%). A full reclaim also runs at the end of every
+        // epoch. Set to 0 to disable both: no reclaim during training.
         uint64_t empty_cache_every_n_batches = 100;
+
+        // Keep the per-batch loss on the device and read it once per epoch,
+        // and decide backward and eval from the CPU-side num_labeled. False
+        // reads label_mask.any() and the loss back on every batch, two
+        // device-to-host syncs; the losses come out the same either way.
+        bool        defer_loss_sync = true;
 
         // Profile instrumentation: when non-empty,
         // per-batch timings are persisted to this CSV path (train + val +
@@ -307,6 +314,26 @@ public:
      */
     double evaluate(uint64_t start_batch, uint64_t count);
 
+    // =========================================================================
+    // CUDA cache reclaim schedule
+    // =========================================================================
+
+    /**
+     * @brief Whether a CUDA caching-allocator reclaim is due.
+     *
+     * The single rule behind Config::empty_cache_every_n_batches, shared by
+     * the periodic reclaim after a training batch (end_of_epoch false, with
+     * batches_done counting the batches trained so far) and the one at the
+     * end of each epoch (end_of_epoch true). A period of 0 turns both off.
+     * Pure arithmetic, so it is tested without a GPU; the callers add the
+     * device check.
+     */
+    static bool cuda_reclaim_due(uint64_t period, uint64_t batches_done,
+                                 bool end_of_epoch) noexcept {
+        if (period == 0) return false;
+        return end_of_epoch || batches_done % period == 0;
+    }
+
 private:
     // =========================================================================
     // train() stage helpers
@@ -352,12 +379,14 @@ private:
 
     // One optimizer step for a train batch: zero_grad, forward, and — when
     // the batch has labeled seeds — loss, backward, optimizer step, and the
-    // on-device loss accumulation. Assumes mini's tensors are already on the
-    // model's device. Mutates the epoch accumulators and the forward/backward
-    // wall-time fields of bt and result.
+    // loss accumulation: on the device into epoch_loss_sum, or on the host
+    // into host_loss_sum when config_.defer_loss_sync is false. Assumes
+    // mini's tensors are already on the model's device. Mutates the epoch
+    // accumulators and the forward/backward wall-time fields of bt and result.
     void forward_backward_step_(MiniBatch&     mini,
                                 BatchTiming&   bt,
                                 torch::Tensor& epoch_loss_sum,
+                                double&        host_loss_sum,
                                 uint64_t&      num_labeled_batches,
                                 Result&        result);
 

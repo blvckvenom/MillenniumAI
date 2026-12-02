@@ -13,7 +13,9 @@ struct LetItem {
     LetItem(VarId var_id, std::unique_ptr<Expr> expr) :
         var_id(var_id),
         expr(std::move(expr))
-    { }
+    {
+        require_expr(this->expr);
+    }
 };
 
 class OpLet : public Op {
@@ -63,7 +65,7 @@ public:
                 os << ", ";
             }
             os << item.var_id << "=";
-            item.expr->accept_visitor(expr_printer);
+            expr_printer.print_child(item.expr.get());
         }
 
         os << ")\n";

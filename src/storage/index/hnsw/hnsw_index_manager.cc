@@ -223,15 +223,39 @@ uint_fast32_t HNSWIndexManager::create_hnsw_index(
     MetricType metric_type
 )
 {
+    uint_fast32_t result;
+    auto hnsw_index = build_hnsw_index<model_id>(
+        name,
+        predicate,
+        dimension,
+        max_edges,
+        num_candidates,
+        metric_type,
+        result
+    );
+    register_hnsw_index<model_id>(name, predicate, metric_type, std::move(hnsw_index));
+    return result;
+}
+
+template<Catalog::ModelID model_id>
+std::unique_ptr<HNSWIndex> HNSWIndexManager::build_hnsw_index(
+    const std::string& name,
+    const std::string& predicate,
+    uint64_t dimension,
+    uint64_t max_edges,
+    uint64_t num_candidates,
+    MetricType metric_type,
+    uint_fast32_t& inserted_elements
+)
+{
     try {
         const auto metric_func = metric_type2metric_func(metric_type);
         auto hnsw_index = HNSWIndex::create(name, dimension, max_edges, num_candidates, metric_func);
 
-        uint_fast32_t result;
         if constexpr (model_id == Catalog::ModelID::QUAD) {
-            result = hnsw_index->index_property(predicate);
+            inserted_elements = hnsw_index->index_property(predicate);
         } else if constexpr (model_id == Catalog::ModelID::RDF) {
-            result = hnsw_index->index_predicate(predicate);
+            inserted_elements = hnsw_index->index_predicate(predicate);
         } else {
             throw std::runtime_error(
                 "Unhandled ModelID at HNSWIndexManager::create_hnsw_index: "
@@ -242,18 +266,7 @@ uint_fast32_t HNSWIndexManager::create_hnsw_index(
         // write the index to disk
         write_to_disk(name, hnsw_index.get());
         hnsw_index->has_changes = false;
-
-        std::unique_lock lck(name2hnsw_index_mutex);
-        name2hnsw_index[name] = std::move(hnsw_index);
-        name2metadata[name] = {
-            metric_type,
-            predicate,
-            model_id == Catalog::ModelID::QUAD ? HNSWSource::PROPERTY : HNSWSource::PREDICATE,
-            "" // these two builders always read the base graph
-        };
-        predicate2names[predicate].emplace_back(name);
-        has_changes_.store(true, std::memory_order_release);
-        return result;
+        return hnsw_index;
     } catch (const std::exception& e) {
         throw std::runtime_error("Failed to create HNSW index \"" + name + "\": " + e.what());
     } catch (...) {
@@ -261,10 +274,63 @@ uint_fast32_t HNSWIndexManager::create_hnsw_index(
     }
 }
 
+template<Catalog::ModelID model_id>
+void HNSWIndexManager::register_hnsw_index(
+    const std::string& name,
+    const std::string& predicate,
+    MetricType metric_type,
+    std::unique_ptr<HNSWIndex> index
+)
+{
+    std::unique_lock lck(name2hnsw_index_mutex);
+    name2hnsw_index[name] = std::move(index);
+    name2metadata[name] = {
+        metric_type,
+        predicate,
+        model_id == Catalog::ModelID::QUAD ? HNSWSource::PROPERTY : HNSWSource::PREDICATE,
+        "" // these two builders always read the base graph
+    };
+    predicate2names[predicate].emplace_back(name);
+    has_changes_.store(true, std::memory_order_release);
+}
+
+void HNSWIndexManager::remove_unregistered_hnsw_index_folder(const std::string& name)
+{
+    const fs::path name_path(name);
+    if (name.empty() || name == "." || name == ".." || name_path.has_parent_path()) {
+        logger.error() << "Did not remove the folder of the HNSW index \"" << name
+                       << "\": its name is not a folder name";
+        return;
+    }
+    const auto relative_index_path = fs::path(HNSW_INDEX_DIR) / name_path;
+    const auto absolute_index_path = file_manager.get_file_path(relative_index_path);
+    std::error_code ec;
+    if (!fs::exists(absolute_index_path, ec)) {
+        // Never made, as when the name is too long to be a folder name.
+        return;
+    }
+    fs::remove_all(absolute_index_path, ec);
+    if (ec) {
+        logger.error() << "Failed to remove the folder of the HNSW index \"" << name
+                       << "\": " << ec.message();
+    }
+}
+
 template uint_fast32_t HNSWIndexManager::create_hnsw_index<
     Catalog::ModelID::QUAD>(const std::string&, const std::string&, uint64_t, uint64_t, uint64_t, MetricType);
 template uint_fast32_t HNSWIndexManager::create_hnsw_index<
     Catalog::ModelID::RDF>(const std::string&, const std::string&, uint64_t, uint64_t, uint64_t, MetricType);
+template std::unique_ptr<HNSWIndex> HNSWIndexManager::build_hnsw_index<Catalog::ModelID::RDF>(
+    const std::string&,
+    const std::string&,
+    uint64_t,
+    uint64_t,
+    uint64_t,
+    MetricType,
+    uint_fast32_t&
+);
+template void HNSWIndexManager::register_hnsw_index<
+    Catalog::ModelID::RDF>(const std::string&, const std::string&, MetricType, std::unique_ptr<HNSWIndex>);
 // Note: GQL uses a different HNSW creation path (direct HNSWIndex::create +
 // index_from_raw_embeddings + write_to_disk + load_hnsw_index) via
 // gnn_hnsw_create_procedure.cc, so no GQL template instantiation is needed.

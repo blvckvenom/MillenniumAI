@@ -4,9 +4,19 @@
 #include "query/parser/op/sparql/op_visitor.h"
 
 namespace SPARQL {
+class UnionDistributionBudget;
+
+// Rewrites the patterns of EXISTS and NOT EXISTS as the query's own, within
+// the same budget of UNION distribution.
 class RewriteExprSubqueries : public OpVisitor {
 private:
+    UnionDistributionBudget& union_budget;
+
 public:
+    explicit RewriteExprSubqueries(UnionDistributionBudget& union_budget) :
+        union_budget(union_budget)
+    { }
+
     void visit(OpConstruct&) override;
     void visit(OpDescribe&) override;
     void visit(OpEmpty&) override;
@@ -45,7 +55,13 @@ public:
 
 class RewriteExprSubqueriesExpr : public ExprVisitor {
 private:
+    UnionDistributionBudget& union_budget;
+
 public:
+    explicit RewriteExprSubqueriesExpr(UnionDistributionBudget& union_budget) :
+        union_budget(union_budget)
+    { }
+
     void visit(ExprVar&) override;
     void visit(ExprTerm&) override;
     void visit(ExprEqual&) override;

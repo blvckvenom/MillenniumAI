@@ -18,9 +18,12 @@ certain worker.
 
 #pragma once
 
+#include <atomic>
+#include <chrono>
 #include <map>
 #include <mutex>
 #include <queue>
+#include <string>
 #include <vector>
 
 #include <boost/unordered/unordered_flat_map.hpp>
@@ -132,8 +135,12 @@ public:
 
     bool is_editable(Page& page) const;
 
-    // expected to be called only from main thread, not workers.
-    // returns true if there was a pending write
+    // Takes the next entry of the write queue and writes that committed page,
+    // unless the clock already wrote it or a newer committed version of the
+    // page replaces it. Threads that call it at once take turns (the server's
+    // main thread and the destructor are the callers): two of them writing
+    // two versions of a page could otherwise land them in either order.
+    // returns true if the queue had an entry
     bool try_flush_page();
 
 private:
@@ -152,12 +159,35 @@ private:
     // used for page replacement
     uint64_t vp_clock = 0;
 
-    // prevents concurrent modifications in vp_map
+    // Whether the clock has warned that it could not write a committed page
+    // to make room, when it last did, and how many such failures it has not
+    // reported since then. Changed under vp_mutex.
+    bool write_failure_warned = false;
+    std::chrono::steady_clock::time_point last_write_failure_warning;
+    uint64_t unreported_write_failures = 0;
+
+    // Held by try_flush_page() from start to end, so that one thread at a
+    // time drains the write queue.
+    std::mutex flush_mutex;
+
+    // prevents concurrent modifications in vp_map, in the version chains and
+    // in the frames' flags, and keeps any frame with no pins from being pinned.
+    // Locks are always taken in this order: flush_mutex, vp_mutex,
+    // running_version_count_mutex, pending_write_mutex.
     std::mutex vp_mutex;
 
     // used to search the index in the vp_pool of a certain versioned page
     // it points to the oldest version present in the pool
     boost::unordered_flat_map<PageId, Page*, PageId::Hasher> vp_map;
+
+    // Version given to a page read from its file. Every running query may
+    // read it: the buffer never drops a version that a running query reads,
+    // and never drops a committed version before it is written or a newer
+    // committed one replaces it, so a page that is not in the buffer has in
+    // its file the version that every running query would read. Using the
+    // version of the query that happened to read the page made a query that
+    // started earlier find a version newer than its own.
+    static constexpr uint64_t ON_DISK_VERSION = 0;
 
     // last version that finished its execution
     uint64_t last_stable_version = 0;
@@ -210,7 +240,16 @@ private:
 
     std::mutex pending_write_mutex;
 
+    // Committed pages waiting to be written, oldest commit first. An entry
+    // whose page no longer has pending_write set was written or replaced by
+    // the clock, and its frame may hold another page by now.
     std::queue<Page*> pending_writes;
+
+    // The page try_flush_page() took out of the queue and writes without
+    // holding vp_mutex (changed under vp_mutex), and whether that write is
+    // still going on.
+    Page* flush_write_page = nullptr;
+    std::atomic<bool> flush_write_running { false };
 
     BufferManager(
         uint64_t versioned_page_buffer_pool_size,
@@ -218,8 +257,53 @@ private:
         uint64_t workers
     );
 
-    // returns an unpinned page from vp_pool
+    // returns an unpinned page from vp_pool that is out of vp_map and of every
+    // version chain, and whose content is on disk or no longer needed.
+    // Must be called with vp_mutex locked. When no frame can be reused it
+    // stops the process (see stop_for_want_of_frames()).
     Page& get_vpage_available();
+
+    // Whether `page`, taken from the write queue, still has to be written:
+    // not when the clock already wrote or dropped it, nor when a newer
+    // committed version follows it, which reaches the file on its own (then
+    // the page is marked clean). Must be called with vp_mutex locked.
+    bool needs_write(Page& page);
+
+    // Called with vp_mutex locked when no frame can be reused, which happens
+    // when the frames that running queries pin, the old versions they read
+    // and the changes of the running write fill the buffer. A write holds
+    // two frames for each page of a file it changes (the version it read and
+    // its own) and one for each page it appends until it commits, so it can
+    // change about half as many pages as there are frames. Writes every
+    // committed page that has not reached its file, so that the files hold
+    // whole commits, and stops the process. A write the flush has under way
+    // gets a few seconds to end; if it does not, no version of its page is
+    // written and the message names it.
+    [[noreturn]] void stop_for_want_of_frames(const std::string& write_error);
+
+    // Warns that the clock could not write a committed page, at most once
+    // per interval, counting the failures it leaves unsaid. Must be called
+    // with vp_mutex locked.
+    void warn_write_failure(const std::string& error);
+
+    // true if a running query reads at a version in [from, until)
+    bool version_in_use(uint64_t from, uint64_t until);
+
+    // Pinned zeros for `page_id`, in a frame that nothing else leads to and
+    // that the clock may take again once it is unpinned. It is what a query
+    // that cannot write reads for a page past the end of its file. Must be
+    // called with vp_mutex locked.
+    Page& get_detached_zero_page(PageId page_id);
+
+    // Whether the current query may write pages: it runs in an editable
+    // version scope, or outside any scope (a context that never went through
+    // QueryContext::prepare()).
+    static bool query_may_write();
+
+    // Debug check of get_page_editable(), append_page(), need_edit_version()
+    // and is_editable(): the current query is not in a read-only version
+    // scope.
+    static void assert_query_may_write();
 
     // returns an unpinned page from the pp_pool
     PPage& get_ppage_available(uint_fast32_t thread_number) noexcept;

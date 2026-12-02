@@ -1,5 +1,6 @@
 #pragma once
 
+#include <exception>
 #include <optional>
 
 #include "query/executor/binding_iter/binding_expr/binding_expr.h"
@@ -27,6 +28,19 @@ public:
 
     // true if expression is from order by or return
     bool after_group = false;
+
+    // Thrown in constant_only mode by every expression that reads a binding.
+    struct NotConstant : std::exception {
+        const char* what() const noexcept override
+        {
+            return "expression reads a binding";
+        }
+    };
+
+    // When true, the conversion refuses any expression that reads a binding
+    // (variables, properties, labels, element ids, property maps and
+    // aggregates), so its caller may evaluate the result once, without one.
+    bool constant_only = false;
 
     // This constructor is used to visit expressions that must not have aggregations or group variables.
     ExprToBindingExpr() :

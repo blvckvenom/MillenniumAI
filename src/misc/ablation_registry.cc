@@ -7,7 +7,10 @@
 #include <iostream>
 #include <mutex>
 #include <ostream>
+#include <string>
 #include <vector>
+
+#include "misc/logger.h"
 
 namespace {
 
@@ -18,6 +21,7 @@ struct Entry {
     const char* source;     // "env" | "default"
     bool        honoured;   // false when the build cannot act on it
     std::string note;       // why it was rejected, or why it is inert
+    bool        is_volatile = false;  // re-read per call (watch); re-emitted on change
 };
 
 // A vector and not a map: the ORDER in which switches resolve is itself
@@ -37,21 +41,33 @@ std::mutex& lock() {
 // stdout, and a decision line mixed into that corrupts anything that pipes it.
 // The measurement scripts capture 2>&1, so the line still lands in every run
 // log, and [RADIX], the closest analogue, already goes here.
+//
+// The line is built first and goes out in one write under the logger's lock.
+// A server worker that reads a switch for the first time writes here while
+// other workers write their error lines to this same stream under that lock,
+// and a write without it races with them on the stream's buffer and can split
+// their lines. Callers hold the registry's lock, so lines still come out in the
+// order the entries changed. Taking the logger's lock inside the registry's is
+// safe while nothing reads a switch with the logger's lock held; the logger
+// runs its callbacks under that lock, and they only print query plans.
 void emit(const Entry& e) {
-    std::cerr << "[ABLATION] " << e.name << '=' << e.resolved
-              << " source=" << e.source;
+    std::string line = "[ABLATION] " + e.name + '=' + e.resolved + " source=" + e.source;
     if (!e.raw.empty() && e.raw != e.resolved) {
         // The line that makes a typo visible: the operator wrote one thing and
         // the code settled on another.
-        std::cerr << " raw=\"" << e.raw << '"';
+        line += " raw=\"" + e.raw + '"';
     }
     if (!e.honoured) {
-        std::cerr << " honoured=no";
+        line += " honoured=no";
     }
     if (!e.note.empty()) {
-        std::cerr << " note=" << e.note;
+        line += " note=" + e.note;
     }
-    std::cerr << std::endl;
+    if (e.is_volatile) {
+        line += " volatile=yes";
+    }
+    line += '\n';
+    Logger::write_unformatted(std::cerr, line);
 }
 
 // Resolution happens ONCE per name. A second call returns the first answer, so
@@ -139,6 +155,32 @@ std::string text(const char* name, const char* fallback) {
                         : record(name, v, v, "env");
 }
 
+std::string watch(const char* name, const char* fallback) {
+    const char*       v        = env_of(name);
+    const std::string resolved = v ? v : (fallback ? fallback : "");
+    const std::string raw      = v ? v : "";
+    const char*       source   = v ? "env" : "default";
+
+    std::lock_guard<std::mutex> g(lock());
+    auto& all = entries();
+    auto it = std::find_if(all.begin(), all.end(),
+                           [&](const Entry& e) { return e.name == name; });
+    if (it == all.end()) {
+        all.push_back(Entry{name, resolved, raw, source, true, {}, /*is_volatile=*/true});
+        emit(all.back());
+    } else if (it->resolved != resolved || std::strcmp(it->source, source) != 0) {
+        // The value the code is about to act on differs from the one last
+        // declared: say so, or the log would vouch for a value that no longer
+        // holds. Same lock, so a concurrent resolve cannot interleave.
+        it->resolved    = resolved;
+        it->raw         = raw;
+        it->source      = source;
+        it->is_volatile = true;
+        emit(*it);
+    }
+    return resolved;
+}
+
 void inert(const char* name, const char* reason) {
     const char* v = env_of(name);
     record(name, v ? v : "(unset)", v ? v : "", v ? "env" : "default",
@@ -153,6 +195,7 @@ void report(std::ostream& os) {
         if (!e.raw.empty() && e.raw != e.resolved) os << " raw=\"" << e.raw << '"';
         if (!e.honoured) os << " honoured=no";
         if (!e.note.empty()) os << " note=" << e.note;
+        if (e.is_volatile) os << " volatile=yes";
         os << '\n';
     }
 }

@@ -1,0 +1,2 @@
+MATCH (n:R)
+RETURN n.k, MOD(7, n.k) AS m

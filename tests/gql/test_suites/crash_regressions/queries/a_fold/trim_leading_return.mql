@@ -1,0 +1,2 @@
+MATCH (n:R)
+RETURN n.k, TRIM(LEADING n.c FROM 'xxaxx') AS t

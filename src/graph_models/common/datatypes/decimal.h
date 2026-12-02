@@ -32,8 +32,9 @@ public:
         negative(false)
     { }
 
+    // The magnitude is taken as unsigned: -INT64_MIN does not fit an int64_t.
     explicit Decimal(int64_t i) :
-        significand(i >= 0 ? i : -i),
+        significand(i >= 0 ? static_cast<uint64_t>(i) : 0 - static_cast<uint64_t>(i)),
         exponent(0),
         negative(i < 0)
     {

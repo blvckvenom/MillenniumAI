@@ -52,6 +52,16 @@ private:
     // true if data in memory is different from disk
     bool dirty;
 
+    // true if the page holds a committed version that waits in the buffer
+    // manager's write queue. A dirty page without it holds a change of a
+    // write that has not committed.
+    bool pending_write;
+
+    // true if the page holds the zeros that a query that cannot write reads
+    // past the end of a file: no entry of the buffer manager's map and no
+    // version chain lead to it, and no write takes it as its own.
+    bool detached;
+
     Page() noexcept :
         page_id(FileId(FileId::UNASSIGNED), 0),
         next_version(nullptr),
@@ -59,7 +69,9 @@ private:
         bytes(nullptr),
         pins(0),
         second_chance(false),
-        dirty(false)
+        dirty(false),
+        pending_write(false),
+        detached(false)
     { }
 
     void pin() noexcept
@@ -83,6 +95,8 @@ private:
         pins = 0;
         second_chance = false;
         dirty = false;
+        pending_write = false;
+        detached = false;
     }
 
     void set_bytes(char* bytes)

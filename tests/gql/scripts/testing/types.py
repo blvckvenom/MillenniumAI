@@ -13,6 +13,10 @@ class ServerCrashedException(Exception):
     pass
 
 
+class QueryTransportException(Exception):
+    """The request failed or timed out while the server process stayed up."""
+
+
 class ExecutionStats:
     def __init__(self, name: str):
         self.name = name
@@ -80,6 +84,20 @@ class BadTest(Test):
         database = self.data.name
 
         return f"BadTest: {query} {database}"
+
+
+class SurviveTest(Test):
+    """Passes when the server answers anything and still answers RETURN 1 afterwards."""
+
+    def __str__(self):
+        return f"SurviveTest: {self.query.relative_to(CWD)} {self.data.name}"
+
+
+class RejectTest(Test):
+    """Passes only when the server answers HTTP 400: the query is refused as a user error."""
+
+    def __str__(self):
+        return f"RejectTest: {self.query.relative_to(CWD)} {self.data.name}"
 
 
 class QueryTest(Test):

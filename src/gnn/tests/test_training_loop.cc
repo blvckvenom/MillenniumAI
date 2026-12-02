@@ -5,7 +5,13 @@
 #include <cstring>
 #include <filesystem>
 #include <numeric>
+#include <utility>
 #include <vector>
+
+#ifdef GNN_CUDA_ENABLED
+#include <c10/cuda/CUDACachingAllocator.h>
+#include <c10/cuda/CUDAFunctions.h>
+#endif
 
 // Fixture (+ all GNN includes + using-directives) is shared with
 // test_training_loop_resume.cc via this header.
@@ -214,6 +220,71 @@ TEST_F(TrainingLoopTest, RandomSeedReproducible)
         EXPECT_DOUBLE_EQ(result_a.epoch_losses[e], result_b.epoch_losses[e])
             << "Loss mismatch at epoch " << e;
     }
+}
+
+// =============================================================================
+// Test 3b: DeferredLossSyncMatchesPerBatchSync
+//
+// The two arms of MDB_GNN_DEFER_LOSS_SYNC, through Config::defer_loss_sync:
+// the loss summed on the device and read once per epoch, against each loss
+// read back per batch and summed on the host, with the label checks read
+// back too. Same seed, same model start: the losses must agree epoch by
+// epoch, and so must the validation accuracy. On a CPU device both arms run
+// on the host, so this checks that the two accumulators and the two label
+// checks agree, not the syncs themselves.
+// =============================================================================
+
+TEST_F(TrainingLoopTest, DeferredLossSyncMatchesPerBatchSync)
+{
+    auto fm = FeatureMatrix::open(fmat_path_);
+    auto rm = RowMapping::open(rmap_path_);
+    auto ls = LabelStore::open(labels_path_);
+    auto ss = SplitStore::open(splits_path_);
+
+    auto run = [&](bool defer, const std::string& sname) {
+        auto cat     = create_sample_storage(sname);
+        auto storage = SampleStorage::open(
+            SampleStorage::get_storage_path(db_folder_, sname));
+
+        GraphSAGEConfig cfg{
+            .input_dim   = static_cast<int64_t>(D),
+            .hidden_dim  = 16,
+            .num_classes = static_cast<int64_t>(NUM_CLASSES),
+            .num_layers  = 1,
+            .dropout     = 0.0,   // no stochastic ops during forward
+            .normalize   = false,
+        };
+
+        TrainingLoop::Config loop_cfg;
+        loop_cfg.epochs          = 5;
+        loop_cfg.learning_rate   = 0.01;
+        loop_cfg.tolerance       = 1e-9;
+        loop_cfg.patience        = 100;
+        loop_cfg.random_seed     = 1234;
+        loop_cfg.defer_loss_sync = defer;
+
+        torch::manual_seed(1234);
+        GraphSAGEModel model(cfg);
+        BatchAssembler assembler(fm, storage, &ls, &ss, rm);
+        torch::optim::Adam opt(
+            model.parameters(),
+            torch::optim::AdamOptions(loop_cfg.learning_rate)
+                .weight_decay(loop_cfg.weight_decay)
+        );
+        TrainingLoop loop(model, assembler, cat, opt, loop_cfg);
+        return loop.train();
+    };
+
+    auto deferred  = run(true,  "defer_loss_on");
+    auto per_batch = run(false, "defer_loss_off");
+
+    ASSERT_EQ(deferred.epoch_losses.size(), per_batch.epoch_losses.size())
+        << "Both arms must run the same number of epochs";
+    for (size_t e = 0; e < deferred.epoch_losses.size(); ++e) {
+        EXPECT_DOUBLE_EQ(deferred.epoch_losses[e], per_batch.epoch_losses[e])
+            << "Loss mismatch at epoch " << e;
+    }
+    EXPECT_DOUBLE_EQ(deferred.best_val_accuracy, per_batch.best_val_accuracy);
 }
 
 // =============================================================================
@@ -520,5 +591,137 @@ TEST_F(TrainingLoopTest, DualStream_RunsAndConverges)
             << "loss at epoch " << i << " is not finite: "
             << r_streams.epoch_losses[i];
     }
+}
+#endif
+
+// =============================================================================
+// empty_cache_every_n_batches (MDB_GNN_EMPTY_CACHE_EVERY): the schedule every
+// reclaim site asks, checked on the CPU. 0 never reclaims, not even at the
+// end of an epoch; any other period reclaims after every period-th training
+// batch and at the end of each epoch. The default stays 100.
+// =============================================================================
+
+TEST(TrainingLoopReclaim, PeriodDecidesWhenToReclaim)
+{
+    TrainingLoop::Config defaults;
+    EXPECT_EQ(defaults.empty_cache_every_n_batches, 100u);
+
+    // Period 0: no reclaim at all.
+    for (uint64_t done : {uint64_t{1}, uint64_t{100}, uint64_t{1000}}) {
+        EXPECT_FALSE(TrainingLoop::cuda_reclaim_due(0, done, /*end_of_epoch=*/false))
+            << "batch " << done;
+    }
+    EXPECT_FALSE(TrainingLoop::cuda_reclaim_due(0, 100, /*end_of_epoch=*/true));
+
+    // Period 1: after every batch, and at the end of the epoch.
+    for (uint64_t done = 1; done <= 5; ++done) {
+        EXPECT_TRUE(TrainingLoop::cuda_reclaim_due(1, done, /*end_of_epoch=*/false))
+            << "batch " << done;
+    }
+    EXPECT_TRUE(TrainingLoop::cuda_reclaim_due(1, 3, /*end_of_epoch=*/true));
+
+    // Period 100: on multiples of 100 only, and at every end of epoch.
+    EXPECT_FALSE(TrainingLoop::cuda_reclaim_due(100, 1, /*end_of_epoch=*/false));
+    EXPECT_FALSE(TrainingLoop::cuda_reclaim_due(100, 99, /*end_of_epoch=*/false));
+    EXPECT_TRUE(TrainingLoop::cuda_reclaim_due(100, 100, /*end_of_epoch=*/false));
+    EXPECT_FALSE(TrainingLoop::cuda_reclaim_due(100, 101, /*end_of_epoch=*/false));
+    EXPECT_TRUE(TrainingLoop::cuda_reclaim_due(100, 200, /*end_of_epoch=*/false));
+    EXPECT_TRUE(TrainingLoop::cuda_reclaim_due(100, 37, /*end_of_epoch=*/true));
+}
+
+// =============================================================================
+// The same switch end to end: a reclaim after every batch against none at
+// all. emptyCache only hands unused cached blocks back to CUDA, so the losses
+// must match exactly, and the pool left reserved after training with the
+// reclaim must not exceed the pool left without it. The run without reclaim
+// goes first, so the second run starts from whatever blocks the first one
+// left cached.
+//
+// The loop trains on the device its assembler's features come from. When
+// the fixture's assembler serves host tensors, the loop runs on the CPU and
+// neither reclaim is reached, so the test skips rather than pass for nothing;
+// the schedule itself is covered by PeriodDecidesWhenToReclaim above.
+// =============================================================================
+
+#ifdef GNN_CUDA_ENABLED
+TEST_F(TrainingLoopTest, EmptyCachePeriodKeepsLosses)
+{
+    if (!torch::cuda::is_available()) {
+        GTEST_SKIP() << "CUDA not available";
+    }
+
+    // One small device allocation first, so the caching allocator is set up
+    // for this device before its statistics are read.
+    { auto warm = torch::zeros({1}, torch::TensorOptions().device(torch::kCUDA)); }
+    const auto cuda_device = c10::cuda::current_device();
+    auto reserved_now = [cuda_device]() -> int64_t {
+        const auto stats = c10::cuda::CUDACachingAllocator::getDeviceStats(cuda_device);
+        return stats.reserved_bytes[
+            static_cast<size_t>(c10::CachingAllocator::StatType::AGGREGATE)].current;
+    };
+
+    auto fm = FeatureMatrix::open(fmat_path_);
+    auto rm = RowMapping::open(rmap_path_);
+    auto ls = LabelStore::open(labels_path_);
+    auto ss = SplitStore::open(splits_path_);
+
+    // The device the loop would train on, read the way it reads it.
+    {
+        (void) create_sample_storage("empty_cache_probe");
+        auto probe_storage = SampleStorage::open(
+            SampleStorage::get_storage_path(db_folder_, "empty_cache_probe"));
+        BatchAssembler probe(fm, probe_storage, &ls, &ss, rm);
+        if (!probe.assemble(0).features.is_cuda()) {
+            GTEST_SKIP() << "the fixture serves host tensors, so the loop trains on "
+                            "the CPU and no reclaim is reachable";
+        }
+    }
+
+    auto run = [&](uint64_t every, const std::string& sname) {
+        auto cat     = create_sample_storage(sname);
+        auto storage = SampleStorage::open(
+            SampleStorage::get_storage_path(db_folder_, sname));
+
+        GraphSAGEConfig cfg{
+            .input_dim   = static_cast<int64_t>(D),
+            .hidden_dim  = 16,
+            .num_classes = static_cast<int64_t>(NUM_CLASSES),
+            .num_layers  = 1,
+            .dropout     = 0.0,   // no stochastic ops during forward
+            .normalize   = false,
+        };
+
+        TrainingLoop::Config loop_cfg;
+        loop_cfg.epochs                      = 5;
+        loop_cfg.learning_rate               = 0.01;
+        loop_cfg.tolerance                   = 1e-9;
+        loop_cfg.patience                    = 100;
+        loop_cfg.random_seed                 = 1234;
+        loop_cfg.empty_cache_every_n_batches = every;
+
+        torch::manual_seed(1234);
+        GraphSAGEModel model(cfg);
+        BatchAssembler assembler(fm, storage, &ls, &ss, rm);
+        torch::optim::Adam opt(
+            model.parameters(),
+            torch::optim::AdamOptions(loop_cfg.learning_rate)
+                .weight_decay(loop_cfg.weight_decay)
+        );
+        TrainingLoop loop(model, assembler, cat, opt, loop_cfg);
+        auto result = loop.train();
+        return std::make_pair(std::move(result), reserved_now());
+    };
+
+    auto without_reclaim = run(0, "empty_cache_off");
+    auto every_batch     = run(1, "empty_cache_every_1");
+
+    const auto& losses_off = without_reclaim.first.epoch_losses;
+    const auto& losses_on  = every_batch.first.epoch_losses;
+    ASSERT_EQ(losses_off.size(), losses_on.size())
+        << "Both runs must produce the same number of epochs";
+    for (size_t e = 0; e < losses_off.size(); ++e) {
+        EXPECT_DOUBLE_EQ(losses_off[e], losses_on[e]) << "Loss mismatch at epoch " << e;
+    }
+    EXPECT_LE(every_batch.second, without_reclaim.second);
 }
 #endif

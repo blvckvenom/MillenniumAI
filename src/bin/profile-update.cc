@@ -152,7 +152,9 @@ int main(int argc, const char* argv[])
                 for (auto& update : logical_plan->updates) {
                     update->accept_visitor(update_executor);
                 }
+                update_executor.prepare_commit();
                 version_scope->commited = true;
+                update_executor.commit();
 
                 logger.info([&update_executor](std::ostream& os) {
                     os << "Update Stats\n";

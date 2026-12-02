@@ -18,6 +18,25 @@ if [ -n "$NOT_EXEC" ]; then
     exit 1
 fi
 
+# Two checks: no script takes its checkout, binary, data or output folder from MDB_HOME, and none selects processes with pgrep -f or pkill -f.
+CHECKS_FAILED=0; for check in check_mdb_home check_process_match; do bash "$(dirname "${BASH_SOURCE[0]}")/$check.sh" || CHECKS_FAILED=1; done; [ "$CHECKS_FAILED" -eq 0 ] || exit 1
+
+# A debug trace that an uncommented #define switches on reaches every build: the GQL query
+# visitor's wrote one line per grammar rule and shared its indentation between threads.
+DEBUG_SCAN=0
+DEBUG_DEFINES=$(grep -rnE '^\s*#\s*define\s+DEBUG_[A-Z0-9_]+' src --include='*.h' --include='*.cc' \
+    --include='*.cpp' --include='*.cu' --include='*.cuh') || DEBUG_SCAN=$?
+if [ -n "$DEBUG_DEFINES" ]; then
+    echo -e "${RED}Debug traces switched on in the sources:${NC}"
+    echo "$DEBUG_DEFINES" | sed 's/^/  /'
+    exit 1
+fi
+# grep exits 1 when nothing matches; 2 or more means it could not read what it had to scan.
+if [ "$DEBUG_SCAN" -gt 1 ]; then
+    echo -e "${RED}Could not scan src for debug defines (grep exit status $DEBUG_SCAN)${NC}"
+    exit 1
+fi
+
 if ! diff -q $VENV/requirements.txt $TESTS/requirements.txt; then
     python3 -m venv $VENV
     source $VENV/bin/activate
@@ -70,6 +89,19 @@ fi
 if [[ $CMD = "all" || $CMD = "gql" ]]; then
     printf "${BLUE}RUNNING GQL INTEGRATION TESTS${NC}\n"
     python3  $TESTS/gql/scripts/test.py | tee >(sed $'s/\033[[][^A-Za-z]*m//g' >  $TESTS/gql/test-status-last.txt) || ERROR=true
+    printf "${BLUE}RUNNING GQL CONCURRENT PARSING SMOKE TEST${NC}\n"
+    python3 $TESTS/gql/robustness/concurrency.py --executable build/Debug/bin/mdb --rounds 20 --threads 8 \
+        --out $TESTS/gql/tmp/robustness/concurrency-smoke || ERROR=true
+    printf "${BLUE}CHECKING GQL GRAMMAR AND EXPRESSION COVERAGE${NC}\n"
+    python3 $TESTS/gql/robustness/coverage.py --check || ERROR=true
+    # The tests of the robustness library, the fuzzer and the oracles run against fake servers;
+    # with MDB_TEST_EXECUTABLE set, the ones that start a real server also run, on this build.
+    printf "${BLUE}RUNNING GQL ROBUSTNESS TESTS${NC}\n"
+    MDB_TEST_EXECUTABLE="$PWD/build/Debug/bin/mdb" python3 -m unittest discover -s $TESTS/gql/robustness \
+        -p 'test_*.py' || ERROR=true
+    printf "${BLUE}RUNNING GQL WRITE SCOPE TESTS${NC}\n"
+    $TESTS/gql/test_suites/write_scope/run_test.sh build/Debug || ERROR=true
+    $TESTS/gql/test_suites/write_scope/run_streaming_test.sh build/Debug || ERROR=true
 fi
 
 if [[ $CMD = "all" || $CMD = "unit" ]]; then
@@ -89,6 +121,9 @@ if [[ $CMD = "all" || $CMD = "gnn" ]]; then
 
         printf "${BLUE}RUNNING GNN TRAINING E2E TEST (GraphSAGE on Cora)${NC}\n"
         $TESTS/gql/test_suites/gnn_training/run_test.sh build/Debug || ERROR=true
+
+        printf "${BLUE}RUNNING HNSW SCAN TEST (lazy nearest-first stream under a pattern)${NC}\n"
+        $TESTS/gql/test_suites/hnsw_scan/run_test.sh build/Debug || ERROR=true
     else
         printf "${BLUE}SKIPPING GNN E2E TESTS (LibTorch not found)${NC}\n"
     fi

@@ -3,6 +3,7 @@
 #include "graph_models/common/datatypes/decimal.h"
 #include "graph_models/gql/conversions.h"
 #include "query/executor/binding_iter/aggregation/agg.h"
+#include "query/executor/binding_iter/aggregation/gql/integer_sum.h"
 #include "query/executor/binding_iter/binding_expr/binding_expr_printer.h"
 #include "storage/index/hash/distinct_binding_hash/distinct_binding_hash.h"
 
@@ -49,7 +50,11 @@ public:
 
         if (op_type > type) {
             if (op_type == Conversions::OpType::DECIMAL) {
-                sum_decimal = Decimal(sum_integer);
+                if (!to_exact_decimal(sum_integer, sum_decimal)) {
+                    // Rounding the integer total would give a wrong sum: it has no value.
+                    type = Conversions::OpType::INVALID;
+                    return;
+                }
                 type = Conversions::OpType::DECIMAL;
             } else if (op_type == Conversions::OpType::FLOAT) {
                 if (type == Conversions::OpType::INTEGER) {
@@ -85,7 +90,7 @@ public:
     ObjectId get() override
     {
         if (type == Conversions::OpType::INTEGER) {
-            return Conversions::pack_int(sum_integer);
+            return pack_integer_sum(sum_integer);
         } else if (type == Conversions::OpType::DECIMAL) {
             return Conversions::pack_decimal(sum_decimal);
         } else if (type == Conversions::OpType::FLOAT) {
@@ -109,7 +114,7 @@ public:
 private:
     Conversions::OpType type;
 
-    int64_t sum_integer;
+    IntegerSum sum_integer;
     Decimal sum_decimal;
     float sum_float;
     double sum_double;

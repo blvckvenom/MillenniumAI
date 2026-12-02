@@ -18,6 +18,7 @@
 #include <tbb/task_arena.h>
 #endif
 
+#include "misc/ablation_registry.h"
 #include "query/query_context.h"
 #include "storage/index/bplus_tree/bplus_tree.h"
 #include "storage/index/record.h"
@@ -26,14 +27,10 @@ namespace GQL {
 
 namespace {
 
-// Resolve a boolean env var. Returns the default if unset; "0"/"false"/"off"
-// (any case) flip to false. Anything else is treated as true.
-bool resolve_bool_env(const char* name, bool default_value) {
-    const char* env = std::getenv(name);
-    if (env == nullptr) {
-        return default_value;
-    }
-    std::string v(env);
+// Parse a boolean switch from the raw value Ablation::watch returned for it.
+// "0"/"false"/"off" (any case) flip to false. Anything else, the empty string
+// included, is treated as true.
+bool resolve_bool_env(const std::string& v) {
     if (v == "0" || v == "false" || v == "off" ||
         v == "FALSE" || v == "OFF" || v == "False" || v == "Off")
     {
@@ -42,10 +39,11 @@ bool resolve_bool_env(const char* name, bool default_value) {
     return true;
 }
 
-// Resolve a partition-count env var. Default
-// min(hardware_concurrency, 16). Clamped to [2, 64]. Values outside that
-// range are silently clamped (the env var is an advisory tuning knob).
-std::size_t resolve_partition_count_env(const char* name) {
+// Parse a partition count from the raw value Ablation::watch returned for it.
+// Default min(hardware_concurrency, 16). Clamped to [2, 64]. Values outside
+// that range are silently clamped (the env var is an advisory tuning knob),
+// and an empty or malformed value keeps the default.
+std::size_t resolve_partition_count_env(const std::string& v) {
     constexpr std::size_t kMin = 2;
     constexpr std::size_t kMaxCap = 64;
     constexpr std::size_t kDefaultCap = 16;
@@ -56,9 +54,9 @@ std::size_t resolve_partition_count_env(const char* name) {
     }
     std::size_t k = std::min<std::size_t>(hw, kDefaultCap);
 
-    if (const char* env = std::getenv(name)) {
+    if (!v.empty()) {
         try {
-            long parsed = std::stol(env);
+            long parsed = std::stol(v);
             if (parsed > 0) {
                 k = static_cast<std::size_t>(parsed);
             }
@@ -70,19 +68,19 @@ std::size_t resolve_partition_count_env(const char* name) {
 }
 
 bool resolve_parallel_node_scan_enabled() {
-    return resolve_bool_env("MDB_PROJECTION_PARALLEL_NODE_SCAN", true);
+    return resolve_bool_env(Ablation::watch("MDB_PROJECTION_PARALLEL_NODE_SCAN", "1"));
 }
 
 std::size_t resolve_node_scan_partitions() {
-    return resolve_partition_count_env("MDB_PROJECTION_NODE_SCAN_PARTITIONS");
+    return resolve_partition_count_env(Ablation::watch("MDB_PROJECTION_NODE_SCAN_PARTITIONS", ""));
 }
 
 bool resolve_parallel_edge_scan_enabled() {
-    return resolve_bool_env("MDB_PROJECTION_PARALLEL_EDGE_SCAN", true);
+    return resolve_bool_env(Ablation::watch("MDB_PROJECTION_PARALLEL_EDGE_SCAN", "1"));
 }
 
 std::size_t resolve_edge_scan_partitions() {
-    return resolve_partition_count_env("MDB_PROJECTION_EDGE_SCAN_PARTITIONS");
+    return resolve_partition_count_env(Ablation::watch("MDB_PROJECTION_EDGE_SCAN_PARTITIONS", ""));
 }
 
 // Build K disjoint sub-ranges that span [0, UINT64_MAX]. Sub-ranges are

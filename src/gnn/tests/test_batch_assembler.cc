@@ -22,6 +22,7 @@
 #include "gnn/sampling/sampling_config.h"
 #include "graph_models/object_id.h"
 #include "gnn/tests/test_helpers.h"
+#include "misc/ablation_registry.h"
 
 namespace fs = std::filesystem;
 using namespace mdb::gnn;
@@ -840,6 +841,13 @@ TEST_F(BatchAssemblerTest, BlockConsumptionMatchesOnlineBuild) {
 // =============================================================================
 
 TEST_F(BatchAssemblerTest, CorruptEdgeEndpointIndexThrowsOnFastPath) {
+    // The registry memoises, so this reads the value build_active_indices
+    // resolves. Off (inherited from a shell that set it to 0), every batch
+    // takes the hash-set builder and there is no fast path to test.
+    if (!Ablation::flag("MDB_GNN_ALLOC_FREE_BLOCK_BUILDER", true)) {
+        GTEST_SKIP() << "MDB_GNN_ALLOC_FREE_BLOCK_BUILDER is off in this environment; "
+                        "build_active_indices takes the legacy path";
+    }
     GraphSample s = make_two_layer_sample(0);
     std::unordered_map<uint64_t, int64_t> oid_to_global;
     for (int64_t i = 0; i < static_cast<int64_t>(s.all_unique_nodes.size()); ++i) {
@@ -880,6 +888,77 @@ TEST_F(BatchAssemblerTest, CorruptEdgeEndpointIndexThrowsOnFastPath) {
     auto edges = graph_block::build_edge_indices(s, active, false);
     ASSERT_EQ(edges.size(), 1u);
     EXPECT_EQ(edges[0].size(1), 3);
+}
+
+// =============================================================================
+// MDB_GNN_ALLOC_FREE_BLOCK_BUILDER: the hash-set builder it falls back to
+// must give the same blocks as the bitmap builder. Only the route differs:
+// the legacy result carries per-layer maps, which send build_edge_indices
+// down its hash path. Run with the switch at its default, so
+// build_active_indices takes the bitmap path; skipped when the environment
+// turns it off, since both calls below would then run the legacy builder.
+// =============================================================================
+
+TEST_F(BatchAssemblerTest, LegacyBlockBuilderMatchesAllocFreeBuilder) {
+    if (!Ablation::flag("MDB_GNN_ALLOC_FREE_BLOCK_BUILDER", true)) {
+        GTEST_SKIP() << "MDB_GNN_ALLOC_FREE_BLOCK_BUILDER is off in this environment; "
+                        "build_active_indices takes the legacy path";
+    }
+    // Two shapes: the fixture's one-hop sample, and a three-layer sample in
+    // which nodes reappear in deeper layers (seed 1 again at layer 1; node 3
+    // and seed 2 again at layer 2), so both builders have to dedup across
+    // layers.
+    GraphSample deep;
+    deep.batch_id = 1;
+    deep.split    = SplitType::TRAIN;
+    deep.nodes_per_layer = {
+        { ObjectId(1), ObjectId(2) },
+        { ObjectId(3), ObjectId(1), ObjectId(4) },
+        { ObjectId(5), ObjectId(3), ObjectId(2), ObjectId(6) },
+        {}                                                   // empty deepest layer
+    };
+    deep.edges_per_layer.resize(3);
+    deep.edges_per_layer[0].src_indices = {0, 1, 2};   // 3->1, 1->2, 4->1
+    deep.edges_per_layer[0].dst_indices = {0, 1, 0};
+    deep.edges_per_layer[0].edge_ids = { ObjectId(100), ObjectId(101), ObjectId(102) };
+    deep.edges_per_layer[1].src_indices = {0, 1, 2, 3}; // 5->3, 3->4, 2->1, 6->4
+    deep.edges_per_layer[1].dst_indices = {0, 2, 1, 2};
+    deep.edges_per_layer[1].edge_ids = { ObjectId(200), ObjectId(201),
+                                         ObjectId(202), ObjectId(203) };
+    // edges_per_layer[2] stays empty, like the deepest node layer it reads.
+    deep.rebuild_unique_nodes();
+    ASSERT_EQ(deep.all_unique_nodes.size(), 6u);
+
+    for (const GraphSample& s : { make_two_layer_sample(0), deep }) {
+        std::unordered_map<uint64_t, int64_t> oid_to_global;
+        for (int64_t i = 0; i < static_cast<int64_t>(s.all_unique_nodes.size()); ++i) {
+            oid_to_global[s.all_unique_nodes[i].id] = i;
+        }
+
+        auto fast   = graph_block::build_active_indices(s, oid_to_global);
+        auto legacy = graph_block::build_active_indices_legacy(s, oid_to_global);
+
+        EXPECT_EQ(fast.sizes_per_layer, legacy.sizes_per_layer) << "batch " << s.batch_id;
+        ASSERT_EQ(fast.indices_per_layer.size(), legacy.indices_per_layer.size());
+        for (size_t k = 0; k < fast.indices_per_layer.size(); ++k) {
+            EXPECT_TRUE(torch::equal(fast.indices_per_layer[k], legacy.indices_per_layer[k]))
+                << "batch " << s.batch_id << " A_" << k;
+        }
+        EXPECT_TRUE(fast.oid_to_local_per_layer.empty());
+        ASSERT_EQ(legacy.oid_to_local_per_layer.size(), fast.indices_per_layer.size());
+        EXPECT_FALSE(legacy.identity_prefix);
+        EXPECT_TRUE(legacy.layer_global_pos.empty());
+
+        for (bool nested : {false, true}) {
+            auto e_fast   = graph_block::build_edge_indices(s, fast, nested);
+            auto e_legacy = graph_block::build_edge_indices(s, legacy, nested);
+            ASSERT_EQ(e_fast.size(), e_legacy.size());
+            for (size_t k = 0; k < e_fast.size(); ++k) {
+                EXPECT_TRUE(torch::equal(e_fast[k], e_legacy[k]))
+                    << "batch " << s.batch_id << " conv " << k << " nested=" << nested;
+            }
+        }
+    }
 }
 
 // =============================================================================

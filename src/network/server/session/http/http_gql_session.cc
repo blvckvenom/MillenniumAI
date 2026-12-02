@@ -3,15 +3,18 @@
 #include <boost/beast/ssl.hpp>
 #include <sstream>
 
+#include "misc/fatal_signal_log.h"
 #include "misc/logger.h"
 #include "misc/trim.h"
 #include "network/server/server.h"
 #include "network/server/session/http/gql_request_parser.h"
 #include "network/server/session/http/request_parser.h"
 #include "network/server/session/http/response/http_response_buffer.h"
+#include "network/server/session/http/response/plan_error.h"
 #include "network/server/session/http/response/return_codes_helper.h"
 #include "query/optimizer/property_graph_model/executor_constructor.cc"
 #include "query/parser/gql_query_parser.h"
+#include "query/parser/gql_query_writes.h"
 
 using namespace boost;
 using namespace MDBServer;
@@ -36,13 +39,16 @@ HttpGQLSession<stream_t>::HttpGQLSession(
 template<typename stream_t>
 HttpGQLSession<stream_t>::~HttpGQLSession()
 {
+    // A destructor must not throw: a failed close is reported in ec and
+    // ignored, as nothing more can be done with the connection.
+    boost::system::error_code ec;
     if constexpr (std::is_same_v<stream_t, asio::ip::tcp::socket>) {
         if (stream.is_open()) {
-            stream.close();
+            stream.close(ec);
         }
     } else if constexpr (std::is_same_v<stream_t, beast::ssl_stream<asio::ip::tcp::socket>>) {
         if (stream.next_layer().is_open()) {
-            stream.next_layer().close();
+            stream.next_layer().close(ec);
         }
     }
 }
@@ -124,24 +130,31 @@ void HttpGQLSession<stream_t>::execute_readonly_query(
     GQL::ReturnType response_type
 )
 {
-    // Check if query contains PROJECT function - if so, we need an editable scope
-    // to persist the projection data to disk
-    bool needs_editable = (query.find("PROJECT") != std::string::npos
-                        || query.find("project") != std::string::npos
-                        || query.find("CALL") != std::string::npos
-                        || query.find("call") != std::string::npos);
+    // First local, so q_end is written after the update lock is released and the version scope
+    // closed: neither is held while the query log does its I/O.
+    QueryLog::Finish qlog_finish { qlog };
 
-    // Declared here because the destruction need to be after calling execute_query_plan
-    std::unique_ptr<BufferManager::VersionScope> version_scope;
+    // A query with CALL or PROJECT, in any case, writes and needs an editable scope.
+    const bool needs_editable = GQL::query_may_write(query);
+
+    qlog.begin(query, static_cast<uint32_t>(worker), needs_editable);
+    FatalSignalLog::set_current_query(static_cast<uint32_t>(worker), query.data(), query.size());
 
     // Hold update_execution_mutex for the entire execution when needs_editable is true.
     // This serializes CALL/PROJECT mutations so they don't run concurrently.
     // Non-editable (read-only) queries are NOT affected and still run concurrently.
+    // Declared before version_scope so it is released after the scope ends: the scope's
+    // destructor advances the stable version and commits or rolls back the write, and a
+    // write let in before that would open its scope on the same version.
     std::unique_lock<std::mutex> update_lock(server.update_execution_mutex, std::defer_lock);
+
+    // Declared here because the destruction need to be after calling execute_query_plan
+    std::unique_ptr<BufferManager::VersionScope> version_scope;
 
     if (needs_editable) {
         // Use editable scope for queries that modify data (e.g., PROJECT)
         update_lock.lock();
+        qlog.locked();
         version_scope = buffer_manager.init_version_editable();
     } else {
         // Use readonly scope for pure read queries
@@ -156,6 +169,7 @@ void HttpGQLSession<stream_t>::execute_readonly_query(
     std::unique_ptr<QueryExecutor> physical_plan;
     try {
         auto logical_plan = create_readonly_logical_plan(query);
+        qlog.parsed(parser_duration);
 
         // Load projection context if USE GRAPH was specified
         auto& ctx = get_query_ctx();
@@ -164,31 +178,28 @@ void HttpGQLSession<stream_t>::execute_readonly_query(
         }
 
         physical_plan = create_readonly_physical_plan(*logical_plan, response_type);
-    } catch (const QueryParsingException& e) {
-        std::string msg = "Parsing Exception. Line " + std::to_string(e.line)
-                        + ", col: " + std::to_string(e.column) + ": " + e.what();
-
-        logger.error() << msg << "\nQuery:\n" << query;
-        return send_bad_request(os, msg);
-    } catch (const QueryException& e) {
-        std::string msg = e.what();
-        logger.error() << "Worker " << worker << ": " << msg;
-        return send_bad_request(os, msg);
-    } catch (const LogicException& e) {
-        std::string msg = e.what();
-        logger.error() << "Worker " << worker << ": " << msg;
-        return send_internal_error(os, msg);
-    } catch (const std::exception& e) {
-        // Catch-all for any uncaught std::exception during plan construction
-        // (e.g. raw std::runtime_error thrown from projection accessors or
-        // procedure setup). Without this, the exception escapes to the boost::asio
-        // worker and terminates the process.
-        std::string msg = e.what();
-        logger.error() << "Worker " << worker << " plan-time error: " << msg;
-        return send_internal_error(os, msg);
+        qlog.planned(optimizer_duration);
     } catch (...) {
-        logger.error() << "Worker " << worker << " plan-time unknown exception";
-        return send_internal_error(os, "Unknown server error during plan construction");
+        // Whatever building the plan throws, a raw std::runtime_error from a
+        // projection accessor or a procedure's setup included, is answered
+        // here: escaping to the asio worker would leave the client without
+        // an answer.
+        const auto error = current_plan_error();
+        switch (error.kind) {
+        case PlanError::Kind::parse_error:
+            qlog.status(QueryLog::Status::parse_error, error.message);
+            break;
+        case PlanError::Kind::query_error:
+            qlog.status(QueryLog::Status::query_error, error.message);
+            break;
+        case PlanError::Kind::interrupted:
+            qlog.interrupted(get_query_ctx().thread_info.timeout);
+            break;
+        case PlanError::Kind::error:
+            qlog.status(QueryLog::Status::error, error.message);
+            break;
+        }
+        return send_plan_error(os, error, worker, query);
     }
 
     if (physical_plan == nullptr) {
@@ -202,29 +213,51 @@ void HttpGQLSession<stream_t>::execute_readonly_query(
             // truncated 200 response (the header hasn't been flushed
             // to the client yet — it sits in the buffer).
             std::ostringstream buffer;
-            execute_readonly_query_plan(*physical_plan, buffer, response_type);
-            os << buffer.str();
+            const auto failure = execute_readonly_query_plan(*physical_plan, buffer, response_type);
+            // Committed even when the execution failed after it began. A
+            // rollback undoes only the versioned pages, not the state a
+            // procedure keeps apart from them: a projection would stay
+            // registered over pages that later writes reuse.
             version_scope->commited = true;
+            if (failure) {
+                // The client gets the error instead of the rows that were
+                // ready.
+                logger.error() << "Worker " << worker
+                               << ": the write failed after it began, and what it changed is kept: "
+                               << failure->message;
+                if (failure->kind == PlanError::Kind::interrupted) {
+                    send_timeout(os);
+                } else {
+                    send_internal_error(os, failure->message);
+                }
+                return;
+            }
+            os << buffer.str();
         } else {
             execute_readonly_query_plan(*physical_plan, os, response_type);
         }
     } catch (const ConnectionException& e) {
+        qlog.status(QueryLog::Status::disconnected, e.what());
         logger.error() << "Connection(" << worker << ") exception: " << e.what();
     } catch (const InterruptedException& e) {
         // Handled in execute_readonly_query_plan
+        qlog.interrupted(get_query_ctx().thread_info.timeout);
     } catch (const QueryExecutionException& e) {
         // Handled in execute_readonly_query_plan
+        qlog.status(QueryLog::Status::query_error, e.what());
     } catch (const QueryException& e) {
         // User-facing error raised during execution (e.g. procedure validated
         // that a label doesn't exist). Mirror the plan-time behaviour: return
         // HTTP 400 with the message. Only possible in the editable path —
         // for non-editable we already streamed HTTP 200, so we just log.
         std::string msg = e.what();
+        qlog.status(QueryLog::Status::query_error, msg);
         logger.error() << "Worker " << worker << " query error: " << msg;
         if (needs_editable) {
             send_bad_request(os, msg);
         }
     } catch (const std::exception& e) {
+        qlog.status(QueryLog::Status::error, e.what());
         if (needs_editable) {
             // Procedure failed — the buffered stream absorbed the 200
             // header, so the real client socket is still clean and we
@@ -259,7 +292,7 @@ std::unique_ptr<QueryExecutor>
 }
 
 template<typename stream_t>
-void HttpGQLSession<stream_t>::execute_readonly_query_plan(
+std::optional<PlanError> HttpGQLSession<stream_t>::execute_readonly_query_plan(
     QueryExecutor& physical_plan,
     std::ostream& os,
     GQL::ReturnType return_type
@@ -276,6 +309,9 @@ void HttpGQLSession<stream_t>::execute_readonly_query_plan(
 
         const auto result_count = physical_plan.execute(os);
         execution_duration = chrono::system_clock::now() - execution_start;
+        qlog.rows(result_count);
+        qlog.executed(execution_duration);
+        qlog.status(QueryLog::Status::ok);
 
         logger.debug([&physical_plan](std::ostream& os) {
             physical_plan.analyze(os, true);
@@ -287,16 +323,26 @@ void HttpGQLSession<stream_t>::execute_readonly_query_plan(
                       << "Execution : " << execution_duration.count() << " ms";
     } catch (const InterruptedException& e) {
         execution_duration = chrono::system_clock::now() - execution_start;
+        qlog.executed(execution_duration);
+        qlog.interrupted(get_query_ctx().thread_info.timeout);
         logger.error() << "Worker " << worker << " timed out after " << execution_duration.count() << " ms";
+        return PlanError { PlanError::Kind::interrupted, e.what() };
     } catch (const QueryExecutionException& e) {
         execution_duration = chrono::system_clock::now() - execution_start;
+        qlog.executed(execution_duration);
+        qlog.status(QueryLog::Status::query_error, e.what());
         logger.error() << "Worker " << worker << ": " << e.what();
+        return PlanError { PlanError::Kind::error, e.what() };
     } catch (const std::exception& e) {
+        qlog.status(QueryLog::Status::error, e.what());
         logger.error() << "Worker " << worker << " Unexpected Exception: " << e.what();
         throw;
     } catch (...) {
+        qlog.status(QueryLog::Status::error, "Unknown exception");
         logger.error() << "Worker " << worker << " Unknown exception";
+        return PlanError { PlanError::Kind::error, "Unknown exception" };
     }
+    return std::nullopt;
 }
 
 template<typename stream_t>

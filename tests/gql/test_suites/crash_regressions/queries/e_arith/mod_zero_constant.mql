@@ -1,0 +1,1 @@
+RETURN MOD(5, 0) AS m

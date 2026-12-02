@@ -2,17 +2,44 @@
 
 #include <cmath>
 
+#include "query/exceptions.h"
 #include "system/buffer_manager.h"
 #include "third_party/hashes/hash_function_wrapper.h"
 
 using namespace std;
 using namespace HashJoin;
 
+namespace {
+
+// A tuple is kept whole in one page. With more than 512 variables its first row
+// would be written past the end of the page, and with none there is no size to
+// divide the page by. No plan builds a hybrid hash join today, so this refusal
+// only guards a plan that might.
+uint64_t checked_tuples_per_page(const vector<VarId>& vars)
+{
+    if (vars.empty()) {
+        throw LogicException("a materialized tuple has no variables");
+    }
+    const uint64_t per_page = PPage::SIZE / (vars.size() * sizeof(ObjectId));
+    if (per_page == 0) {
+        throw LogicException("a materialized tuple does not fit in a page");
+    }
+    return per_page;
+}
+
+} // namespace
+
 MaterializeIter::MaterializeIter(const vector<VarId>& vars, uint64_t depth) :
+    MaterializeIter(vars, depth, checked_tuples_per_page(vars))
+{ }
+
+// The tuples per page were checked by the caller, before any member is built,
+// so a refused tuple takes no temporary file.
+MaterializeIter::MaterializeIter(const vector<VarId>& vars, uint64_t depth, uint64_t tuples_per_page) :
     depth(depth),
     vars(vars),
     tmp_file(buffer_manager.get_tmp_file_id()),
-    max_tuples_per_page(PPage::SIZE / (vars.size() * sizeof(ObjectId)))
+    max_tuples_per_page(tuples_per_page)
 { }
 
 MaterializeIter::~MaterializeIter()

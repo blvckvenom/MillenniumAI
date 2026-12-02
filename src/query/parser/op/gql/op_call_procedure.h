@@ -47,7 +47,11 @@ public:
         arguments(std::move(arguments_)),
         yield_items(std::move(yield_items_)),
         optional(optional_)
-    { }
+    {
+        for (const auto& argument : arguments) {
+            require_expr(argument);
+        }
+    }
 
     std::unique_ptr<Op> clone() const override
     {
@@ -113,7 +117,7 @@ public:
             ExprPrinter printer(os);
             for (size_t i = 0; i < arguments.size(); i++) {
                 if (i > 0) os << ", ";
-                arguments[i]->accept_visitor(printer);
+                printer.print_child(arguments[i].get());
             }
             os << "]\n";
         }

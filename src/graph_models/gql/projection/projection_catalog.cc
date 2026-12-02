@@ -235,6 +235,19 @@ void ProjectionCatalog::load() {
     }
     // v1.5 and earlier: graph_storage stays at default (1 = BTREE)
 
+    // v1.7 field: the parallel-edges tri-state byte. Absent before v1.7, in
+    // which case it stays 0 (unknown) and readers fall back to scanning
+    // from_to_edge, exactly what they did before the byte existed.
+    if (minor_ver >= 7) {
+        parallel_edges = read_uint8(file);
+        if (parallel_edges > 2) {
+            throw std::runtime_error(
+                "Catalog v1.7: invalid parallel_edges byte "
+                + std::to_string(parallel_edges)
+                + " (expected 0=unknown, 1=none or 2=present)");
+        }
+    }
+
     file.close();
 }
 
@@ -353,6 +366,10 @@ void ProjectionCatalog::save() {
     // topology accessor dispatches on it at read time.
     write_uint8(file, graph_storage);
 
+    // Write v1.7 field: the parallel-edges tri-state byte, appended after
+    // graph_storage so v1.6 readers stop cleanly before it.
+    write_uint8(file, parallel_edges);
+
     // Ensure data is flushed to OS buffer before close
     file.flush();
     if (!file.good()) {
@@ -408,6 +425,8 @@ void ProjectionCatalog::print(std::ostream& os) const {
     os << "Edges: " << edge_count
        << " (Directed: " << directed_edge_count
        << ", Undirected: " << undirected_edge_count << ")\n";
+    os << "Parallel edges: "
+       << (parallel_edges == 1 ? "none" : parallel_edges == 2 ? "present" : "unknown") << "\n";
 
     // Show v1.1 features if available
     os << "Features:\n";

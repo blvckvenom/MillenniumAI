@@ -15,12 +15,14 @@
 #include "query/procedure/builtin/graph_drop_procedure.h"
 #include "query/procedure/builtin/graph_list_procedure.h"
 #ifdef ENABLE_GNN
+#include "gnn/core/torch_cache_release.h"
 #include "query/procedure/builtin/gnn_offline_sample_procedure.h"
 #include "query/procedure/builtin/gnn_sample_list_procedure.h"
 #include "query/procedure/builtin/gnn_sample_info_procedure.h"
 #include "query/procedure/builtin/gnn_sample_drop_procedure.h"
 #include "query/procedure/builtin/gnn_hnsw_create_procedure.h"
 #include "query/procedure/builtin/gnn_hnsw_create_property_procedure.h"
+#include "query/procedure/builtin/gnn_hnsw_scan_procedure.h"
 #include "query/procedure/builtin/gnn_hnsw_search_procedure.h"
 #include "query/procedure/builtin/gnn_hnsw_find_similar_procedure.h"
 #include "query/procedure/builtin/gnn_hnsw_list_procedure.h"
@@ -61,6 +63,10 @@ std::unique_ptr<ModelDestroyer> GQLModel::init(const std::string& db_folder)
     catalog.register_procedure(std::make_unique<GQL::Procedures::GraphListProcedure>());
 
 #ifdef ENABLE_GNN
+    // Lets the server hand LibTorch's cached device and pinned host blocks back
+    // after each procedure, as it does with the glibc arenas.
+    mdb::gnn::install_procedure_memory_hooks();
+
     // Register GNN sampling procedures (only when GNN module is enabled)
     catalog.register_procedure(std::make_unique<GQL::Procedures::GnnOfflineSampleProcedure>());
     catalog.register_procedure(std::make_unique<GQL::Procedures::GnnSampleListProcedure>());
@@ -76,6 +82,8 @@ std::unique_ptr<ModelDestroyer> GQLModel::init(const std::string& db_folder)
     // Indexes declared over a node property, the way RDF and Quad Model do it.
     catalog.register_procedure(std::make_unique<GQL::Procedures::GnnHnswCreatePropertyProcedure>());
     catalog.register_procedure(std::make_unique<GQL::Procedures::GnnHnswSearchProcedure>());
+    // The same search as a lazy stream, nearest first, for iterate-and-filter queries.
+    catalog.register_procedure(std::make_unique<GQL::Procedures::GnnHnswScanProcedure>());
 
     // Register GNN batch materialization procedure (L3 reorder + L4 packing)
     catalog.register_procedure(std::make_unique<GQL::Procedures::GnnMaterializeBatchesProcedure>());

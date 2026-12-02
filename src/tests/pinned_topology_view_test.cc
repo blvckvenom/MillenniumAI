@@ -11,7 +11,13 @@
 // device pointers read back the exact host bytes.
 
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <random>
+#include <string>
 #include <vector>
+
+#include <unistd.h>
 
 #include <gtest/gtest.h>
 
@@ -210,6 +216,110 @@ TEST(PinnedTopologyView, EmptyArrays_NoOp) {
     EXPECT_FALSE(view.is_registered());
     EXPECT_EQ(view.fwd(), nullptr);
     EXPECT_EQ(view.rev(), nullptr);
+}
+
+// ---------------------------------------------------------------------------
+// Resident upload with a file-backed COL_IDX (the symmetric slice on disk).
+// ---------------------------------------------------------------------------
+
+// A file holding `header` junk bytes followed by `col`, the layout of a sidecar
+// whose COL_IDX section starts at an offset that is not page aligned. Written
+// under the working directory so O_DIRECT is available as in production.
+struct FileBackedCol {
+    std::vector<uint64_t> row_ptr;
+    std::vector<uint32_t> col;      // the file's COL_IDX section
+    std::vector<uint32_t> mapped;   // what `col_idx` points at in the arrays
+    std::string           path;
+    std::uint64_t         offset = 0;
+
+    explicit FileBackedCol(std::size_t n_edges, std::uint64_t header) {
+        std::mt19937 rng(7);
+        col.resize(n_edges);
+        for (auto& v : col) v = static_cast<uint32_t>(rng());
+        mapped.assign(n_edges, 0);  // differs from the file on purpose
+        row_ptr = {0, static_cast<uint64_t>(n_edges)};
+        offset  = header;
+        path = (std::filesystem::current_path()
+                / ("pinned_view_col_" + std::to_string(::getpid()) + ".bin")).string();
+        std::ofstream f(path, std::ios::binary);
+        const std::string junk(static_cast<std::size_t>(header), '\x5a');
+        f.write(junk.data(), static_cast<std::streamsize>(junk.size()));
+        f.write(reinterpret_cast<const char*>(col.data()),
+                static_cast<std::streamsize>(col.size() * sizeof(uint32_t)));
+    }
+    ~FileBackedCol() {
+        std::error_code ec;
+        std::filesystem::remove(path, ec);
+    }
+    HostCsrArrays arrays(const std::string& file, std::uint64_t off) const {
+        HostCsrArrays a;
+        a.row_ptr         = row_ptr.data();
+        a.col_idx         = mapped.data();
+        a.n_rows          = 1;
+        a.n_edges         = mapped.size();
+        a.col_file_path   = file;
+        a.col_file_offset = off;
+        return a;
+    }
+};
+
+TEST(PinnedTopologyView, Resident_FileBackedColIdx_ReadsTheFile) {
+    if (!gpu_present()) {
+        GTEST_SKIP() << "no GPU at runtime; the resident upload is GPU-only";
+    }
+    // Several MiB so the read spans many pages; header shaped like 64 + 8*(N+1).
+    FileBackedCol fb(3u << 20, 64 + 8 * 12345);
+    PinnedTopologyView view;
+    view.build_and_register_resident(fb.arrays(fb.path, fb.offset), HostCsrArrays{});
+    ASSERT_TRUE(view.is_registered());
+    ASSERT_NE(view.fwd(), nullptr);
+    EXPECT_TRUE(view.fwd()->resident);
+#ifdef GNN_CUDA_ENABLED
+    // The device holds the FILE's bytes, not the in-memory stand-in: the
+    // sequential upload ran and delivered every byte at the right place.
+    expect_device_u32_equals(view.fwd()->d_col_idx, fb.col);
+    expect_device_u64_equals(view.fwd()->d_row_ptr, fb.row_ptr);
+#endif
+}
+
+TEST(PinnedTopologyView, Resident_FileBackedColIdx_FallsBackOnBadFile) {
+    if (!gpu_present()) {
+        GTEST_SKIP() << "no GPU at runtime; the resident upload is GPU-only";
+    }
+    FileBackedCol fb(1u << 16, 100);
+    {
+        // Missing file: the upload copies from col_idx instead.
+        PinnedTopologyView view;
+        view.build_and_register_resident(fb.arrays(fb.path + ".absent", fb.offset),
+                                         HostCsrArrays{});
+        ASSERT_TRUE(view.is_registered());
+#ifdef GNN_CUDA_ENABLED
+        expect_device_u32_equals(view.fwd()->d_col_idx, fb.mapped);
+#endif
+    }
+    {
+        // A range that runs past the end of the file is refused the same way.
+        PinnedTopologyView view;
+        view.build_and_register_resident(fb.arrays(fb.path, fb.offset + 4),
+                                         HostCsrArrays{});
+        ASSERT_TRUE(view.is_registered());
+#ifdef GNN_CUDA_ENABLED
+        expect_device_u32_equals(view.fwd()->d_col_idx, fb.mapped);
+#endif
+    }
+}
+
+TEST(PinnedTopologyView, Resident_WithoutFile_CopiesColIdx) {
+    if (!gpu_present()) {
+        GTEST_SKIP() << "no GPU at runtime; the resident upload is GPU-only";
+    }
+    FileBackedCol fb(1u << 16, 100);
+    PinnedTopologyView view;
+    view.build_and_register_resident(fb.arrays("", 0), HostCsrArrays{});
+    ASSERT_TRUE(view.is_registered());
+#ifdef GNN_CUDA_ENABLED
+    expect_device_u32_equals(view.fwd()->d_col_idx, fb.mapped);
+#endif
 }
 
 }  // namespace

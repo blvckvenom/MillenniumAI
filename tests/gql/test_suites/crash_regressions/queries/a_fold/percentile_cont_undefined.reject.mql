@@ -1,0 +1,2 @@
+MATCH (n:R)
+RETURN PERCENTILE_CONT(n.k, y.k) AS p

@@ -1,9 +1,9 @@
 #pragma once
 
-#include <cassert>
 #include <memory>
 
 #include "graph_models/gql/conversions.h"
+#include "query/exceptions.h"
 #include "query/executor/binding_iter/binding_expr/binding_expr.h"
 
 namespace GQL {
@@ -45,13 +45,15 @@ public:
             auto rhs = GQL::Conversions::to_double(rhs_oid);
             return GQL::Conversions::pack_double(lhs + rhs);
         }
+        // A tensor, such as an embedding a GNN wrote, is not a number: arithmetic
+        // over it has no value, as over any other operand that is not a number.
+        case GQL::Conversions::OpType::TENSOR_FLOAT:
+        case GQL::Conversions::OpType::TENSOR_DOUBLE:
         case GQL::Conversions::OpType::INVALID: {
             return ObjectId::get_null();
         }
-        default: {
-            assert(false);
-            return ObjectId::get_null();
-        }
+        default:
+            throw LogicException("operand of an unknown numeric type");
         }
     }
 

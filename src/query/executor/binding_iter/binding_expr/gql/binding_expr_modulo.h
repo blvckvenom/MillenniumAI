@@ -23,15 +23,17 @@ public:
 
         auto optype = Conversions::calculate_optype(lhs_oid, rhs_oid);
 
-        if (rhs == 0) {
-            return ObjectId::get_null();
-        }
-
         switch (optype) {
         case Conversions::OpType::INTEGER: {
-            auto rhs = Conversions::to_integer(rhs_oid);
-            auto lhs = Conversions::to_integer(lhs_oid);
-            return Conversions::pack_int(lhs % rhs);
+            auto divisor = Conversions::to_integer(rhs_oid);
+            if (divisor == 0) {
+                // The remainder by zero has no value, and on x86-64 the integer
+                // division would trap and end the process.
+                return ObjectId::get_null();
+            }
+            // Stored integers have 56 bits, so no dividend makes % overflow.
+            auto dividend = Conversions::to_integer(lhs_oid);
+            return Conversions::pack_int(dividend % divisor);
         }
         case Conversions::OpType::DECIMAL:
         case Conversions::OpType::FLOAT:

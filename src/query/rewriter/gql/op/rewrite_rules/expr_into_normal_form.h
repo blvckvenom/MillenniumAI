@@ -1,5 +1,6 @@
 #pragma once
 
+#include "misc/ablation_registry.h"
 #include "query/parser/expr/gql/expr_and.h"
 #include "query/parser/op/gql/graph_pattern/op_where.h"
 #include "query/parser/op/gql/op_return.h"
@@ -19,7 +20,11 @@ public:
     {
         expr_visitor.add_rule<FlattenLogicalExprs<ExprAnd>>();
         expr_visitor.add_rule<FlattenLogicalExprs<ExprOr>>();
-        expr_visitor.add_rule<LiteralSimplification>();
+        // Off only to compare query outcomes with and without folding constants.
+        static const bool fold_literals = Ablation::flag("MDB_GQL_LITERAL_SIMPLIFICATION", true);
+        if (fold_literals) {
+            expr_visitor.add_rule<LiteralSimplification>();
+        }
     }
 
     bool is_possible_to_regroup(std::unique_ptr<Op>& unknown_op) override

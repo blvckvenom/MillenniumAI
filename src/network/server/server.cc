@@ -2,7 +2,7 @@
 
 #include <chrono>
 #include <csignal>
-#include <fstream>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -10,9 +10,11 @@
 
 #include "misc/ablation_registry.h"
 #include "misc/fatal_error.h"
+#include "misc/fatal_signal_log.h"
 #include "misc/logger.h"
 #include "network/server/listener.h"
 #include "network/server/protocol.h"
+#include "network/server/worker_loop.h"
 #include "query/query_context.h"
 
 using namespace MDBServer;
@@ -204,38 +206,6 @@ void MDBServer::Server::browser_session(tcp::socket&& socket)
         if (req.target().back() == '/')
             path.append("index.html");
 
-        // Serve env.js dynamically so the browser connects to the actual server
-        // port instead of the hardcoded default (fixes issue #32).
-        if (req.target() == "/env.js") {
-            std::ifstream env_file(path);
-            if (!env_file.is_open()) {
-                write(stream, not_found(req.target()), ec);
-                return;
-            }
-            std::string content((std::istreambuf_iterator<char>(env_file)),
-                                std::istreambuf_iterator<char>());
-
-            const std::string default_url = "http://localhost:"
-                + std::to_string(MDBServer::Protocol::DEFAULT_PORT);
-            const std::string actual_url = "http://localhost:"
-                + std::to_string(Server::mdb_port);
-
-            std::string::size_type pos = 0;
-            while ((pos = content.find(default_url, pos)) != std::string::npos) {
-                content.replace(pos, default_url.length(), actual_url);
-                pos += actual_url.length();
-            }
-
-            http::response<http::string_body> res { http::status::ok, req.version() };
-            res.set(http::field::server, BOOST_BEAST_VERSION_STRING);
-            res.set(http::field::content_type, "application/javascript");
-            res.body() = content;
-            res.content_length(content.size());
-            res.keep_alive(req.keep_alive());
-            write(stream, std::move(res), ec);
-            return;
-        }
-
         // Attempt to open the file
         boost::beast::error_code ec;
         boost::beast::http::file_body::value_type body;
@@ -339,8 +309,6 @@ void Server::run(
     std::chrono::seconds query_timeout
 )
 {
-    Server::mdb_port = port;
-
     asio::io_context io_context(num_workers);
 
     Listener listener(*this, io_context, ssl_ctx, tcp::endpoint(tcp::v4(), port), query_timeout);
@@ -357,10 +325,12 @@ void Server::run(
     query_contexts.resize(num_workers);
     for (auto i = 0; i < num_workers; ++i) {
         threads.emplace_back([&, i] {
+            FatalSignalLog::prepare_thread();
+            FatalSignalLog::set_current_worker(static_cast<uint32_t>(i));
             auto& qc = query_contexts[i];
             QueryContext::set_query_ctx(&qc);
             get_query_ctx().thread_info.worker_index = i;
-            io_context.run();
+            run_worker(io_context, static_cast<uint32_t>(i), MAX_CONSECUTIVE_HANDLER_FAILURES);
         });
     }
 
@@ -368,25 +338,42 @@ void Server::run(
     work_guard.reset();
 
     logger.info() << "Server started";
-    std::cout << "\nMillenniumDB HTTP/WebSocket server listening on http://localhost:" << port << "\n";
+    // The workers already run and write their log lines to the standard
+    // output under the logger's lock. A direct write to std::cout from here
+    // on would race with them on the stream's buffer and could split one of
+    // their lines, so everything this thread prints takes that lock too.
+    std::string listening = "\nMillenniumDB HTTP/WebSocket server listening on http://localhost:"
+                          + std::to_string(port) + "\n";
     if (ssl_ctx.has_value()) {
-        std::cout << "MillenniumDB HTTPS/WSS server listening on https://localhost:" << port << "\n";
+        listening += "MillenniumDB HTTPS/WSS server listening on https://localhost:" + std::to_string(port)
+                   + "\n";
     }
+    Logger::write_unformatted(std::cout, listening);
 
     std::unique_ptr<asio::io_context> browser_io_context;
     if (launch_browser) {
         browser_io_context = std::make_unique<asio::io_context>(1);
         std::thread browser_listener_thread(browser_listener, browser_io_context.get(), browser_port);
         browser_listener_thread.detach();
-        std::cout << "MillenniumDB browser interface available at http://localhost:" << browser_port << "\n";
+        Logger::write_unformatted(
+            std::cout,
+            "MillenniumDB browser interface available at http://localhost:" + std::to_string(browser_port)
+                + "\n"
+        );
     }
 
-    std::cout << "\nTo terminate the server, press Ctrl+C" << std::endl;
+    Logger::write_unformatted(std::cout, "\nTo terminate the server, press Ctrl+C\n");
 
     execute_timeouts();
 
-    std::cout << "Shutting down server..." << std::endl;
+    Logger::write_unformatted(std::cout, "Shutting down server...\n");
     for (auto& query_ctx : query_contexts) {
+        // Under the lock, as every other writer of the flag. prepare() reads
+        // shutting_down under it when a worker starts its next query, and
+        // interrupts that query at once: execute_timeouts() has returned, so
+        // nothing would time it out. Nothing else is taken while it is held.
+        const std::lock_guard<std::mutex> lock(thread_info_vec_mutex);
+        query_ctx.thread_info.shutting_down = true;
         query_ctx.thread_info.interruption_requested = true;
     }
 
@@ -413,7 +400,13 @@ void Server::execute_timeouts()
         auto start = std::chrono::system_clock::now();
 
         while (std::chrono::system_clock::now() - start < std::chrono::milliseconds(1'000)) {
-            if (!buffer_manager.try_flush_page()) {
+            try {
+                if (!buffer_manager.try_flush_page()) {
+                    break;
+                }
+            } catch (const std::exception& e) {
+                // The page stays queued and the next pass tries it again.
+                logger.error() << e.what();
                 break;
             }
         }
@@ -439,6 +432,8 @@ bool Server::try_cancel(uint_fast32_t worker_idx, const std::string& cancel_toke
     if (worker_idx >= query_contexts.size())
         return false;
 
+    // prepare() rewrites a worker's token under this lock when its next query starts.
+    const std::lock_guard<std::mutex> lock(thread_info_vec_mutex);
     if (query_contexts[worker_idx].cancellation_token != cancel_token)
         return false;
 

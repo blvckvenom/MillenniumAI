@@ -53,6 +53,15 @@ void GnnPredictProcedure::execute(ProcedureContext& ctx) {
     EmbeddingWriter::Coverage write_coverage = EmbeddingWriter::Coverage::ALL;
     bool        export_emb       = true;
     std::string output_dir_name;
+    // Extra nodes: with writeCoverage:'seeds', a seeded uniform draw of this
+    // many non-seed nodes is inferred and written after the seeds.
+    int64_t     extra_nodes      = 0;
+    int64_t     extra_nodes_seed = 42;
+    int64_t     inference_threads = 8;
+    int64_t     inference_batch  = 0;
+    bool        export_written   = false;
+    bool        extra_reordered  = true;
+    bool        coverage_given   = false;
 
     if (ctx.arguments.size() == 4) {
         DictOptions opts(ctx.get_argument(3));
@@ -61,6 +70,7 @@ void GnnPredictProcedure::execute(ProcedureContext& ctx) {
             if (!write_property.empty()) validate_safe_name(write_property, "writeProperty");
         }
         if (auto v = opts.get_string("writeCoverage")) {
+            coverage_given = true;
             std::string c = *v;
             std::transform(c.begin(), c.end(), c.begin(), ::tolower);
             if (c == "all") {
@@ -75,10 +85,51 @@ void GnnPredictProcedure::execute(ProcedureContext& ctx) {
         if (auto v = opts.get_bool("exportEmbeddings")) {
             export_emb = *v;
         }
+        if (auto v = opts.get_int("extraNodes")) {
+            if (*v < 0) {
+                throw std::runtime_error("extraNodes must be >= 0, got " + std::to_string(*v));
+            }
+            extra_nodes = *v;
+        }
+        if (auto v = opts.get_int("extraNodesSeed")) {
+            extra_nodes_seed = *v;
+        }
+        if (auto v = opts.get_int("inferenceThreads")) {
+            if (*v < 1) {
+                throw std::runtime_error("inferenceThreads must be >= 1, got " + std::to_string(*v));
+            }
+            inference_threads = *v;
+        }
+        if (auto v = opts.get_int("inferenceBatchSize")) {
+            if (*v < 1) {
+                throw std::runtime_error("inferenceBatchSize must be >= 1, got " + std::to_string(*v));
+            }
+            inference_batch = *v;
+        }
+        if (auto v = opts.get_bool("exportWritten")) {
+            export_written = *v;
+        }
+        if (auto v = opts.get_bool("extraNodesReordered")) {
+            extra_reordered = *v;
+        }
         if (auto v = opts.get_string("outputDir")) {
             validate_safe_name(*v, "outputDir");
             output_dir_name = *v;
         }
+    }
+
+    if (extra_nodes > 0) {
+        if (write_property.empty()) {
+            throw std::runtime_error("gnn_predict: extraNodes needs writeProperty");
+        }
+        if (!coverage_given || write_coverage != EmbeddingWriter::Coverage::SEEDS) {
+            throw std::runtime_error(
+                "gnn_predict: extraNodes needs writeCoverage:'seeds' (with 'all' every "
+                "non-seed node is already written)");
+        }
+    }
+    if (export_written && extra_nodes == 0) {
+        throw std::runtime_error("gnn_predict: exportWritten is only available with extraNodes > 0");
     }
 
     if (output_dir_name.empty()) {
@@ -220,15 +271,32 @@ void GnnPredictProcedure::execute(ProcedureContext& ctx) {
 
     if (!write_property.empty()) {
         write_coverage_str =
-            write_coverage == EmbeddingWriter::Coverage::SEEDS ? "seeds" : "all";
+            write_coverage == EmbeddingWriter::Coverage::SEEDS
+                ? (extra_nodes > 0 ? "seeds+extra" : "seeds")
+                : "all";
 
         EmbeddingWriter::Config wconfig;
         wconfig.property_name       = write_property;
         wconfig.coverage            = write_coverage;
         // 'seeds' leaves the fanouts empty so the on-the-fly k-hop
         // inference of non-seed nodes is skipped outright.
-        if (write_coverage == EmbeddingWriter::Coverage::ALL) {
+        if (write_coverage == EmbeddingWriter::Coverage::ALL || extra_nodes > 0) {
             wconfig.fanouts         = catalog.fanouts;
+        }
+        wconfig.extra_nodes       = static_cast<uint64_t>(extra_nodes);
+        wconfig.extra_nodes_seed  = static_cast<uint64_t>(extra_nodes_seed);
+        wconfig.inference_threads = static_cast<uint64_t>(inference_threads);
+        wconfig.extra_reordered_features = extra_reordered;
+        if (inference_batch > 0) {
+            wconfig.batch_size    = static_cast<uint64_t>(inference_batch);
+        } else if (extra_nodes > 0) {
+            // Each extra node brings its whole sampled neighbourhood, about a
+            // thousand feature rows at fanouts [20,15,10], so a chunk of 512
+            // keeps a batch near a quarter of a gigabyte for every worker.
+            wconfig.batch_size    = 512;
+        }
+        if (export_written) {
+            wconfig.export_dir    = output_dir;
         }
         wconfig.orientation         = EdgeOrientation::UNDIRECTED;
         wconfig.feature_matrix_path = fs::path(db_folder) / "gnn_features" / (feature_name + ".fmat");

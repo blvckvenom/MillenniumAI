@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .logging import Level, log
 from .options import TEST_SUITE_DIR, TEST_SUITES
-from .types import BadTest, Bindings, QueryTest, Result, Test, TestSuite
+from .types import BadTest, Bindings, QueryTest, RejectTest, Result, SurviveTest, Test, TestSuite
 
 
 def get_test_suites() -> list[TestSuite]:
@@ -32,27 +32,29 @@ def get_test_suites() -> list[TestSuite]:
 
         for query in test_dir.glob("**/*.mql"):
             expected = query.with_suffix(".csv")
-            has_bad_suffix = len(query.suffixes) >= 2 and query.suffixes[-2] == ".bad"
+            kind = query.suffixes[-2] if len(query.suffixes) >= 2 else ""
+            no_result_kinds = {".bad": BadTest, ".survive": SurviveTest, ".reject": RejectTest}
 
-            if expected.is_file():
-                test = QueryTest(query=query, data=data, expected=expected)
-                if has_bad_suffix:
-                    print(f'Query should not have a ".bad.mql" suffix because "{expected}" exists')
+            if kind in no_result_kinds:
+                if expected.is_file():
+                    print(f'Query should not have a "{kind}.mql" suffix because "{expected}" exists')
                     sys.exit(1)
-            elif has_bad_suffix:
-                test = BadTest(query=query, data=data)
+                test = no_result_kinds[kind](query=query, data=data)
+            elif expected.is_file():
+                test = QueryTest(query=query, data=data, expected=expected)
             else:
-                print(f'Query does not have a ".bad.mql" suffix and "{expected}" does not exist')
+                print(f'Query has no ".bad.mql", ".survive.mql" or ".reject.mql" suffix and "{expected}" does not exist')
                 sys.exit(1)
 
             log(Level.DEBUG, str(test))
             test_list.append(test)
 
-        # Run regular queries before bad queries so that state-dependent
-        # bad tests (e.g. duplicate projection name) see the expected state.
-        # Within each group, sort by filename for deterministic ordering
-        # (glob returns filesystem order which is not guaranteed alphabetical).
-        test_list.sort(key=lambda t: (isinstance(t, BadTest), t.query.name))
+        # Run the .bad.mql and .reject.mql queries last, after the result and
+        # .survive.mql queries, so that state-dependent error tests (e.g.
+        # duplicate projection name) see the expected state. Within each group,
+        # sort by filename for deterministic ordering (glob returns filesystem
+        # order which is not guaranteed alphabetical).
+        test_list.sort(key=lambda t: (isinstance(t, (BadTest, RejectTest)), t.query.name))
 
         test_suites.append(TestSuite(name=test_suite, tests=test_list))
 

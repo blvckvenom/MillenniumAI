@@ -1,0 +1,2 @@
+MATCH (n:R)
+RETURN PERCENTILE_DISC(n.k, y.k) AS p

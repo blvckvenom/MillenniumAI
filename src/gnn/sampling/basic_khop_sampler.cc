@@ -12,6 +12,7 @@
 
 #include "gnn/projection/four_level_topology_store.h"
 #include "gnn/projection/topology_accessor.h"
+#include "gnn/projection/topology_tier_counters.h"
 #include "gnn/projection/topology_walk_profiler.h"
 #include "gnn/sampling/leapfrog_gnn_sampler.h"
 #include "gnn/sampling/node_counts_io.h"
@@ -279,6 +280,17 @@ struct BasicKHopSampler::Impl {
 
     void run_phase0_auto_profile_if_needed_() {
         if (!config.auto_profile_on_cold_start) return;
+
+        // The lean symmetric GPU build skips the L1/L2 tiers, the only reader
+        // of node_counts.bin, so a profile here is paid for and never used:
+        // the sample is the same with or without it. On: skip it on that path,
+        // and the run's own counts are persisted at the end as on any run that
+        // starts without the file. Off: profile as on the other paths.
+        if (config.lean_symmetric_gpu) {
+            static const bool skip_on_lean =
+                Ablation::flag("MDB_GNN_LEAN_SKIP_COLD_PROFILE", true);
+            if (skip_on_lean) return;
+        }
 
         std::filesystem::path proj_dir;
         try {
@@ -607,6 +619,8 @@ struct BasicKHopSampler::Impl {
             switch (strategy) {
                 case BatchStrategy::SWEEP:
                     // Coordinated B+Tree sweep (LeapfrogGnnSampler)
+                    topology_tier_counters::record_many(
+                        topology_tier_counters::Source::SWEEP, current_layer.size(), 0);
                     batch_result = leapfrog_sampler->sample_batch(
                         current_layer,
                         layer_fanout,
@@ -616,6 +630,8 @@ struct BasicKHopSampler::Impl {
 
                 case BatchStrategy::SEEK:
                     // O(log E) seeks per node (SeekBasedGnnSampler)
+                    topology_tier_counters::record_many(
+                        topology_tier_counters::Source::SEEK, current_layer.size(), 0);
                     batch_result = seek_sampler->sample_batch(
                         current_layer,
                         layer_fanout,

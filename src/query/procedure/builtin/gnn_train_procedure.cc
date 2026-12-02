@@ -10,6 +10,9 @@
 #include <iomanip>
 #include <iostream>
 #include <memory>
+#include <optional>
+#include <set>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -311,11 +314,40 @@ static void export_embeddings(
     std::vector<torch::Tensor> all_splits;
     auto model_device = model.parameters().begin()->device();
 
+    // Off, the export first redoes the pass it used to throw away: every
+    // batch is assembled, moved to the device and embedded, its embeddings
+    // kept on the host, and then assembled a second time for nothing. All of
+    // it is dropped before the pass below, which writes the files, so the
+    // output is the same and only the extra work (about three times the
+    // assembling and twice the inference) is measured.
+    static const bool single_pass = Ablation::flag("MDB_GNN_EXPORT_SINGLE_PASS", true);
+    if (!single_pass) {
+        std::vector<torch::Tensor> discarded;
+        for (uint64_t bid = 0; bid < catalog.total_batches; ++bid) {
+            auto mini = assembler.assemble(bid);
+            if (!model_device.is_cpu()) {
+                mini.features = mini.features.to(model_device);
+                for (auto& ei : mini.edge_indices) {
+                    ei = ei.to(model_device);
+                }
+                for (auto& ai : mini.active_indices_per_layer) {
+                    ai = ai.to(model_device);
+                }
+            }
+            auto emb = model.get_embeddings(
+                mini.features,
+                mini.edge_indices,
+                mini.active_sizes_per_layer
+            );
+            discarded.push_back(emb.cpu());
+            auto again = assembler.assemble(bid);  // assembled again and dropped
+            (void) again;
+        }
+        discarded.clear();
+    }
+
     // Single pass: assemble each batch, compute the seed embeddings, accumulate.
-    // (A previous version ran this loop twice — plus a discarded second
-    // assemble() per batch, ~3x the inference work — then cleared the first
-    // pass and recomputed. Output is unchanged: embeddings are laid out
-    // batch 0 seeds, batch 1 seeds, ... batch N seeds.)
+    // Embeddings are laid out batch 0 seeds, batch 1 seeds, ... batch N seeds.
     for (uint64_t bid = 0; bid < catalog.total_batches; ++bid) {
         auto mini = assembler.assemble(bid);
 
@@ -448,11 +480,32 @@ struct TrainOptions {
     // if the caller bumped workers but left this default.
     uint64_t    prefetch_queue_size = 2;
 
+    // The three block-consumption toggles. apply_block_mode_override() reads
+    // them from the options map itself; they are kept here only so declare()
+    // can report what the call passed. Unset means the MDB_GNN_NO_* switches
+    // decide.
+    std::optional<bool> no_blocks;
+    std::optional<bool> no_self_contained;
+    std::optional<bool> no_packed_full;
+
+    // Option keys present in the options map, so declare() can tell a value
+    // the call passed from a default.
+    std::set<std::string> passed_keys;
+
     // Parses the optional third CALL argument (an options map) into the
     // fields above, validating each value. Assumes the positional arguments
     // were already validated (ctx holds 2 or 3 arguments); fields keep their
     // defaults for keys the caller did not pass.
     void parse_options_argument(ProcedureContext& ctx);
+
+    // Prints one "[OPTION] gnn_train.<key>=<value> source=call|default" line
+    // per option, with the value the run uses. Call options leave no
+    // [ABLATION] line, so without this a run's log could not show which
+    // options it trained with. Assumes prefetch_num_workers was resolved and
+    // make_loop_config() already raised the queue size. source=default means
+    // only that the call omitted the key: an env switch may still have set
+    // the value, and its own [ABLATION] line says so.
+    void declare() const;
 
     // Builds the TrainingLoop configuration from the parsed options plus the
     // resolved output directory. Assumes prefetch_num_workers was already
@@ -466,6 +519,21 @@ void TrainOptions::parse_options_argument(ProcedureContext& ctx) {
 
     if (ctx.arguments.size() == 3) {
         DictOptions opts(ctx.get_argument(2));
+
+        for (const char* key : {
+                 "model", "hiddenDim", "dropout", "epochs", "lr", "weightDecay",
+                 "patience", "tolerance", "sampleCacheMb", "useAsyncPrefetcher",
+                 "useCudaStreams", "prefetchNumWorkers", "prefetchQueueSize",
+                 "normalize", "randomSeed", "outputDir", "exportEmbeddings",
+                 "writeProperty", "writeCoverage", "inferenceBatchSize",
+                 "resumeFrom", "saveOnBestVal", "saveFinal", "profileLog",
+                 "readOnlyBench", "trackTestAtBestVal", "lrSchedule",
+                 "noBlocks", "noSelfContained", "noPackedFull"}) {
+            if (opts.get_value(key)) passed_keys.insert(key);
+        }
+        no_blocks         = opts.get_bool("noBlocks");
+        no_self_contained = opts.get_bool("noSelfContained");
+        no_packed_full    = opts.get_bool("noPackedFull");
 
         if (auto v = opts.get_string("model")) {
             std::string m = *v;
@@ -621,6 +689,53 @@ void TrainOptions::parse_options_argument(ProcedureContext& ctx) {
     }
 }
 
+void TrainOptions::declare() const {
+    auto line = [this](const char* key, const std::string& value) {
+        std::cerr << "[OPTION] gnn_train." << key << '=' << value << " source="
+                  << (passed_keys.count(key) ? "call" : "default") << '\n';
+    };
+    auto b = [](bool v) { return std::string(v ? "true" : "false"); };
+    auto d = [](double v) {
+        std::ostringstream os;
+        os << std::setprecision(10) << v;
+        return os.str();
+    };
+    auto toggle = [&b](const std::optional<bool>& v) {
+        return v.has_value() ? b(*v) : std::string("unset");
+    };
+    line("model", model_type);
+    line("hiddenDim", std::to_string(hidden_dim));
+    line("dropout", d(dropout));
+    line("epochs", std::to_string(epochs));
+    line("lr", d(lr));
+    line("weightDecay", d(weight_decay));
+    line("patience", std::to_string(patience));
+    line("tolerance", d(tolerance));
+    line("sampleCacheMb", std::to_string(sample_cache_mb));
+    line("useAsyncPrefetcher", b(use_async_prefetcher));
+    line("useCudaStreams", b(use_cuda_streams));
+    line("prefetchNumWorkers", std::to_string(prefetch_num_workers));
+    line("prefetchQueueSize", std::to_string(prefetch_queue_size));
+    line("normalize", b(normalize));
+    line("randomSeed", std::to_string(random_seed));
+    line("outputDir", output_dir_name);
+    line("exportEmbeddings", b(export_emb));
+    line("writeProperty", write_property);
+    line("writeCoverage",
+         write_coverage == mdb::gnn::EmbeddingWriter::Coverage::SEEDS ? "seeds" : "all");
+    line("inferenceBatchSize", std::to_string(inference_batch_size));
+    line("resumeFrom", resume_from);
+    line("saveOnBestVal", b(save_on_best_val));
+    line("saveFinal", b(save_final));
+    line("profileLog", profile_log_path);
+    line("readOnlyBench", b(read_only_bench));
+    line("trackTestAtBestVal", b(track_test_at_best_val));
+    line("lrSchedule", lr_schedule);
+    line("noBlocks", toggle(no_blocks));
+    line("noSelfContained", toggle(no_self_contained));
+    line("noPackedFull", toggle(no_packed_full));
+}
+
 mdb::gnn::TrainingLoop::Config TrainOptions::make_loop_config(const fs::path& output_dir) {
     using namespace mdb::gnn;
 
@@ -646,6 +761,31 @@ mdb::gnn::TrainingLoop::Config TrainOptions::make_loop_config(const fs::path& ou
     loop_config.read_only_bench  = read_only_bench;   // read-only isolation bench
     loop_config.track_test_at_best_val = track_test_at_best_val;  // test-at-best-val protocol
     loop_config.lr_schedule = lr_schedule;                        // "" | "cosine"
+
+    // Off, every batch reads label_mask.any() and its loss back to the host,
+    // two syncs per batch, as the loop did before it kept the loss on the
+    // device. The epoch losses are the same; only the syncs differ.
+    static const bool defer_loss_sync = Ablation::flag("MDB_GNN_DEFER_LOSS_SYNC", true);
+    loop_config.defer_loss_sync = defer_loss_sync;
+
+    // Training batches between CUDA caching-allocator reclaims. 0 turns off
+    // both the periodic reclaim and the one at the end of each epoch, which
+    // is how training ran before either existed. A negative value means 0
+    // too, so it cannot wrap to an enormous period.
+#ifdef GNN_CUDA_ENABLED
+    static const long empty_cache_every = Ablation::number("MDB_GNN_EMPTY_CACHE_EVERY", 100);
+    loop_config.empty_cache_every_n_batches =
+        empty_cache_every > 0 ? static_cast<uint64_t>(empty_cache_every) : 0;
+#else
+    // Declared inert rather than silently ignored: without CUDA there is no
+    // caching allocator, and both arms of an A/B over this switch are the
+    // same code path.
+    static const bool empty_cache_declared = [] {
+        Ablation::inert("MDB_GNN_EMPTY_CACHE_EVERY", "built without CUDA");
+        return true;
+    }();
+    (void) empty_cache_declared;
+#endif
 
     return loop_config;
 }
@@ -857,7 +997,11 @@ size_t configure_sample_cache(
     // Training never consumes sample edge_ids (only src/dst indices feed
     // build_edge_indices). Skip them on read — ~half the per-batch sample read
     // I/O on deep-fanout samples where edge_ids are ~50% of the bytes.
-    samples.set_skip_edge_ids_on_read(true);
+    // Switched off, every sample is deserialized whole, edge_ids included,
+    // which is the storage's own default; the trained model is the same
+    // because nothing on the training path reads them.
+    static const bool skip_edge_ids = Ablation::flag("MDB_GNN_SKIP_EDGE_IDS", true);
+    samples.set_skip_edge_ids_on_read(skip_edge_ids);
 
     return auto_cache_budget_bytes;
 }
@@ -1132,14 +1276,12 @@ void apply_block_mode_override(
         auto nsc = block_opts.get_bool("noSelfContained");
         auto npf = block_opts.get_bool("noPackedFull");
         if (nb.has_value() || nsc.has_value() || npf.has_value()) {
-            auto env_on = [](const char* name) {
-                const char* v = std::getenv(name);
-                return v && std::string(v) == "1";
-            };
+            // Only the value "1" turns a block switch on in this override.
+            auto env_on = [](const std::string& value) { return value == "1"; };
             assembler.set_block_mode_override(
-                nb.value_or(env_on("MDB_GNN_NO_BLOCKS")),
-                nsc.value_or(env_on("MDB_GNN_NO_SELF_CONTAINED")),
-                npf.value_or(env_on("MDB_GNN_NO_PACKED_FULL")));
+                nb.value_or(env_on(Ablation::watch("MDB_GNN_NO_BLOCKS", "0"))),
+                nsc.value_or(env_on(Ablation::watch("MDB_GNN_NO_SELF_CONTAINED", "0"))),
+                npf.value_or(env_on(Ablation::watch("MDB_GNN_NO_PACKED_FULL", "0"))));
         }
     }
 }
@@ -1595,6 +1737,7 @@ void GnnTrainProcedure::execute(ProcedureContext& ctx) {
     // Step 8: Run training
     // =========================================================================
     TrainingLoop::Config loop_config = opt.make_loop_config(output_dir);
+    opt.declare();
 
     // =========================================================================
     // Step 8a: Build base TrainingState (identifying fields) for checkpoints

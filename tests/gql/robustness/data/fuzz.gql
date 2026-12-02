@@ -1,0 +1,22 @@
+A0 :A i:0 f:0.5 s:"" b:false
+A1 :A i:1 f:1.5 s:"a" b:true n:3
+A2 :A i:-1 f:-2.25 s:"  pad  " b:true n:0
+A3 :A i:72057594037927935 f:100.0 s:"Ñuñoa" b:false
+A4 :A i:2 f:1.0 s:"xxaxx" b:true
+B0 :B i:5 f:5.0 s:"b" b:true
+B1 :B i:-72057594037927935 f:0.1 s:"ab,cd" b:false n:-7
+B2 :B i:1 f:1.0 s:"x" b:true n:1
+C0 :C i:3 f:2.5 s:"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz" b:false
+C1 :C
+C2 :C i:0 f:0.0 s:"0" b:false n:0
+A0->A1 :E w:1
+A1->A2 :E w:2
+A2->A3 :E w:3
+A3->A0 :E w:-1
+A1->B0 :E w:0
+B0->C0 :E
+A4->A4 :E w:5
+B2->A1 :E w:1
+A0~B1 :U w:7
+B1~C2 :U w:8
+C1~C1 :U

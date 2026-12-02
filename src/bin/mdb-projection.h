@@ -225,6 +225,10 @@ inline int mdb_inspect_projection(const std::vector<std::string>& args) {
         std::cout << "Edge count:         " << catalog->edge_count << std::endl;
         std::cout << "Directed edges:     " << catalog->directed_edge_count << std::endl;
         std::cout << "Undirected edges:   " << catalog->undirected_edge_count << std::endl;
+        std::cout << "Parallel edges:     "
+                  << (catalog->parallel_edges == 1 ? "none"
+                      : catalog->parallel_edges == 2 ? "present" : "unknown (catalog predates v1.7)")
+                  << std::endl;
         std::cout << std::endl;
 
         std::cout << "-- Index features --------------------------------------------------------------" << std::endl;

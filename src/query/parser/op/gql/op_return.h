@@ -15,7 +15,9 @@ public:
         Item(std::unique_ptr<Expr> expr, std::optional<VarId> alias) :
             expr(std::move(expr)),
             alias(alias)
-        { }
+        {
+            require_expr(this->expr);
+        }
 
         std::unique_ptr<Expr> expr;
         std::optional<VarId> alias;
@@ -54,7 +56,7 @@ public:
             op->clone(),
             std::move(return_items_clone),
             distinct,
-            op_order_by->clone()
+            std::move(order_by_clone)
         );
     }
 
@@ -102,7 +104,7 @@ public:
 
         for (auto& item : return_items) {
             os << std::string(indent + 2, ' ');
-            item.expr->accept_visitor(printer);
+            printer.print_child(item.expr.get());
             if (item.alias.has_value()) {
                 os << " AS " << item.alias.value();
             }

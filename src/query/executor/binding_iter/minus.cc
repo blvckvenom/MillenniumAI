@@ -61,6 +61,11 @@ bool Minus::_next()
 
 void Minus::_reset()
 {
+    // The right side reads the parent's safe variables from rhs_binding, and the parent may
+    // have changed them since the begin.
+    for (const auto& var : parent_safe_vars) {
+        rhs_binding->add(var, (*parent_binding)[var]);
+    }
     lhs->reset();
 }
 

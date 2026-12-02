@@ -119,7 +119,8 @@ FeatureMatrix::FeatureMatrix(FeatureMatrix&& other) noexcept
     : header_(other.header_),
       path_(std::move(other.path_)),
       mmap_ptr_(other.mmap_ptr_),
-      mmap_size_(other.mmap_size_)
+      mmap_size_(other.mmap_size_),
+      random_rows_(other.random_rows_)
 {
     other.mmap_ptr_  = nullptr;
     other.mmap_size_ = 0;
@@ -136,6 +137,7 @@ FeatureMatrix& FeatureMatrix::operator=(FeatureMatrix&& other) noexcept {
         path_      = std::move(other.path_);
         mmap_ptr_  = other.mmap_ptr_;
         mmap_size_ = other.mmap_size_;
+        random_rows_ = other.random_rows_;
         other.mmap_ptr_  = nullptr;
         other.mmap_size_ = 0;
         other.header_    = {};
@@ -332,6 +334,29 @@ void FeatureMatrix::release_cache() const {
     madvise_dontneed(mmap_ptr_, mmap_size_);
 }
 
+bool source_scan_release_enabled() {
+    static const bool on = Ablation::flag("MDB_GNN_SOURCE_SCAN_RELEASE", true);
+    return on;
+}
+
+void FeatureMatrix::advise_mapping(int advice) const {
+    if (mmap_ptr_ == nullptr) return;
+    // Advisory; a failure (EINVAL, ENOMEM) leaves the mapping as it was.
+    ::madvise(mmap_ptr_, mmap_size_, advice);
+}
+
+void FeatureMatrix::drop_mapped_rows(uint64_t begin, uint64_t end) const {
+    if (mmap_ptr_ == nullptr || begin >= end || begin >= header_.num_rows) return;
+    if (end > header_.num_rows) end = header_.num_rows;
+    const uintptr_t page = static_cast<uintptr_t>(::sysconf(_SC_PAGESIZE));
+    const uintptr_t lo = reinterpret_cast<uintptr_t>(row(begin));
+    const uintptr_t hi = reinterpret_cast<uintptr_t>(row(end - 1)) + header_.row_bytes();
+    const uintptr_t lo_page = (lo + page - 1) / page * page;
+    const uintptr_t hi_page = hi / page * page;
+    if (hi_page <= lo_page) return;
+    ::madvise(reinterpret_cast<void*>(lo_page), hi_page - lo_page, MADV_DONTNEED);
+}
+
 // --- scan() ---
 
 // NOTE: scan() and extract_rows() set process-wide madvise hints on the mmap region.
@@ -391,14 +416,32 @@ void FeatureMatrix::extract_rows(
     }
     std::sort(sorted_ids.begin(), sorted_ids.end());
 
+    const char* base = static_cast<const char*>(data_ptr());
+    if (random_rows_) {
+        // MADV_RANDOM stays on the mapping: no hint to set or restore.
+        for (const auto& [rid, orig_pos] : sorted_ids) {
+            std::memcpy(out_bytes + orig_pos * rb, base + rid * rb, rb);
+        }
+        return;
+    }
+
     // RAII guard: prefetch hint, restored to NORMAL on exit
     MadviseGuard madvise_guard(mmap_ptr_, mmap_size_, MADV_WILLNEED);
 
     // Copy rows in sorted order, placing each at its original position in output
-    const char* base = static_cast<const char*>(data_ptr());
     for (const auto& [rid, orig_pos] : sorted_ids) {
         std::memcpy(out_bytes + orig_pos * rb, base + rid * rb, rb);
     }
+}
+
+void FeatureMatrix::advise_random_rows() {
+    if (mmap_ptr_ == nullptr) {
+        throw std::runtime_error("FeatureMatrix::advise_random_rows: not mapped");
+    }
+    // Advisory: a refusal leaves the default readahead, which is slower but
+    // reads the same bytes.
+    ::madvise(mmap_ptr_, mmap_size_, MADV_RANDOM);
+    random_rows_ = true;
 }
 
 // --- create_streaming() ---
@@ -681,9 +724,10 @@ BucketGeometry resolve_bucket_geometry(uint64_t N, size_t rb) {
     // different bucket geometries, and a once-per-process answer would give the
     // second one the first one's buckets.
     size_t bucket_bytes = 1ULL * 1024 * 1024 * 1024;
-    if (const char* env = std::getenv("MDB_GNN_REORDER_BUCKET_MB")) {
+    const std::string bucket_env = Ablation::watch("MDB_GNN_REORDER_BUCKET_MB", "");
+    if (!bucket_env.empty()) {
         try {
-            long long parsed = std::stoll(env);
+            long long parsed = std::stoll(bucket_env);
             if (parsed > 0) bucket_bytes = static_cast<size_t>(parsed) * 1024ULL * 1024ULL;
         } catch (...) { /* ignore */ }
     }
@@ -799,16 +843,25 @@ void scatter_rows_into_buckets(
     // here. The inverse is ill-defined for those, so we DETECT them and fall
     // back to the exact original output-order loop, preserving byte-identical
     // behavior for the non-injective contract.
+    //
+    // MDB_GNN_REORDER_SEQUENTIAL_SOURCE=0 skips the inverse altogether and
+    // takes that output-order loop for every input, so the random source
+    // reads this inversion removed can be measured. Same buckets, same
+    // (out_local, row) sets, so the output stays byte-identical.
+    static const bool seq_source =
+        Ablation::flag("MDB_GNN_REORDER_SEQUENTIAL_SOURCE", true);
     const uint64_t kInvUnset = N;       // valid out values are < N, so N is a safe sentinel
-    bool is_bijection = true;
+    bool is_bijection = seq_source;
     std::vector<uint64_t> inv;
-    inv.assign(N, kInvUnset);           // N*8 bytes (papers100M: ~888 MB); freed before Pass 2
-    for (uint64_t out = 0; out < N; ++out) {
-        uint64_t src = permutation[out];           // validated < N in create_reordered()
-        if (inv[src] != kInvUnset) { is_bijection = false; break; }  // duplicate target
-        inv[src] = out;
+    if (seq_source) {
+        inv.assign(N, kInvUnset);       // N*8 bytes (papers100M: ~888 MB); freed before Pass 2
+        for (uint64_t out = 0; out < N; ++out) {
+            uint64_t src = permutation[out];           // validated < N in create_reordered()
+            if (inv[src] != kInvUnset) { is_bijection = false; break; }  // duplicate target
+            inv[src] = out;
+        }
+        if (!is_bijection) { inv.clear(); inv.shrink_to_fit(); }
     }
-    if (!is_bijection) { inv.clear(); inv.shrink_to_fit(); }
 
     // MADV per branch: the bijection path reads sequentially (src=0..N) so we
     // re-enable readahead via MADV_SEQUENTIAL (the whole point of the

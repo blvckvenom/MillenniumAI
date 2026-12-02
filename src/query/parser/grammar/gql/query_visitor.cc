@@ -1,7 +1,12 @@
 #include "query_visitor.h"
 
+#include <cctype>
+#include <cerrno>
+#include <cstdlib>
+#include <limits>
 #include <list>
 #include <memory>
+#include <string_view>
 
 #include "graph_models/common/conversions.h"
 #include "graph_models/gql/conversions.h"
@@ -10,35 +15,65 @@
 #include "graph_models/rdf_model/conversions.h"
 #include "macros/time.h"
 #include "query/parser/expr/gql/exprs.h"
+#include "query/parser/grammar/query_numbers.h"
 #include "query/parser/op/gql/ops.h"
 #include "query/parser/op/gql/op_call_procedure.h"
 #include "query/procedure/procedure_catalog.h"
 
-#define DEBUG_GQL_QUERY_VISITOR
+// #define DEBUG_GQL_QUERY_VISITOR
 
 #ifdef DEBUG_GQL_QUERY_VISITOR
 
-struct VisitorLogger {
-    std::string context;
-    static uint64_t indentation_level;
+#include <mutex>
+#include <sstream>
 
-    VisitorLogger(std::string context) :
-        context(context)
+#include "misc/logger.h"
+
+// Traces every visited grammar rule. Each server thread analyses its own query, so
+// the depth is per thread. main() turns off sync_with_stdio, so nothing synchronizes
+// the standard output between threads: every line goes out under Logger::mutex, the
+// lock the server's logger takes for its own writes, and LOG_INFO formats its
+// argument before taking it because that mutex is not recursive. The destructor
+// never throws, since an exception leaving it ends the process. The anonymous
+// namespace keeps the struct private to this file: the SPARQL visitor defines
+// another one with the same name and a different layout.
+namespace {
+struct VisitorLogger {
+    static thread_local uint64_t indentation_level;
+
+    explicit VisitorLogger(const char* context)
     {
-        std::cout << std::string(indentation_level * 2, ' ') << "> " << context << std::endl;
+        write("> ", context);
         indentation_level++;
     }
 
     ~VisitorLogger()
     {
-        indentation_level--;
-        std::cout << std::string(indentation_level * 2, ' ') << "< " << std::endl;
+        if (indentation_level > 0) {
+            indentation_level--;
+        }
+        write("< ", "");
+    }
+
+    static void write(const char* mark, const char* text) noexcept
+    {
+        try {
+            std::lock_guard<std::mutex> guard(Logger::mutex);
+            std::cout << std::string(indentation_level * 2, ' ') << mark << text << std::endl;
+        } catch (...) {
+        }
     }
 };
-uint64_t VisitorLogger::indentation_level = 0;
+thread_local uint64_t VisitorLogger::indentation_level = 0;
+} // namespace
 
 #define LOG_VISITOR VisitorLogger logger_instance(__func__);
-#define LOG_INFO(arg) std::cout << std::string(VisitorLogger::indentation_level * 2, ' ') << arg << std::endl
+#define LOG_INFO(arg)                                            \
+    do {                                                         \
+        std::ostringstream log_info_text;                        \
+        log_info_text << arg;                                    \
+        VisitorLogger::write("", log_info_text.str().c_str());   \
+    } while (false)
 
 #else
 #define LOG_VISITOR
@@ -74,10 +109,9 @@ std::any QueryVisitor::visitLinearDataModifyingStatementBody(
     for (auto& child : ctx->simpleDataAccessingStatement()) {
         visit(child);
         if (current_op == nullptr) {
-#ifndef NDEBUG
-            std::cerr << "WARNING: visit(simpleDataAccessingStatement) did not set current_op!" << std::endl;
-            std::cerr << "Statement text: " << child->getText() << std::endl;
-#endif
+            // A statement the query builder does not build, such as FOR, leaves
+            // no operation behind, and checking the query dereferenced it.
+            throw NotSupportedException("statement " + child->getText());
         }
         query_statements.push_back(std::move(current_op));
     }
@@ -189,6 +223,11 @@ std::any QueryVisitor::visitPathPatternUnion(GQLParser::PathPatternUnionContext*
 std::any QueryVisitor::visitPrimitiveResultStatement(GQLParser::PrimitiveResultStatementContext* ctx)
 {
     LOG_VISITOR
+    if (ctx->returnStatement() == nullptr) {
+        // The other alternative of the rule: a query that ends in FINISH has no
+        // RETURN to visit.
+        throw NotSupportedException("FINISH");
+    }
     visit(ctx->returnStatement());
 
     auto orderByAndPageStatement = ctx->orderByAndPageStatement();
@@ -431,7 +470,7 @@ std::any QueryVisitor::visitAnyPathSearch(GQLParser::AnyPathSearchContext* ctx)
 
     auto numberOfPaths = ctx->numberOfPaths();
     if (numberOfPaths) {
-        path_mode.path_count = std::stoull(numberOfPaths->getText());
+        path_mode.path_count = get_unsigned_integer(numberOfPaths->getText(), "number of paths");
     }
 
     auto pathMode = ctx->pathMode();
@@ -475,7 +514,10 @@ std::any QueryVisitor::visitShortestPathSearch(GQLParser::ShortestPathSearchCont
             visit(countedShortestPathSearch_pathMode);
         }
 
-        path_mode.path_count = std::stoull(countedShortestPathSearch->numberOfPaths()->getText());
+        path_mode.path_count = get_unsigned_integer(
+            countedShortestPathSearch->numberOfPaths()->getText(),
+            "number of paths"
+        );
 
     } else if (countedShortestGroupSearch) {
         path_mode.selector = PathMode::SHORTEST_GROUP_COUNT;
@@ -486,7 +528,10 @@ std::any QueryVisitor::visitShortestPathSearch(GQLParser::ShortestPathSearchCont
             visit(countedShortestGroupSearch_pathMode);
         }
 
-        path_mode.path_count = std::stoull(countedShortestGroupSearch->numberOfGroups()->getText());
+        path_mode.path_count = get_unsigned_integer(
+            countedShortestGroupSearch->numberOfGroups()->getText(),
+            "number of groups"
+        );
     }
 
     return 0;
@@ -802,10 +847,7 @@ std::any QueryVisitor::visitGraphPatternQuantifier(GQLParser::GraphPatternQuanti
     } else if (ctx->PLUS_SIGN()) {
         current_repetition = std::make_unique<OpRepetition::Repetition>(1, std::nullopt);
     } else if (fixedQuantifier) {
-        std::string integer_str = fixedQuantifier->UNSIGNED_DECIMAL_INTEGER()->getText();
-
-        integer_str.erase(std::remove(integer_str.begin(), integer_str.end(), '_'), integer_str.end());
-        uint64_t integer = std::stoull(integer_str);
+        uint64_t integer = get_unsigned_integer(fixedQuantifier->UNSIGNED_DECIMAL_INTEGER()->getText(), "quantifier");
 
         current_repetition = std::make_unique<OpRepetition::Repetition>(integer, integer);
 
@@ -817,16 +859,10 @@ std::any QueryVisitor::visitGraphPatternQuantifier(GQLParser::GraphPatternQuanti
         auto generalQuantifier_upperBound = generalQuantifier->upperBound();
 
         if (generalQuantifier_lowerBound) {
-            std::string integer_str = generalQuantifier_lowerBound->getText();
-
-            integer_str.erase(std::remove(integer_str.begin(), integer_str.end(), '_'), integer_str.end());
-            lower = std::stoull(integer_str);
+            lower = get_unsigned_integer(generalQuantifier_lowerBound->getText(), "quantifier lower bound");
         }
         if (generalQuantifier_upperBound) {
-            std::string integer_str = generalQuantifier_upperBound->getText();
-
-            integer_str.erase(std::remove(integer_str.begin(), integer_str.end(), '_'), integer_str.end());
-            upper = std::stoull(integer_str);
+            upper = get_unsigned_integer(generalQuantifier_upperBound->getText(), "quantifier upper bound");
         }
 
         if (upper.has_value() && lower > upper) {
@@ -1169,7 +1205,8 @@ std::any QueryVisitor::visitGqlOneArgScalarFunction(GQLParser::GqlOneArgScalarFu
     if (auto unsignedLiteral = ctx->functionParameter()->unsignedLiteral()) {
         visit(unsignedLiteral);
     } else if (auto variable = ctx->functionParameter()->variable()) {
-        visit(variable);
+        // The variable rule has no visitor: build the variable as an expression.
+        current_expr = std::make_unique<ExprVar>(get_query_ctx().get_or_create_var(variable->getText()));
     } else if (auto propertyReference = ctx->functionParameter()->propertyReference()) {
         visit(propertyReference);
     } else if (auto functionCall = ctx->functionParameter()->functionCall()) {
@@ -1216,12 +1253,14 @@ std::any QueryVisitor::visitGqlOneArgScalarFunction(GQLParser::GqlOneArgScalarFu
         current_expr = std::make_unique<ExprSqrt>(std::move(expr));
     } else if (ctx->oneArgNumericFunctionName()->FLOOR()) {
         current_expr = std::make_unique<ExprFloor>(std::move(expr));
-    } else if (ctx->oneArgNumericFunctionName()->CEIL()) {
+    } else if (ctx->oneArgNumericFunctionName()->CEIL() || ctx->oneArgNumericFunctionName()->CEILING()) {
         current_expr = std::make_unique<ExprCeil>(std::move(expr));
     } else if (ctx->oneArgNumericFunctionName()->CHAR_LENGTH()
                || ctx->oneArgNumericFunctionName()->CHARACTER_LENGTH())
     {
         current_expr = std::make_unique<ExprLength>(std::move(expr));
+    } else {
+        throw NotSupportedException(ctx->oneArgNumericFunctionName()->getText() + " function");
     }
     return 0;
 }
@@ -1234,7 +1273,7 @@ std::any QueryVisitor::visitGqlTwoArgScalarFunction(GQLParser::GqlTwoArgScalarFu
         if (auto unsignedLiteral = oc->unsignedLiteral()) {
             visit(unsignedLiteral);
         } else if (auto variable = oc->variable()) {
-            visit(variable);
+            current_expr = std::make_unique<ExprVar>(get_query_ctx().get_or_create_var(variable->getText()));
         } else if (auto propertyReference = oc->propertyReference()) {
             visit(propertyReference);
         } else if (auto functionCall = oc->functionCall()) {
@@ -1263,7 +1302,7 @@ std::any QueryVisitor::visitGqlCosineDistanceFunction(GQLParser::GqlCosineDistan
         if (auto unsignedLiteral = fp->unsignedLiteral()) {
             visit(unsignedLiteral);
         } else if (auto variable = fp->variable()) {
-            visit(variable);
+            current_expr = std::make_unique<ExprVar>(get_query_ctx().get_or_create_var(variable->getText()));
         } else if (auto propertyReference = fp->propertyReference()) {
             visit(propertyReference);
         } else if (auto functionCall = fp->functionCall()) {
@@ -1469,6 +1508,10 @@ std::any QueryVisitor::visitGqlSimpleCaseFunction(GQLParser::GqlSimpleCaseFuncti
                 }
                 visit(whenOperand_comparisonPredicateCond->expression());
                 when_operands.push_back(std::move(current_expr));
+            } else {
+                // IS NULL, IS DIRECTED, IS SOURCE OF and label operands were dropped,
+                // so the clause silently compared against fewer operands.
+                throw NotSupportedException("simple CASE operand " + when_operand->getText());
             }
         }
         std::pair operand = { comp_operand, std::move(when_operands) };
@@ -2035,9 +2078,14 @@ std::any QueryVisitor::visitDoubleQuotedCharacterSequence(GQLParser::DoubleQuote
 std::any QueryVisitor::visitIntegerLiteral(GQLParser::IntegerLiteralContext* ctx)
 {
     LOG_VISITOR
-    std::string integer_str = ctx->getText();
-    uint64_t integer = get_unsigned_integer(integer_str);
-    ObjectId oid = Common::Conversions::pack_int(integer);
+    // A literal wider than the 56 bits of a stored integer has no value, like an
+    // arithmetic result that wide. The text is unsigned and may not even fit a
+    // uint64_t, and from 2^63 on it would reach pack_int as a negative number.
+    ObjectId oid = ObjectId::get_null();
+    const auto integer = try_get_unsigned_integer(ctx->getText());
+    if (integer && *integer <= static_cast<uint64_t>(Common::Conversions::INTEGER_MAX)) {
+        oid = Common::Conversions::pack_int(static_cast<int64_t>(*integer));
+    }
     current_expr = std::make_unique<ExprTerm>(oid);
     return 0;
 }
@@ -2045,46 +2093,63 @@ std::any QueryVisitor::visitIntegerLiteral(GQLParser::IntegerLiteralContext* ctx
 std::any QueryVisitor::visitGqlUnaryExpression(GQLParser::GqlUnaryExpressionContext* ctx)
 {
     LOG_VISITOR
-    std::string integer_str = ctx->expressionAtom()->getText();
-
-    integer_str.erase(std::remove(integer_str.begin(), integer_str.end(), '_'), integer_str.end());
-
-    if (integer_str.size() > 2) {
-        std::string integer_prefix = integer_str.substr(0, 2);
-        std::string integer_suffix = integer_str.substr(2);
-
-        if (integer_prefix == "0b") {
-            uint64_t integer = std::stoull(integer_suffix, nullptr, 2);
-            ObjectId oid = Common::Conversions::pack_int(integer);
-            current_expr = std::make_unique<ExprTerm>(oid);
+    if (ctx->unaryOperator()->EXCLAMATION_MARK()) {
+        throw NotSupportedException("unary operator !");
+    }
+    // An operand that builds nothing must not reuse the expression before it.
+    current_expr.reset();
+    visit(ctx->expressionAtom());
+    require_expr(current_expr);
+    if (ctx->unaryOperator()->PLUS_SIGN()) {
+        return 0;
+    }
+    // A negated numeric literal stays a literal, since lists, property maps
+    // and procedure arguments expect one; anything else is computed as 0 - x.
+    if (auto term = dynamic_cast<ExprTerm*>(current_expr.get())) {
+        const ObjectId oid = term->term;
+        const uint64_t type = oid.get_type();
+        if (type == ObjectId::MASK_POSITIVE_INT || type == ObjectId::MASK_NEGATIVE_INT) {
+            current_expr = std::make_unique<ExprTerm>(
+                Common::Conversions::pack_int(-Common::Conversions::unpack_int(oid))
+            );
             return 0;
-        } else if (integer_prefix == "0o") {
-            uint64_t integer = std::stoull(integer_suffix, nullptr, 8);
-            ObjectId oid = Common::Conversions::pack_int(integer);
-            current_expr = std::make_unique<ExprTerm>(oid);
+        }
+        if (type == ObjectId::MASK_FLOAT) {
+            current_expr = std::make_unique<ExprTerm>(
+                Common::Conversions::pack_float(-Common::Conversions::unpack_float(oid))
+            );
             return 0;
-        } else if (integer_prefix == "0x") {
-            uint64_t integer = std::stoull(integer_suffix, nullptr, 16);
-            ObjectId oid = Common::Conversions::pack_int(integer);
-            current_expr = std::make_unique<ExprTerm>(oid);
+        }
+        if (oid.is_null()) {
+            // A literal without value, such as an integer wider than 56 bits,
+            // has a negation without value too, and stays a literal.
             return 0;
         }
     }
-    ObjectId oid;
-    uint64_t integer = std::stoull(integer_str);
-    if (ctx->unaryOperator()->MINUS_SIGN()) {
-        oid = Common::Conversions::pack_int(-integer);
-    } else {
-        oid = Common::Conversions::pack_int(integer);
-    }
-    current_expr = std::make_unique<ExprTerm>(oid);
+    current_expr = std::make_unique<ExprSubtraction>(
+        std::make_unique<ExprTerm>(Common::Conversions::pack_int(0)),
+        std::move(current_expr)
+    );
     return 0;
 }
 
 std::any QueryVisitor::visitFloatLiteral(GQLParser::FloatLiteralContext* ctx)
 {
     LOG_VISITOR
-    float float_literal = std::stof(ctx->getText());
+    // std::stof threw std::out_of_range for a literal beyond the range of a
+    // float, which reached the session as a server error. It calls strtof and
+    // throws when strtof sets ERANGE, so the same literals are refused here,
+    // as the client's error.
+    const std::string text = ctx->getText();
+    errno = 0;
+    char* end = nullptr;
+    const float float_literal = std::strtof(text.c_str(), &end);
+    if (end == text.c_str()) {
+        throw QueryException("float literal " + text + " is not a number");
+    }
+    if (errno == ERANGE) {
+        throw QueryException("float literal " + text + " is out of range: it does not fit a float");
+    }
     ObjectId oid = Common::Conversions::pack_float(float_literal);
     current_expr = std::make_unique<ExprTerm>(oid);
     return 0;
@@ -2110,12 +2175,19 @@ std::any QueryVisitor::visitListValueConstructor(GQLParser::ListValueConstructor
     std::vector<ObjectId> list;
 
     for (auto& expr : ctx->expression()) {
+        // An element that builds nothing must not reuse the term of the one before.
+        current_expr.reset();
         visit(expr);
-        if (current_expr != nullptr) {
-            if (auto expr_term = dynamic_cast<ExprTerm*>(current_expr.get())) {
-                list.push_back(expr_term->term);
-            }
+        auto expr_term = dynamic_cast<ExprTerm*>(current_expr.get());
+        if (expr_term == nullptr) {
+            // The list is built as a constant while parsing; dropping an element
+            // that is not a literal silently compared against another list.
+            throw QuerySemanticException(
+                "List at line " + std::to_string(expr->getStart()->getLine())
+                + " has an element that is not a literal: " + expr->getText()
+            );
         }
+        list.push_back(expr_term->term);
     }
     ObjectId list_oid = Conversions::pack_list(list);
     current_expr = std::make_unique<ExprTerm>(list_oid);
@@ -2127,6 +2199,7 @@ std::any QueryVisitor::visitListLiteral(GQLParser::ListLiteralContext* ctx)
     std::vector<ObjectId> list;
 
     for (auto& expr : ctx->generalLiteral()) {
+        current_expr.reset();
         visit(expr);
         if (current_expr != nullptr) {
             if (auto expr_term = dynamic_cast<ExprTerm*>(current_expr.get())) {
@@ -2148,6 +2221,7 @@ std::any QueryVisitor::visitRecordLiteral(GQLParser::RecordLiteralContext* ctx)
     for (auto* field : fields) {
         std::string key_str = field->key->getText();
         ObjectId key_oid = Conversions::pack_string_simple(key_str);
+        current_expr.reset();
         visit(field->value);
 
         auto* expr_term = dynamic_cast<ExprTerm*>(current_expr.get());
@@ -2192,6 +2266,8 @@ std::any QueryVisitor::visitRecordValueConstructor(GQLParser::RecordValueConstru
     for (auto* field_ctx : fields) {
         std::string key_str = field_ctx->key->getText();
         ObjectId key_oid = Conversions::pack_string_simple(key_str);
+        // A value that builds nothing must not reuse the term of the field before.
+        current_expr.reset();
         visit(field_ctx->value);
 
         auto* expr_term = dynamic_cast<ExprTerm*>(current_expr.get());
@@ -2219,6 +2295,10 @@ std::any QueryVisitor::visitDateFunction(GQLParser::DateFunctionContext* ctx)
             date_str = date_str.substr(1, date_str.size() - 2);
             auto date = DateTime::from_date(date_str);
             current_expr = std::make_unique<ExprTerm>(Conversions::pack_date(date));
+        } else {
+            // The record form built nothing, and its caller kept a stale or empty
+            // expression in its place.
+            throw NotSupportedException("DATE of a record");
         }
     } else {
         // CURRENT_DATE
@@ -2232,6 +2312,10 @@ std::any QueryVisitor::visitDateFunction(GQLParser::DateFunctionContext* ctx)
 std::any QueryVisitor::visitTimeFunction(GQLParser::TimeFunctionContext* ctx)
 {
     if (auto timeFunctionParameters = ctx->timeFunctionParameters()) {
+        // The record form was parsed as a time string and gave NULL.
+        if (timeFunctionParameters->recordValueConstructor()) {
+            throw NotSupportedException("ZONED_TIME of a record");
+        }
         // ZONED_TIME
         std::string date_str = timeFunctionParameters->getText();
         date_str = date_str.substr(1, date_str.size() - 2);
@@ -2249,6 +2333,9 @@ std::any QueryVisitor::visitTimeFunction(GQLParser::TimeFunctionContext* ctx)
 std::any QueryVisitor::visitLocalTimeFunction(GQLParser::LocalTimeFunctionContext* ctx)
 {
     if (auto timeFunctionParameters = ctx->timeFunctionParameters()) {
+        if (timeFunctionParameters->recordValueConstructor()) {
+            throw NotSupportedException("LOCAL_TIME of a record");
+        }
         // LOCAL_TIME
         std::string date_str = timeFunctionParameters->getText();
         date_str = date_str.substr(1, date_str.size() - 2);
@@ -2265,6 +2352,9 @@ std::any QueryVisitor::visitLocalTimeFunction(GQLParser::LocalTimeFunctionContex
 std::any QueryVisitor::visitDatetimeFunction(GQLParser::DatetimeFunctionContext* ctx)
 {
     if (auto datetimeFunctionParameters = ctx->datetimeFunctionParameters()) {
+        if (datetimeFunctionParameters->recordValueConstructor()) {
+            throw NotSupportedException("ZONED_DATETIME of a record");
+        }
         // ZONED_DATETIME
         std::string date_str = datetimeFunctionParameters->getText();
         date_str = date_str.substr(1, date_str.size() - 2);
@@ -2282,6 +2372,9 @@ std::any QueryVisitor::visitDatetimeFunction(GQLParser::DatetimeFunctionContext*
 std::any QueryVisitor::visitLocalDatetimeFunction(GQLParser::LocalDatetimeFunctionContext* ctx)
 {
     if (auto datetimeFunctionParameters = ctx->datetimeFunctionParameters()) {
+        if (datetimeFunctionParameters->recordValueConstructor()) {
+            throw NotSupportedException("LOCAL_DATETIME of a record");
+        }
         // LOCAL_DATETIME
         std::string date_str = datetimeFunctionParameters->getText();
         date_str = date_str.substr(1, date_str.size() - 2);
@@ -2341,12 +2434,10 @@ std::any QueryVisitor::visitOrderByAndPageStatement(GQLParser::OrderByAndPageSta
     uint64_t offset = Op::DEFAULT_OFFSET;
     uint64_t limit = Op::DEFAULT_LIMIT;
     if (auto offsetClause = ctx->offsetClause()) {
-        std::string offset_str = offsetClause->unsignedIntegerSpecification()->getText();
-        offset = get_unsigned_integer(offset_str);
+        offset = get_unsigned_integer(offsetClause->unsignedIntegerSpecification()->getText(), "OFFSET");
     }
     if (auto limitClause = ctx->limitClause()) {
-        std::string limit_str = limitClause->unsignedIntegerSpecification()->getText();
-        limit = get_unsigned_integer(limit_str);
+        limit = get_unsigned_integer(limitClause->unsignedIntegerSpecification()->getText(), "LIMIT");
     }
 
     current_op = std::make_unique<OpOrderBy>(
@@ -2417,16 +2508,14 @@ std::any QueryVisitor::visitOrderByClause(GQLParser::OrderByClauseContext* ctx)
 std::any QueryVisitor::visitOffsetClause(GQLParser::OffsetClauseContext* ctx)
 {
     LOG_VISITOR
-    std::string offset_str = ctx->unsignedIntegerSpecification()->getText();
-    offset = get_unsigned_integer(offset_str);
+    offset = get_unsigned_integer(ctx->unsignedIntegerSpecification()->getText(), "OFFSET");
     return 0;
 }
 
 std::any QueryVisitor::visitLimitClause(GQLParser::LimitClauseContext* ctx)
 {
     LOG_VISITOR
-    std::string limit_str = ctx->unsignedIntegerSpecification()->getText();
-    limit = get_unsigned_integer(limit_str);
+    limit = get_unsigned_integer(ctx->unsignedIntegerSpecification()->getText(), "LIMIT");
     return 0;
 }
 
@@ -2444,23 +2533,34 @@ std::any QueryVisitor::visitFilterStatement(GQLParser::FilterStatementContext* c
     return 0;
 }
 
-uint64_t QueryVisitor::get_unsigned_integer(std::string& integer_str)
+std::optional<uint64_t> QueryVisitor::try_get_unsigned_integer(std::string integer_str)
 {
     integer_str.erase(std::remove(integer_str.begin(), integer_str.end(), '_'), integer_str.end());
 
+    std::string_view digits = integer_str;
+    int base = 10;
     if (integer_str.size() > 2) {
-        std::string integer_prefix = integer_str.substr(0, 2);
-        std::string integer_suffix = integer_str.substr(2);
-
-        if (integer_prefix == "0b") {
-            return std::stoull(integer_suffix, nullptr, 2);
-        } else if (integer_prefix == "0o") {
-            return std::stoull(integer_suffix, nullptr, 8);
-        } else if (integer_prefix == "0x") {
-            return std::stoull(integer_suffix, nullptr, 16);
+        // The lexer ignores case, so 0X10, 0O17 and 0B101 carry a prefix too.
+        const char prefix = static_cast<char>(std::tolower(static_cast<unsigned char>(integer_str[1])));
+        if (integer_str[0] == '0' && (prefix == 'b' || prefix == 'o' || prefix == 'x')) {
+            base = prefix == 'b' ? 2 : prefix == 'o' ? 8 : 16;
+            digits.remove_prefix(2);
         }
     }
-    return std::stoull(integer_str);
+    return QueryNumbers::to_unsigned<uint64_t>(digits, std::numeric_limits<uint64_t>::max(), base);
+}
+
+uint64_t QueryVisitor::get_unsigned_integer(const std::string& integer_str, const std::string& what)
+{
+    if (!integer_str.empty() && integer_str.front() == '$') {
+        // unsignedIntegerSpecification admits a parameter, which the server
+        // does not take yet.
+        throw NotSupportedException("a parameter as " + what);
+    }
+    if (const auto integer = try_get_unsigned_integer(integer_str)) {
+        return *integer;
+    }
+    throw QueryNumbers::refusal(what, integer_str, "0", std::to_string(std::numeric_limits<uint64_t>::max()));
 }
 
 std::any QueryVisitor::visitSessionCloseCommand(GQLParser::SessionCloseCommandContext*)
@@ -2767,6 +2867,14 @@ std::any QueryVisitor::visitForStatement(GQLParser::ForStatementContext*)
     throw NotSupportedException("For");
 }
 
+// The grammar accepts the SQL-like SELECT form of a query, with or without
+// FROM, and the query builder has no operation for it: visiting its children
+// left the plan empty, and the parser dereferenced it.
+std::any QueryVisitor::visitSelectStatement(GQLParser::SelectStatementContext*)
+{
+    throw NotSupportedException("SELECT statement");
+}
+
 std::any QueryVisitor::visitQueryConjunction(GQLParser::QueryConjunctionContext*)
 {
     throw NotSupportedException("Composite query");
@@ -3013,4 +3121,49 @@ std::any QueryVisitor::visitUseGraphClause(GQLParser::UseGraphClauseContext* ctx
 std::any QueryVisitor::visitBindingTableExpression(GQLParser::BindingTableExpressionContext*)
 {
     throw NotSupportedException("Binding table expression");
+}
+
+// Constructs the grammar accepts and the query builder does not support. Each
+// one refuses the query with a 400 instead of leaving the expression empty,
+// which crashed the server at its first use, or keeping the expression of a
+// sibling, which silently changed the meaning of the query.
+#define GQL_NOT_SUPPORTED(Name, What)                                         \
+    std::any QueryVisitor::visit##Name(GQLParser::Name##Context* ctx)         \
+    {                                                                         \
+        LOG_VISITOR                                                           \
+        throw NotSupportedException(std::string(What) + ": " + ctx->getText()); \
+    }
+
+GQL_NOT_SUPPORTED(GqlExistsExpression, "EXISTS predicate")
+GQL_NOT_SUPPORTED(GqlNormalizedExpression, "IS NORMALIZED predicate")
+GQL_NOT_SUPPORTED(GqlDirectedExpression, "IS DIRECTED predicate")
+GQL_NOT_SUPPORTED(GqlSourceDestinationExpression, "IS SOURCE OF or IS DESTINATION OF predicate")
+GQL_NOT_SUPPORTED(GqlAllDifferentExpression, "ALL_DIFFERENT predicate")
+GQL_NOT_SUPPORTED(GqlSameExpression, "SAME predicate")
+GQL_NOT_SUPPORTED(GqlPropertyExistExpression, "PROPERTY_EXISTS predicate")
+GQL_NOT_SUPPORTED(GqlGraphRefValueExpression, "graph reference value")
+GQL_NOT_SUPPORTED(GqlBindingTableValueExpression, "binding table value")
+GQL_NOT_SUPPORTED(GqlLetExpression, "LET expression")
+GQL_NOT_SUPPORTED(GqlValueQueryExpression, "VALUE subquery")
+GQL_NOT_SUPPORTED(GqlParameterExpression, "query parameter")
+GQL_NOT_SUPPORTED(GqlListTrimFunction, "TRIM of a list")
+GQL_NOT_SUPPORTED(GqlElementsOfPathFunction, "ELEMENTS of a path")
+GQL_NOT_SUPPORTED(GqlDurationFunction, "DURATION function")
+GQL_NOT_SUPPORTED(GqlDatetimeSubtractionFunction, "DURATION_BETWEEN function")
+GQL_NOT_SUPPORTED(ByteStringLiteral, "byte string literal")
+GQL_NOT_SUPPORTED(DateLiteral, "DATE literal")
+GQL_NOT_SUPPORTED(TimeLiteral, "TIME literal")
+GQL_NOT_SUPPORTED(DatetimeLiteral, "DATETIME literal")
+GQL_NOT_SUPPORTED(SqlDatetimeLiteral, "SQL datetime literal")
+GQL_NOT_SUPPORTED(DurationLiteral, "DURATION literal")
+GQL_NOT_SUPPORTED(SqlIntervalLiteral, "SQL interval literal")
+GQL_NOT_SUPPORTED(PathValueConstructor, "path value constructor")
+
+#undef GQL_NOT_SUPPORTED
+
+std::any QueryVisitor::visitNullLiteral(GQLParser::NullLiteralContext*)
+{
+    LOG_VISITOR
+    current_expr = std::make_unique<ExprTerm>(ObjectId::get_null());
+    return 0;
 }

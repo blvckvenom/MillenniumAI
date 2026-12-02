@@ -2,6 +2,8 @@
 
 #include <iostream>
 
+#include "misc/procedure_memory.h"
+#include "misc/query_log.h"
 #include "query/executor/binding.h"
 #include "query/exceptions.h"
 
@@ -27,12 +29,44 @@ void CallProcedure::_begin(Binding& _parent_binding)
     parent_binding = &_parent_binding;
     executed = false;
     current_result_row = 0;
+    stream.reset();
 }
 
 void CallProcedure::_reset()
 {
     executed = false;
     current_result_row = 0;
+    stream.reset();
+}
+
+void CallProcedure::bind_row(const std::unordered_map<std::string, ObjectId>& row)
+{
+    for (const auto& [field_name, var_id] : yield_items) {
+        auto it = row.find(field_name);
+        if (it != row.end()) {
+            parent_binding->add(var_id, it->second);
+        } else {
+            parent_binding->add(var_id, ObjectId::get_null());
+        }
+    }
+}
+
+bool CallProcedure::next_stream_row()
+{
+    context->clear_result_rows();
+    if (!stream->next(*context)) {
+        stream.reset();
+        return false;
+    }
+    const auto& rows = context->get_result_rows();
+    if (rows.size() != 1) {
+        throw std::logic_error(
+            "CallProcedure: the row stream of " + procedure->qualified_name()
+            + " completed " + std::to_string(rows.size()) + " rows in one step, expected 1"
+        );
+    }
+    bind_row(rows.front());
+    return true;
 }
 
 bool CallProcedure::_next()
@@ -49,6 +83,9 @@ bool CallProcedure::_next()
 
     // If already executed and returned result, we're done
     if (executed) {
+        if (stream) {
+            return next_stream_row();
+        }
         // If the procedure has YIELD items, iterate through result rows
         if (!yield_items.empty() && context) {
             const auto& result_rows = context->get_result_rows();
@@ -83,7 +120,35 @@ bool CallProcedure::_next()
         }
 
         // Execute procedure
-        procedure->execute(*context);
+        if (QueryLog::enabled()) {
+            QueryLog::note_procedure(procedure->qualified_name());
+        }
+        stream = procedure->open_stream(*context);
+        if (stream) {
+            executed = true;
+            if (yield_items.empty()) {
+                // Nothing would be bound, so no row is worth producing.
+                stream.reset();
+                return true;
+            }
+            return next_stream_row();
+        }
+
+        {
+            // Runs when execute() returns and when it throws: a failed stage
+            // leaves its freed memory behind just as a finished one does.
+            struct ReleaseOnExit {
+                const std::string name;
+                ~ReleaseOnExit() {
+                    try {
+                        ProcedureMemory::after_procedure(name);
+                    } catch (...) {
+                        // Releasing is best effort; it must not end the query.
+                    }
+                }
+            } release_on_exit { procedure->qualified_name() };
+            procedure->execute(*context);
+        }
 
         executed = true;
 
@@ -124,6 +189,7 @@ bool CallProcedure::_next()
             // error; the standard defines the rule for the empty-result
             // case, and folding errors into it is our extension.
             executed = true;
+            stream.reset();
 
             // Bind all YIELD variables to NULL
             for (const auto& [field_name, var_id] : yield_items) {

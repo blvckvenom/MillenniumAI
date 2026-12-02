@@ -10,12 +10,15 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <future>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <system_error>
 #include <utility>
 
 #include <openssl/evp.h>
+#include "misc/ablation_registry.h"
 
 namespace GQL::Projection {
 
@@ -153,7 +156,169 @@ std::array<uint8_t, 32> sha256_of_files_chained(
     return digest;
 }
 
+// Reads up to `len` bytes at `off`, retrying on EINTR and on short reads. A
+// short count means end of file. Under O_DIRECT the request must stay aligned,
+// so a short read that is not a multiple of the alignment is taken as the end
+// of the file instead of being continued at an unaligned offset.
+std::size_t pread_block(int fd, uint8_t* buf, std::size_t len, uint64_t off,
+                        bool direct, const std::filesystem::path& path) {
+    std::size_t got = 0;
+    while (got < len) {
+        const ssize_t n = ::pread(fd, buf + got, len - got, static_cast<off_t>(off + got));
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            const int e = errno;
+            throw std::runtime_error(
+                "TopologySnapshotWriter: read failed on source .leaf "
+                + path.string() + " (errno=" + std::to_string(e) + ")");
+        }
+        if (n == 0) break;
+        got += static_cast<std::size_t>(n);
+        if (direct && got % 4096 != 0) break;
+    }
+    return got;
+}
+
+// Chained SHA-256 over `paths` in large blocks. A file of at least
+// `direct_min_bytes` is opened with O_DIRECT when the file system accepts it: the
+// reads then bypass the page cache, so they neither evict the pages a
+// concurrent bake is reading nor wait on 128 kB readahead, and an 8 MiB
+// request reaches the device as many requests queued together. A smaller file
+// is likely still cached from the index build, where a cached read is faster
+// than going to the device, so it is read through the page cache. Two buffers alternate so the read of block k+1
+// overlaps the digest of block k. The bytes fed to the digest, and their
+// order, are those of sha256_of_files_chained.
+std::array<uint8_t, 32> sha256_of_files_large_reads(
+    const std::vector<std::filesystem::path>& paths,
+    const std::atomic<bool>*                  cancel,
+    uint64_t                                  direct_min_bytes) {
+    constexpr std::size_t kBlock = std::size_t{8} << 20;
+    constexpr std::size_t kAlign = 4096;
+    struct FreeDeleter { void operator()(void* p) const noexcept { std::free(p); } };
+    std::unique_ptr<uint8_t, FreeDeleter> bufs[2];
+    for (auto& b : bufs) {
+        void* p = nullptr;
+        if (::posix_memalign(&p, kAlign, kBlock) != 0) {
+            throw std::runtime_error(
+                "TopologySnapshotWriter: cannot allocate the source hash buffers");
+        }
+        b.reset(static_cast<uint8_t*>(p));
+    }
+    struct CtxDeleter { void operator()(EVP_MD_CTX* c) const noexcept { EVP_MD_CTX_free(c); } };
+    std::unique_ptr<EVP_MD_CTX, CtxDeleter> ctx(EVP_MD_CTX_new());
+    if (!ctx) {
+        throw std::runtime_error("TopologySnapshotWriter: EVP_MD_CTX_new failed");
+    }
+    if (EVP_DigestInit_ex(ctx.get(), EVP_sha256(), nullptr) != 1) {
+        throw std::runtime_error(
+            "TopologySnapshotWriter: EVP_DigestInit_ex(SHA-256) failed");
+    }
+    for (const auto& path : paths) {
+        std::error_code size_ec;
+        const uintmax_t size = std::filesystem::file_size(path, size_ec);
+        bool direct = !size_ec && size >= direct_min_bytes;
+        int fd = direct ? ::open(path.c_str(), O_RDONLY | O_DIRECT) : -1;
+        if (fd < 0) {
+            direct = false;
+            fd = ::open(path.c_str(), O_RDONLY);
+        }
+        if (fd < 0) {
+            throw std::runtime_error(
+                "TopologySnapshotWriter: cannot open source .leaf for combined "
+                "SHA-256: " + path.string());
+        }
+        struct FdGuard { int fd; ~FdGuard() { ::close(fd); } } guard{fd};
+        if (direct) {
+            // Some file systems accept the flag at open and refuse the read.
+            const ssize_t probe = ::pread(fd, bufs[0].get(), kAlign, 0);
+            if (probe < 0 && errno == EINVAL) {
+                ::close(fd);
+                direct = false;
+                fd = ::open(path.c_str(), O_RDONLY);
+                guard.fd = fd;
+                if (fd < 0) {
+                    throw std::runtime_error(
+                        "TopologySnapshotWriter: cannot open source .leaf for "
+                        "combined SHA-256: " + path.string());
+                }
+            }
+        }
+        if (!direct) {
+            ::posix_fadvise(fd, 0, 0, POSIX_FADV_SEQUENTIAL);
+        }
+        auto read_into = [fd, direct, &path, &bufs](int which, uint64_t off) {
+            return pread_block(fd, bufs[which].get(), kBlock, off, direct, path);
+        };
+        uint64_t off = 0;
+        int cur = 0;
+        std::future<std::size_t> next = std::async(std::launch::async, read_into, cur, off);
+        for (;;) {
+            const std::size_t n = next.get();
+            if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) {
+                return {};
+            }
+            const bool eof = n < kBlock;
+            if (!eof) {
+                next = std::async(std::launch::async, read_into, cur ^ 1, off + n);
+            }
+            if (n > 0 && EVP_DigestUpdate(ctx.get(), bufs[cur].get(), n) != 1) {
+                throw std::runtime_error(
+                    "TopologySnapshotWriter: EVP_DigestUpdate failed (chained)");
+            }
+            off += n;
+            cur ^= 1;
+            if (eof) break;
+        }
+    }
+    std::array<uint8_t, 32> digest{};
+    unsigned int len = 0;
+    if (EVP_DigestFinal_ex(ctx.get(), digest.data(), &len) != 1 || len != 32) {
+        throw std::runtime_error(
+            "TopologySnapshotWriter: EVP_DigestFinal_ex failed (chained)");
+    }
+    return digest;
+}
+
+// Whether a symmetric writer hashes its source leaves in the background while
+// the bake runs. Off restores the hash at finalize, read through ifstream.
+bool hash_overlap_enabled() {
+    static const bool on = Ablation::flag("MDB_PROJECTION_SYMMETRIC_HASH_OVERLAP", true);
+    return on;
+}
+
 }  // namespace
+
+std::array<uint8_t, 32> TopologySnapshotWriter::sha256_of_sources_large_reads(
+    const std::vector<std::filesystem::path>& paths,
+    const std::atomic<bool>*                  cancel,
+    uint64_t                                  direct_min_bytes) {
+    return sha256_of_files_large_reads(paths, cancel, direct_min_bytes);
+}
+
+void TopologySnapshotWriter::start_source_hash_() {
+    bool any_present = false;
+    for (const auto& p : source_leaf_paths_) {
+        if (std::filesystem::exists(p)) { any_present = true; break; }
+    }
+    if (!any_present) return;
+    try {
+        hash_thread_ = std::thread([this] {
+            try {
+                async_hash_ = sha256_of_files_large_reads(source_leaf_paths_, &hash_cancel_,
+                                                          kHashDirectMinBytes);
+            } catch (...) {
+                async_hash_error_ = std::current_exception();
+            }
+        });
+    } catch (const std::system_error&) {
+        // No thread available: finalize() hashes in place, as with the switch off.
+    }
+}
+
+void TopologySnapshotWriter::stop_source_hash_() noexcept {
+    hash_cancel_.store(true, std::memory_order_relaxed);
+    if (hash_thread_.joinable()) hash_thread_.join();
+}
 
 // ---------------------------------------------------------------------------
 // Constructor
@@ -192,10 +357,8 @@ TopologySnapshotWriter::TopologySnapshotWriter(
     }
     num_edges_ = running;
 
-    // uint32 topology sidecar eligibility. On by default whenever the ids fit;
-    // `MDB_GNN_TOPOLOGY_UINT32=0` keeps the legacy uint64 layout. The narrow
-    // layout is the one the symmetric bake reads in parallel, so the sidecars that
-    // graph_project writes by default can feed it directly. The
+    // uint32 topology sidecar eligibility. Opt-in via the `MDB_GNN_TOPOLOGY_UINT32`
+    // env var; default OFF keeps the legacy uint64 layout byte-identical. The
     // narrow layout stores tag-stripped ordinals (node id & VALUE_MASK, edge id
     // & VALUE_MASK) as uint32, which is lossless because ObjectId encodes the
     // 8-bit type tag in the top byte — stripping it and storing only the lower
@@ -206,9 +369,12 @@ TopologySnapshotWriter::TopologySnapshotWriter(
     // edge ordinals < num_edges, both < 2^32. ROW_PTR stays uint64 (offsets can
     // exceed 2^32 for M > 4B).
     {
-        bool want_narrow = true;
-        if (const char* e = std::getenv("MDB_GNN_TOPOLOGY_UINT32")) {
-            want_narrow = !(e[0] == '0' || e[0] == 'f' || e[0] == 'F' || e[0] == 'n' || e[0] == 'N');
+        bool want_narrow = false;
+        {
+            // Re-read per call and declared volatile: three reader and
+            // topology-store tests set it inside one process.
+            const std::string e = Ablation::watch("MDB_GNN_TOPOLOGY_UINT32", "");
+            if (!e.empty()) want_narrow = (e[0] == '1' || e[0] == 't' || e[0] == 'T');
         }
         const uint64_t kU32 = uint64_t{1} << 32;
         const bool node_fits = num_nodes_ < kU32;
@@ -350,8 +516,9 @@ TopologySnapshotWriter::TopologySnapshotWriter(
     // symmetric_format when the node ids fit uint32.
     {
         bool want_narrow = symmetric_format_;
-        if (const char* e = std::getenv("MDB_GNN_TOPOLOGY_UINT32")) {
-            want_narrow = want_narrow || (e[0] == '1' || e[0] == 't' || e[0] == 'T');
+        {
+            const std::string e = Ablation::watch("MDB_GNN_TOPOLOGY_UINT32", "");
+            if (!e.empty()) want_narrow = want_narrow || (e[0] == '1' || e[0] == 't' || e[0] == 'T');
         }
         const uint64_t kU32 = uint64_t{1} << 32;
         const bool node_fits = num_nodes_ < kU32;
@@ -418,6 +585,122 @@ TopologySnapshotWriter::TopologySnapshotWriter(
         std::filesystem::remove(tmp_path_, ec);
         throw;
     }
+
+    if (hash_overlap_enabled()) start_source_hash_();
+}
+
+// ---------------------------------------------------------------------------
+// Constructor — deferred ROW_PTR (symmetric slice written in one pass)
+// ---------------------------------------------------------------------------
+
+TopologySnapshotWriter::TopologySnapshotWriter(
+    const std::filesystem::path&             projection_dir,
+    std::string                              output_basename,
+    std::vector<std::filesystem::path>       source_leaf_paths,
+    uint64_t                                 num_nodes,
+    DeferredRowPtr,
+    bool                                     symmetric_format)
+    : projection_dir_    (projection_dir)
+    , direction_         (Direction::FORWARD)   // unused in this mode
+    , num_nodes_         (num_nodes)
+    , num_edges_         (0)
+    , include_edge_ids_  (false)
+    , source_leaf_path_  ()
+    , final_path_        (projection_dir / output_basename)
+    , tmp_path_          (final_path_.string() + ".tmp")
+    , source_leaf_paths_ (std::move(source_leaf_paths))
+    , symmetric_format_  (symmetric_format)
+{
+    // The symmetric ctor above always picks the narrow layout when the node
+    // ids fit; this mode supports only that layout.
+    if (!symmetric_format_ || num_nodes_ >= (uint64_t{1} << 32)) {
+        throw std::invalid_argument(
+            "TopologySnapshotWriter: deferred ROW_PTR needs the symmetric format "
+            "and num_nodes < 2^32 (num_nodes=" + std::to_string(num_nodes_) + ")");
+    }
+    id_width_ = kTopologySnapshotIdWidthNarrow;
+    deferred_row_ptr_ = true;
+    col_idx_offset_  = static_cast<uint64_t>(kTopologySnapshotHeaderSize)
+                     + sizeof(uint64_t) * (num_nodes_ + 1);
+    edge_ids_offset_ = col_idx_offset_;
+
+    out_fd_ = ::open(tmp_path_.c_str(),
+                     O_WRONLY | O_CREAT | O_EXCL | O_TRUNC,
+                     S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+    if (out_fd_ < 0) {
+        int e = errno;
+        throw std::runtime_error(
+            "TopologySnapshotWriter: cannot create " + tmp_path_.string()
+            + " (errno=" + std::to_string(e)
+            + (e == EEXIST ? " / another writer already holds this file" : "")
+            + ")");
+    }
+    try {
+        // Header and ROW_PTR are zero until finalize_deferred(); COL_IDX
+        // pwrites extend the file past them.
+        if (::ftruncate(out_fd_, static_cast<off_t>(col_idx_offset_)) != 0) {
+            int e = errno;
+            throw std::runtime_error(
+                "TopologySnapshotWriter: ftruncate failed on " + tmp_path_.string()
+                + " (errno=" + std::to_string(e) + ")");
+        }
+    } catch (...) {
+        ::close(out_fd_);
+        out_fd_ = -1;
+        std::error_code ec;
+        std::filesystem::remove(tmp_path_, ec);
+        throw;
+    }
+
+    if (hash_overlap_enabled()) start_source_hash_();
+}
+
+void TopologySnapshotWriter::append_narrow_at(uint64_t first_entry,
+                                              const uint32_t* data, std::size_t n) {
+    if (!deferred_row_ptr_ || finalized_) {
+        throw std::logic_error(
+            "TopologySnapshotWriter: append_narrow_at needs an open deferred-ROW_PTR writer");
+    }
+    if (n == 0) return;
+    // The entries are tag-stripped ordinals, as in the leaf and sidecar bakes,
+    // whose appends capture tag 0 the same way.
+    capture_tag_(dst_tag_, 0, "dst");
+    pwrite_all(data, n * sizeof(uint32_t),
+               col_idx_offset_ + first_entry * sizeof(uint32_t));
+}
+
+void TopologySnapshotWriter::finalize_deferred(std::vector<uint64_t> degrees) {
+    if (!deferred_row_ptr_) {
+        throw std::logic_error(
+            "TopologySnapshotWriter: finalize_deferred on a degrees-first writer");
+    }
+    if (degrees.size() != num_nodes_) {
+        throw std::invalid_argument(
+            "TopologySnapshotWriter: degrees.size() ("
+            + std::to_string(degrees.size())
+            + ") != num_nodes (" + std::to_string(num_nodes_) + ")");
+    }
+    row_ptr_.resize(static_cast<std::size_t>(num_nodes_) + 1);
+    row_ptr_[0] = 0;
+    uint64_t running = 0;
+    for (uint64_t i = 0; i < num_nodes_; ++i) {
+        running += degrees[i];
+        row_ptr_[i + 1] = running;
+    }
+    num_edges_ = running;
+    std::vector<uint64_t>().swap(degrees);
+
+    pwrite_all(row_ptr_.data(), row_ptr_.size() * sizeof(uint64_t),
+               kTopologySnapshotHeaderSize);
+    const uint64_t file_size = col_idx_offset_ + element_size_() * num_edges_;
+    if (::ftruncate(out_fd_, static_cast<off_t>(file_size)) != 0) {
+        int e = errno;
+        throw std::runtime_error(
+            "TopologySnapshotWriter: ftruncate failed on " + tmp_path_.string()
+            + " to " + std::to_string(file_size) + " bytes"
+            + " (errno=" + std::to_string(e) + ")");
+    }
+    finalize();
 }
 
 // ---------------------------------------------------------------------------
@@ -425,6 +708,7 @@ TopologySnapshotWriter::TopologySnapshotWriter(
 // ---------------------------------------------------------------------------
 
 TopologySnapshotWriter::~TopologySnapshotWriter() {
+    stop_source_hash_();
     if (out_fd_ >= 0) {
         ::close(out_fd_);
         out_fd_ = -1;
@@ -443,6 +727,10 @@ void TopologySnapshotWriter::append_edge(ObjectId src, ObjectId dst, ObjectId ed
     if (finalized_) {
         throw std::logic_error(
             "TopologySnapshotWriter: append_edge after finalize");
+    }
+    if (deferred_row_ptr_) {
+        throw std::logic_error(
+            "TopologySnapshotWriter: append_edge on a deferred-ROW_PTR writer");
     }
 
     uint64_t src_idx = src.id;
@@ -558,6 +846,10 @@ void TopologySnapshotWriter::append_subrange(
     if (finalized_) {
         throw std::logic_error(
             "TopologySnapshotWriter: append_subrange after finalize");
+    }
+    if (deferred_row_ptr_) {
+        throw std::logic_error(
+            "TopologySnapshotWriter: append_subrange on a deferred-ROW_PTR writer");
     }
     if (lo_src > hi_src || hi_src > num_nodes_) {
         throw std::runtime_error(
@@ -729,7 +1021,11 @@ void TopologySnapshotWriter::finalize() {
         for (const auto& p : source_leaf_paths_) {
             if (std::filesystem::exists(p)) { any_present = true; break; }
         }
-        if (any_present) {
+        if (hash_thread_.joinable()) {
+            hash_thread_.join();
+            if (async_hash_error_ && any_present) std::rethrow_exception(async_hash_error_);
+            if (any_present) source_hash = async_hash_;
+        } else if (any_present) {
             source_hash = sha256_of_files_chained(source_leaf_paths_);
         }
     } else if (std::filesystem::exists(source_leaf_path_)) {

@@ -4,6 +4,7 @@
 #include "macros/aligned_alloc.h"
 #include "misc/bytes_encoder.h"
 #include "misc/fatal_error.h"
+#include "misc/procedure_memory.h"
 #include "system/file_manager.h"
 
 #include <cassert>
@@ -39,6 +40,9 @@ TensorManager::TensorManager(uint64_t aligned_static_buffer_size, uint64_t align
             "Bytes), try using a smaller size"
         );
     }
+
+    ProcedureMemory::register_pool("tensor_static", static_buffer, static_buffer_size);
+    ProcedureMemory::register_pool("tensor_dynamic", dynamic_buffer, dynamic_buffer_size);
 
     const std::size_t tensor_file_size = lseek(tensor_file_id.id, 0, SEEK_END);
     std::size_t remaining = std::min(tensor_file_size, static_buffer_size);

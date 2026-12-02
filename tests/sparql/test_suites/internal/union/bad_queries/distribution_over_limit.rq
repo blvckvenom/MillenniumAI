@@ -1,0 +1,16 @@
+PREFIX : <http://www.path.com/>
+
+SELECT *
+WHERE {
+    ?y0 :t1 ?y1 .
+    { ?y1 :t1 ?y2 } UNION { ?y1 :t2 ?y2 } .
+    { ?y2 :t1 ?y3 } UNION { ?y2 :t2 ?y3 } .
+    { ?y3 :t1 ?y4 } UNION { ?y3 :t2 ?y4 } .
+    { ?y4 :t1 ?y5 } UNION { ?y4 :t2 ?y5 } .
+    { ?y5 :t1 ?y6 } UNION { ?y5 :t2 ?y6 } .
+    { ?y6 :t1 ?y7 } UNION { ?y6 :t2 ?y7 } .
+    { ?y7 :t1 ?y8 } UNION { ?y7 :t2 ?y8 } .
+    { ?y8 :t1 ?y9 } UNION { ?y8 :t2 ?y9 } .
+    { ?y9 :t1 ?y10 } UNION { ?y9 :t2 ?y10 } .
+    { ?y10 :t1 ?y11 } UNION { ?y10 :t2 ?y11 } .
+}

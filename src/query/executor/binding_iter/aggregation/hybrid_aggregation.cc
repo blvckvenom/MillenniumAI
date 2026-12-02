@@ -1,5 +1,9 @@
 #include "hybrid_aggregation.h"
 
+#include <string>
+
+#include "query/exceptions.h"
+
 HybridAggregation::HybridAggregation(
     std::unique_ptr<BindingIter> child,
     std::map<VarId, std::unique_ptr<Agg>>&& _aggregations,
@@ -11,10 +15,22 @@ HybridAggregation::HybridAggregation(
     group_vars(std::move(_group_vars)),
     ordered_group(group_vars, std::move(_order_saved_vars))
 {
+    size_t data_size = 0;
     for (auto&& [var, agg] : aggregations) {
         u_aggregations.insert({ var, agg->get_uagg() });
+        data_size += u_aggregations[var]->get_offset();
     }
-    buffer = new char[1 * 1024 * 1024]; // TODO: assuming this is enough
+    // The first group is written to the buffer before the buffer is found
+    // full, so states wider than the buffer, such as thousands of AVG in one
+    // query, would be written past its end. Such a query is refused while the
+    // plan is built.
+    if (data_size > BUFFER_SIZE) {
+        throw NotSupportedException(
+            "aggregating " + std::to_string(data_size) + " bytes of state per group, more than the "
+            + std::to_string(BUFFER_SIZE) + " that the grouping buffer holds"
+        );
+    }
+    buffer = new char[BUFFER_SIZE];
 }
 
 HybridAggregation::~HybridAggregation()
@@ -60,8 +76,7 @@ void HybridAggregation::prepare()
         data_size += agg->get_offset();
     }
 
-    size_t buffer_size = 1 * 1024 * 1024; // TODO: make class attribute?
-    size_t max_buffer_groups = data_size == 0 ? UINT32_MAX : buffer_size / data_size;
+    size_t max_buffer_groups = data_size == 0 ? UINT32_MAX : BUFFER_SIZE / data_size;
     // size_t max_buffer_groups = 1;
 
     while (child->next()) {

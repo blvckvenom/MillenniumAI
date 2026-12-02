@@ -1,0 +1,2 @@
+CALL graph_project('bad5', 'Paper', {CITES: {orientation: 'UNDIRECTED', properties: ['weight']}}, {indexSet: 'GNN_MINIMAL', deduplicateUndirected: true})
+YIELD graphName RETURN graphName

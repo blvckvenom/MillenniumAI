@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -21,6 +22,8 @@
 namespace GQL {
 class ProjectionStorage;
 }
+
+template <std::size_t N> class BPlusTree;
 
 namespace mdb::gnn {
 
@@ -99,6 +102,29 @@ public:
         EdgeOrientation          orientation = EdgeOrientation::UNDIRECTED;
         std::filesystem::path    feature_matrix_path; ///< Path to .fmat for inference feature loading
         Coverage                 coverage = Coverage::ALL; ///< Node set to write
+
+        /// Coverage::SEEDS only: how many non-seed nodes to infer and write
+        /// besides the seeds. 0 keeps the seeds-only write. The nodes are a
+        /// uniform draw without replacement over the non-seed rows, fixed by
+        /// extra_nodes_seed; see select_extra_rows() for why the draw for a
+        /// smaller count is always a subset of the draw for a larger one.
+        uint64_t                 extra_nodes = 0;
+        uint64_t                 extra_nodes_seed = 42;
+        /// Threads that sample and gather features for the extra nodes. Used
+        /// only when the projection holds a symmetric CSR sidecar; the B+Tree
+        /// fallback runs on the calling thread.
+        uint64_t                 inference_threads = 8;
+        /// Gather the extra nodes' features from <feature>_reordered.fmat
+        /// when it and its row mapping sit next to feature_matrix_path. The
+        /// feature store writes that copy with the most accessed rows packed
+        /// together, so the rows a sampled neighbourhood touches most share
+        /// pages, which the base matrix in node order does not give.
+        bool                     extra_reordered_features = true;
+        /// When non-empty, written_ids.npy (uint64 node ids) and
+        /// written_embeddings.npy (float32 [N, hidden_dim]) are written here for
+        /// every node the write covers, seeds first and then the extra nodes,
+        /// each group in ascending row order. Only the extra-node write fills it.
+        std::filesystem::path    export_dir;
     };
 
     // =========================================================================
@@ -237,7 +263,147 @@ public:
                                              uint64_t hidden_dim,
                                              uint64_t adj_entries);
 
+    // =========================================================================
+    // Per-node neighbour lookup (Phase B without the adjacency cache)
+    // =========================================================================
+
+    /// Adjacency pair: neighbor node id + edge id (both uint64_t raw form).
+    struct AdjEntry {
+        uint64_t node_id;
+        uint64_t edge_id;
+    };
+
+    /**
+     * @brief Fill @p out with the neighbours of @p node_id read straight from
+     *        the edge B+Trees, one range query per direction.
+     *
+     * The list holds exactly what build_adjacency_cache_() stores for that
+     * node: the from_to_edge records first (NATURAL, UNDIRECTED), then the
+     * to_from_edge records (REVERSE, UNDIRECTED), in index order and without
+     * deduplication, so a reciprocal pair or a self-loop shows up once per
+     * direction.  Phase B uses it when MDB_GNN_WRITER_ADJ_CACHE is off; with
+     * the same lists the Fisher-Yates draws consume the same RNG sequence, and
+     * only the access path changes.  Records whose source differs from
+     * @p node_id are dropped, as TopologyAccessor does: a CSR_HYBRID edge
+     * index has a directory without keys, so its range scan starts at the
+     * first leaf and yields every record ahead of the node.  Each call on
+     * that storage therefore costs O(|E|), against one root-to-leaf descent
+     * on BTREE.  @p out is cleared first and keeps its capacity, so one
+     * buffer can serve every node.
+     *
+     * Exposed (like estimate_all_write_bytes) so a test can check it against
+     * a full scan without running Phase B.
+     */
+    static void lookup_neighbors_by_range(GQL::ProjectionStorage& storage,
+                                          EdgeOrientation         orientation,
+                                          uint64_t                node_id,
+                                          std::vector<AdjEntry>&  out);
+
+    // =========================================================================
+    // Extra nodes (Coverage::SEEDS with extra_nodes > 0)
+    // =========================================================================
+
+    /**
+     * @brief The rows of the extra nodes: @p count rows drawn uniformly
+     *        without replacement from the rows in [0, num_rows) that are not
+     *        in @p seed_rows, returned in ascending order.
+     *
+     * The draw is a partial Fisher-Yates shuffle of the non-seed rows (in
+     * ascending order) driven by std::mt19937_64(seed): position i is swapped
+     * with a uniform position in [i, n). The first k positions after k steps do
+     * not depend on how many steps follow, so the set for a smaller count is a
+     * subset of the set for a larger one with the same seed and seed rows, and
+     * a curve over several counts measures nested node sets.
+     *
+     * @param seed_rows Seed rows; any order, duplicates allowed.
+     * @throws std::invalid_argument when @p count exceeds the non-seed rows.
+     */
+    static std::vector<uint64_t> select_extra_rows(uint64_t                     num_rows,
+                                                   const std::vector<uint64_t>& seed_rows,
+                                                   uint64_t                     count,
+                                                   uint64_t                     seed);
+
+    /**
+     * @brief Neighbour lists for the extra-node sampler: the degree of a node
+     *        and its j-th entry, without copying the whole list, which matters
+     *        for hubs whose lists run to hundreds of thousands of entries while
+     *        the sampler reads at most a fanout of them.
+     */
+    class NeighborSource {
+    public:
+        virtual ~NeighborSource() = default;
+        virtual uint64_t degree(uint64_t node_id) = 0;
+        virtual AdjEntry at(uint64_t node_id, uint64_t j) = 0;
+    };
+
+    /**
+     * @brief Seed of the random stream that picks the neighbours of
+     *        @p node_id when it is expanded at hop @p layer (0 = the hop next
+     *        to the seeds). A splitmix64 mix of the three values.
+     */
+    static uint64_t keyed_stream_seed(uint64_t seed, uint64_t layer, uint64_t node_id);
+
+    /**
+     * @brief Put in @p out min(f, n) distinct indices of [0, n), drawn
+     *        uniformly by Floyd's algorithm from a splitmix64 stream seeded with
+     *        @p stream_seed. All n indices, in order, when f >= n.
+     */
+    static void keyed_choose(uint64_t n, uint64_t f, uint64_t stream_seed,
+                             std::vector<uint64_t>& out);
+
+    /**
+     * @brief A k-hop GraphSample for @p seeds, laid out as build_graph_sample()
+     *        lays it out, whose draws depend only on (seed, hop, node).
+     *
+     * build_graph_sample() draws from one generator shared by every node of
+     * every chunk, so the neighbourhood a node gets depends on everything
+     * sampled before it. Here the neighbours of a node expanded at hop k come
+     * from keyed_stream_seed(seed, k, node) alone, so a chunk's sample does not
+     * depend on the thread that builds it or on the chunks built before it,
+     * and the extra nodes can be sampled in parallel with the same result.
+     *
+     * The draws of each (hop, node) are the same in every chunk, but the
+     * embedding of a seed is not fully independent of its chunk: the layout
+     * keeps one row per node, so a node that appears at two hops of the same
+     * chunk (a neighbour of one seed that is also a seed, say) aggregates the
+     * edges of both expansions. Two runs that cut the chunks differently give
+     * the same nodes slightly different vectors, as two draws would.
+     */
+    static GraphSample build_keyed_sample(const std::vector<ObjectId>& seeds,
+                                          uint64_t                     batch_id,
+                                          const std::vector<uint64_t>& fanouts,
+                                          uint64_t                     seed,
+                                          NeighborSource&              source);
+
 private:
+    // =========================================================================
+    // Extra-node write
+    // =========================================================================
+
+    /// Phase B and C for the extra nodes after the seeds are written: picks
+    /// them, samples and gathers their batches on worker threads, runs the
+    /// model on the calling thread, writes each embedding, and fills the export.
+    void write_extra_nodes_(const std::unordered_map<uint64_t, torch::Tensor>& seed_map,
+                            Result& result);
+
+    /// What every property write needs before its first record: the key, and
+    /// the two property indexes, created empty when the projection has none.
+    struct PropertyTarget {
+        ObjectId      key_oid;
+        BPlusTree<3>* nkv;
+        BPlusTree<3>* kvn;
+    };
+    PropertyTarget prepare_property_write_();
+
+    /// Writes one (node, key, tensor) record into both property indexes,
+    /// replacing any earlier value of that node under that key.
+    void write_property_record_(const PropertyTarget& target, ObjectId node_oid,
+                                const char* bytes, size_t num_bytes);
+
+    /// Flushes the catalog and checks both property indexes after @p written
+    /// records; throws when a record is no longer reachable.
+    void finish_property_write_(const PropertyTarget& target, uint64_t written);
+
     // =========================================================================
     // Coverage::ALL affordability gate
     // =========================================================================
@@ -327,16 +493,11 @@ private:
     // Adjacency cache (Phase B performance path)
     // =========================================================================
 
-    /// Adjacency pair: neighbor node id + edge id (both uint64_t raw form).
-    struct AdjEntry {
-        uint64_t node_id;
-        uint64_t edge_id;
-    };
-
     /// Full-scan the projection's from_to_edge + to_from_edge B+Trees once
     /// and materialize an in-memory undirected adjacency map keyed by
     /// source node id. Called lazily on the first build_graph_sample()
-    /// invocation inside Phase B.
+    /// invocation inside Phase B, and never when MDB_GNN_WRITER_ADJ_CACHE
+    /// is off.
     ///
     /// Rationale: per-node `get_range({seed_id, 0, 0}, {seed_id, MAX,
     /// MAX})` lookups via the live B+Tree incur O(page_tuples) work per

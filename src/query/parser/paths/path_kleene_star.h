@@ -42,16 +42,24 @@ public:
     }
 
     RPQ_NFA get_rpq_base_automaton() const override {
+        // The empty path is accepted at a start state of its own, which no
+        // transition enters. The start state of the path's automaton can be
+        // entered again in the middle of a path, as after the loop of a plus
+        // at the beginning of a sequence, and making it final would accept
+        // that part of the path alone: (p+/q)* would accept p.
+        RPQ_NFA automaton;
         auto path_automaton = path->get_rpq_base_automaton();
+        automaton.rename_and_merge(path_automaton);
+        automaton.add_epsilon_transition(automaton.get_start(), path_automaton.get_start());
 
-        // Connects all end states to start state
+        // Connects all end states to the start state of the path
         for (const auto& end_state : path_automaton.end_states) {
-            path_automaton.add_epsilon_transition(end_state, path_automaton.get_start());
+            automaton.add_epsilon_transition(end_state, path_automaton.get_start());
         }
 
-        // Makes start state final
-        path_automaton.end_states.insert(path_automaton.get_start());
-        return path_automaton;
+        automaton.end_states = std::move(path_automaton.end_states);
+        automaton.end_states.insert(automaton.get_start());
+        return automaton;
     }
 
     RDPQAutomaton get_rdpq_base_automaton() const override {

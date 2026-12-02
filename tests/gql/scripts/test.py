@@ -11,10 +11,16 @@ from testing.types import ExecutionStats
 from tqdm import tqdm
 
 
-def run_all_tests(executable: Path):
+def run_all_tests(executable: Path, only: list[str] | None = None):
     stats = ExecutionStats("All Tests")
 
     test_suites = get_test_suites()
+    if only:
+        unknown = sorted(set(only) - {ts.name for ts in test_suites})
+        if unknown:
+            print(f"Unknown test suites: {', '.join(unknown)}")
+            return True
+        test_suites = [ts for ts in test_suites if ts.name in only]
 
     test_count = sum(len(ts.tests) for ts in test_suites)
 
@@ -40,10 +46,7 @@ def run_all_tests(executable: Path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--executable", type=str, help="Custom executable", default=options.EXECUTABLE)
+    parser.add_argument("--suite", action="append", default=None, help="Run only this suite (repeatable)")
     args = parser.parse_args()
 
-    sys.exit(
-        run_all_tests(
-            args.executable,
-        )
-    )
+    sys.exit(run_all_tests(args.executable, args.suite))
