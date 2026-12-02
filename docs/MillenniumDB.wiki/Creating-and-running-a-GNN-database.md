@@ -260,8 +260,10 @@ The three arguments are those of `gnn_predict`:
 - the feature property, `node_features` after an import with `--with-tensors`;
 - a checkpoint written by `gnn_train`, either a name such as `best_model` or
   `final_model`, looked up under every `gnn_output/<dir>/checkpoints/` of the
-  projection, or an absolute path. The checkpoint must belong to this
-  projection; one trained on another is rejected.
+  projection, or an absolute path. A name takes the first match the directory
+  listing returns, in no set order, so when several output directories hold a
+  checkpoint with that name, pass its absolute path. The checkpoint must belong
+  to this projection; one trained on another is rejected.
 
 | Option | Default | Meaning |
 |---|---|---|
