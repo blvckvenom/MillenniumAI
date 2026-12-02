@@ -53,6 +53,14 @@ one layer at a time. It takes part in no measured run, and a binary built from `
 commits is not the measured binary: its `src/` and `CMakeLists.txt` differ from the tag's. To build the measured
 code, use the tag or the archive, not `main`.
 
+That change does not alter any result reported here. Besides the new procedure, it only reorganizes the code that
+writes embeddings as a property, exposes one layer of the model, rewrites the row lookup of the feature mapping
+without changing the rows it returns, and relaxes the B+tree consistency check, which no query runs. On Cora, a
+binary built from `main` writes byte-identical embeddings with `gnn_train` and `gnn_predict` and gives the same
+accuracy in `scripts/cora_fastloop.sh` (0.8648649) as the measured binary. To compute the embedding of every node,
+build `main` and follow the `gnn_embed` section of
+[Creating and running a GNN database](../docs/MillenniumDB.wiki/Creating-and-running-a-GNN-database.md).
+
 The SHA-256 of the binary is the `binary_sha256` column of
 [`results/vldb2027/first_run.tsv`](../results/vldb2027/first_run.tsv). A binary built from the same tree with the
 same toolchain does not reproduce that hash byte for byte, since the build uses `-march=native`; it runs the same
