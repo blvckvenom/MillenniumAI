@@ -236,6 +236,75 @@ RETURN b.paper_id, cosineDistance(a.embedding, b.embedding) AS d
 ORDER BY d LIMIT 10
 ```
 
+## Embeddings for every node: gnn_embed
+
+`gnn_embed` computes the embedding of every node of a projection from a saved
+checkpoint, one layer at a time. Each layer reads the projection's edges once in
+node order, draws each node's neighbours, and writes the whole layer to an
+intermediate file before the next layer starts, so every node is computed once per
+layer and host memory holds chunks of nodes, never a whole layer. The result is
+exported to `.npy` files, written back as a node property, or both.
+
+```gql
+CALL gnn_embed('cora_s', 'node_features', 'best_model', {
+    outputDir: 'all_nodes',
+    writeProperty: 'embedding'
+}) YIELD nodesEmbedded, nodesWritten, embeddingDim, exportDir, totalMillis RETURN *
+```
+
+The three arguments are those of `gnn_predict`:
+
+- the name of a sample made by `gnn_offline_sample`. It supplies the projection
+  and the default fanouts; its batches and its feature store are not read, so
+  `gnn_build_feature_store` is not needed for this call;
+- the feature property, `node_features` after an import with `--with-tensors`;
+- a checkpoint written by `gnn_train`, either a name such as `best_model` or
+  `final_model`, looked up under every `gnn_output/<dir>/checkpoints/` of the
+  projection, or an absolute path. The checkpoint must belong to this
+  projection; one trained on another is rejected.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `fanouts` | the sample's | Neighbours per hop, in the same order as `gnn_offline_sample` (the last element is the hop next to the node); `-1` takes a whole neighbourhood. The list needs one entry per model layer |
+| `fanoutsNearestFirst` | `false` | Read `fanouts` with the first element as the hop next to the node |
+| `seed` | `42` | Seed of the neighbour draws; the same seed gives the same embeddings |
+| `threads` | `8` | Workers that gather feature rows and average neighbours |
+| `batchSize` | `2048` | Nodes per chunk |
+| `outputDir` | `'default'` | Export directory under the projection's `gnn_output/` |
+| `export` | `true` | Write `node_ids.npy` and `node_embeddings.npy`; `false` is accepted only with `writeProperty` |
+| `writeProperty` | none | Store every node's embedding as a tensor value of this node property of the projection |
+| `scratchDir` | `<outputDir>/scratch` | Absolute path of the intermediate layer files |
+| `scratchPrecision` | `'float32'` | `'float16'` halves the intermediate files; the outputs stay `float32` |
+
+The export holds one row per node in ascending node identifier order:
+`node_ids.npy` (`uint64`) and `node_embeddings.npy` (`float32`, one row of the
+model's hidden width per node). The yields also include `checkpointPath`,
+`numLayers`, the time spent in each phase (`scanMillis`, `gatherMillis`,
+`computeMillis`, `writeMillis`, `propertyMillis`) and `peakScratchBytes`. The
+property written by `writeProperty` is read like the one `gnn_train` writes, so
+the queries of the previous section work on it, and running the call again
+replaces each node's value instead of adding a second one.
+
+Three practical points:
+
+- **Scratch disk.** At most two intermediate layers exist at once, each with one
+  row per node, and they are removed when the call ends. The first layer reads
+  feature rows in random order, one neighbour at a time, so put `scratchDir`, and
+  the database with its feature matrix, on a disk with good random-read
+  performance such as an NVMe drive.
+- **Server memory on large graphs.** Without `--versioned-buffer`, the server
+  takes the versioned page buffer size that the import wrote to the database's
+  `db.config`, which grows with the graph (see [[Reproducing AMW 2026]]). On a
+  large graph, start the server with an explicit, smaller `--versioned-buffer`
+  so that this buffer does not take memory the call needs.
+- **Buffer size for `writeProperty`.** The property records written by one call
+  stay in the versioned page buffer until the call commits, so with
+  `writeProperty` the buffer must hold them all. When it cannot, the write fails
+  and the server stops. In our tests `ogbn-arxiv` needed at least 8 MB and
+  `ogbn-products` at least 256 MB; the requirement grows with the number of
+  nodes. Without `writeProperty` the call writes no records, so this limit does
+  not apply.
+
 ## Checkpoints and inference
 
 Training writes `best_model` and `final_model` under the output directory. See
