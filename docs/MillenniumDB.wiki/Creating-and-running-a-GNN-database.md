@@ -294,16 +294,18 @@ Three practical points:
   performance such as an NVMe drive.
 - **Server memory on large graphs.** Without `--versioned-buffer`, the server
   takes the versioned page buffer size that the import wrote to the database's
-  `db.config`, which grows with the graph (see [[Reproducing AMW 2026]]). On a
-  large graph, start the server with an explicit, smaller `--versioned-buffer`
-  so that this buffer does not take memory the call needs.
+  `db.config`, which grows with the graph (see [[Reproducing AMW 2026]]). The
+  server reserves that buffer when it starts. For a call without
+  `writeProperty` on a large graph, an explicit, smaller `--versioned-buffer`
+  makes that reservation smaller. With `writeProperty`, do not reduce it; see
+  the next point.
 - **Buffer size for `writeProperty`.** The property records written by one call
   stay in the versioned page buffer until the call commits, so with
-  `writeProperty` the buffer must hold them all. When it cannot, the write fails
-  and the server stops. In our tests `ogbn-arxiv` needed at least 8 MB and
-  `ogbn-products` at least 256 MB; the requirement grows with the number of
-  nodes. Without `writeProperty` the call writes no records, so this limit does
-  not apply.
+  `writeProperty` the buffer must hold the records of every node. When it
+  cannot, the write fails and the server stops. Keep the size from `db.config`
+  or a larger one: the requirement grows with the number of nodes, and no
+  smaller size has been established as safe. Without `writeProperty` the call
+  writes no records, so this limit does not apply.
 
 ## Checkpoints and inference
 
