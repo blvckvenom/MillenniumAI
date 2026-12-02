@@ -1,0 +1,28 @@
+{
+  "batch_sizes": {
+    "train": [
+      1537,
+      7
+    ],
+    "val": [
+      308,
+      27
+    ],
+    "test": [
+      17290,
+      99
+    ]
+  },
+  "counts": {
+    "train": 196615,
+    "val": 39323,
+    "test": 2213091
+  },
+  "total": 19135,
+  "export_command": [
+    "<data>/graphdata/pvldb/products/products_multiseed_54hU7LIU/first/runs/seed-042/millenniumai/scripts/arxiv_tool",
+    "export",
+    "<data>/graphdata/pvldb/products/products_multiseed_54hU7LIU/first/runs/seed-042/millenniumai/millenniumai/db/samples/products_native",
+    "<data>/graphdata/pvldb/products/products_multiseed_54hU7LIU/first/runs/seed-042/millenniumai/millenniumai/mapping.tsv"
+  ]
+}

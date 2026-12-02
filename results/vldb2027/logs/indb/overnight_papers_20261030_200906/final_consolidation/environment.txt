@@ -1,0 +1,88 @@
+===== GIT =====
+69e56e2317f18fc8a115ebc84d40f7b698bb1537
+university-tests
+ M data/cora/new_ingest.py
+ M src/configs/training/datasets/cora.json
+ M src/configs/training/datasets/papers100M.json
+ M src/neo4j_pyg/feature_caches/Neo4jGPUCache.py
+ M src/neo4j_pyg/feature_stores/Neo4jCachedFS.py
+ M src/neo4j_pyg/feature_stores/Neo4jGPUCachedFS.py
+ M src/neo4j_pyg/models/__init__.py
+ M src/training/Main.py
+ M src/training/Training.py
+ M src/training/evaluate.py
+ M src/training/registry.py
+?? benchmark_cache/
+?? benchmark_runs/
+?? data/ogbn-papers100M/ingest_<host>.py
+?? data/ogbn-products/ingest_<host>.py
+?? papers100M_resultados_informe.tar.gz
+?? run_cora_benchmark.sh
+?? run_papers100m_benchmark.sh
+?? run_papers100m_gpu_full.sh
+?? run_products_download.sh
+?? src/configs/training/datasets/coauthor_gpu.json
+?? src/configs/training/datasets/papers100M_gpu_cache_smoke.json
+?? src/configs/training/datasets/papers100M_gpu_smoke.json
+?? src/configs/training/datasets/papers100M_matched_2h.json
+?? src/configs/training/datasets/papers100M_matched_smoke.json
+?? src/configs/training/datasets/papers100M_matched_test1000.json
+?? src/configs/training/datasets/papers100M_matched_test_full.json
+?? src/configs/training/datasets/papers100M_nocache_memtuned.json
+?? src/configs/training/datasets/papers100M_nocache_memtuned_test_full.json
+?? src/configs/training/datasets/products_eval_probe_256.json
+?? src/configs/training/datasets/products_eval_probe_4096.json
+?? src/configs/training/datasets/products_eval_probe_4096_b1024.json
+?? src/configs/training/datasets/products_matched_full.json
+?? src/configs/training/datasets/products_matched_full.json.before_snapshot
+?? src/configs/training/datasets/products_matched_smoke.json
+?? src/configs/training/datasets/products_snapshot_smoke.json
+?? src/configs/training/datasets/products_testonly_full.json
+?? src/configs/training/datasets/products_testonly_smoke.json
+?? src/configs/training/datasets/products_tuning_smoke.json
+?? src/configs/training/implementations/baseline_neo4j_gpu.json
+?? src/configs/training/implementations/matched_gpu_cache_auto.json
+?? src/configs/training/implementations/matched_host_cache.json
+?? src/configs/training/implementations/matched_java_neo4j_gpu.json
+?? src/configs/training/implementations/matched_multigs4_gpu.json
+?? src/configs/training/implementations/matched_multigs8_gpu.json
+?? src/configs/training/implementations/matched_neo4j_gpu.json
+?? src/configs/training/implementations/matched_products_final.json
+?? src/configs/training/implementations/tuned_java_gpu.json
+?? src/neo4j_pyg/feature_caches/Neo4jGPUCache.py.before_autosize_fix
+?? src/neo4j_pyg/feature_stores/Neo4jCachedFS.py.before_products_host_cache
+?? src/neo4j_pyg/feature_stores/Neo4jGPUCachedFS.py.before_autosize_fix
+?? src/neo4j_pyg/feature_stores/Neo4jGPUCachedFS.py.before_edge_type_fix
+?? src/neo4j_pyg/models/GraphSAGE.py
+?? src/training/Main.py.before_eval_batch_size
+?? src/training/Main.py.before_gpu_cache_autosize
+?? src/training/Main.py.before_max_train_seconds_config
+?? src/training/Main.py.before_snapshot_and_separate_test
+?? src/training/Training.py.before_eval_batch_size
+?? src/training/Training.py.before_snapshot_and_separate_test
+?? src/training/evaluate.py.before_eval_batch_size
+
+===== PYTHON =====
+Python 3.12.3
+
+===== GPU =====
+Fri Oct 30 22:41:37 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GeForce RTX 5070 Ti     Off |   00000000:01:00.0 Off |                  N/A |
+| 30%   27C    P8              1W /  300W |       2MiB /  16303MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+

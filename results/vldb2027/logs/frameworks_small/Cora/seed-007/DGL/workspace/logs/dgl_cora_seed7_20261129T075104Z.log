@@ -1,0 +1,93 @@
+=== run_dgl.py ===
+command: <data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/Cora/seed-007/DGL/workspace/scripts/run_dgl.py --dataset cora --seed 7 --epochs-override 50 --out <data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/Cora/seed-007/DGL/framework.csv
+dataset=cora seed=7 epochs=50 epochs_override=50
+config: {"ogb_name": null, "hidden": 256, "fanouts": [5, 10], "batch_size": 64, "lr": 0.01, "dropout": 0.5, "epochs": 100}
+commit=unknown
+start_utc=2026-11-29T07:51:04.741503+00:00
+device=cuda
+num_nodes=2708 num_edges=10556 num_features=1433 num_classes=7 train=140 val=500 test=1000
+<data>/graphdata/entornos/dgl-diskgnn-20261128/pytorch2/lib/python3.11/site-packages/dgl/dataloading/dataloader.py:1144: DGLWarning: Dataloader CPU affinity opt is not enabled, consider switching it on (see enable_cpu_affinity() or CPU best practices for DGL [https://docs.dgl.ai/tutorials/cpu/cpu_best_practises.html])
+  dgl_warning(
+  test@best_val(epoch 1)=0.7270
+epoch=1 avg_loss=1.8034 val_acc=0.7120 seconds=0.65
+<data>/graphdata/entornos/dgl-diskgnn-20261128/pytorch2/lib/python3.11/site-packages/dgl/dataloading/dataloader.py:1144: DGLWarning: Dataloader CPU affinity opt is not enabled, consider switching it on (see enable_cpu_affinity() or CPU best practices for DGL [https://docs.dgl.ai/tutorials/cpu/cpu_best_practises.html])
+  dgl_warning(
+  test@best_val(epoch 2)=0.7400
+epoch=2 avg_loss=0.1261 val_acc=0.7420 seconds=0.42
+  test@best_val(epoch 3)=0.7650
+epoch=3 avg_loss=0.0331 val_acc=0.7580 seconds=0.43
+<data>/graphdata/entornos/dgl-diskgnn-20261128/pytorch2/lib/python3.11/site-packages/dgl/dataloading/dataloader.py:1144: DGLWarning: Dataloader CPU affinity opt is not enabled, consider switching it on (see enable_cpu_affinity() or CPU best practices for DGL [https://docs.dgl.ai/tutorials/cpu/cpu_best_practises.html])
+  dgl_warning(
+  test@best_val(epoch 4)=0.7820
+epoch=4 avg_loss=0.0059 val_acc=0.7760 seconds=0.40
+  test@best_val(epoch 5)=0.7880
+epoch=5 avg_loss=0.0019 val_acc=0.7820 seconds=0.40
+epoch=6 avg_loss=0.0016 val_acc=0.7780 seconds=0.25
+<data>/graphdata/entornos/dgl-diskgnn-20261128/pytorch2/lib/python3.11/site-packages/dgl/dataloading/dataloader.py:1144: DGLWarning: Dataloader CPU affinity opt is not enabled, consider switching it on (see enable_cpu_affinity() or CPU best practices for DGL [https://docs.dgl.ai/tutorials/cpu/cpu_best_practises.html])
+  dgl_warning(
+epoch=7 avg_loss=0.0003 val_acc=0.7720 seconds=0.24
+epoch=8 avg_loss=0.0003 val_acc=0.7680 seconds=0.24
+epoch=9 avg_loss=0.0001 val_acc=0.7680 seconds=0.23
+epoch=10 avg_loss=0.0005 val_acc=0.7660 seconds=0.26
+epoch=11 avg_loss=0.0001 val_acc=0.7680 seconds=0.24
+<data>/graphdata/entornos/dgl-diskgnn-20261128/pytorch2/lib/python3.11/site-packages/dgl/dataloading/dataloader.py:1144: DGLWarning: Dataloader CPU affinity opt is not enabled, consider switching it on (see enable_cpu_affinity() or CPU best practices for DGL [https://docs.dgl.ai/tutorials/cpu/cpu_best_practises.html])
+  dgl_warning(
+epoch=12 avg_loss=0.0001 val_acc=0.7700 seconds=0.26
+epoch=13 avg_loss=0.0000 val_acc=0.7680 seconds=0.23
+epoch=14 avg_loss=0.0000 val_acc=0.7680 seconds=0.24
+epoch=15 avg_loss=0.0001 val_acc=0.7680 seconds=0.24
+<data>/graphdata/entornos/dgl-diskgnn-20261128/pytorch2/lib/python3.11/site-packages/dgl/dataloading/dataloader.py:1144: DGLWarning: Dataloader CPU affinity opt is not enabled, consider switching it on (see enable_cpu_affinity() or CPU best practices for DGL [https://docs.dgl.ai/tutorials/cpu/cpu_best_practises.html])
+  dgl_warning(
+epoch=16 avg_loss=0.0000 val_acc=0.7660 seconds=0.24
+epoch=17 avg_loss=0.0000 val_acc=0.7680 seconds=0.23
+epoch=18 avg_loss=0.0000 val_acc=0.7680 seconds=0.23
+epoch=19 avg_loss=0.0000 val_acc=0.7680 seconds=0.24
+epoch=20 avg_loss=0.0000 val_acc=0.7700 seconds=0.23
+<data>/graphdata/entornos/dgl-diskgnn-20261128/pytorch2/lib/python3.11/site-packages/dgl/dataloading/dataloader.py:1144: DGLWarning: Dataloader CPU affinity opt is not enabled, consider switching it on (see enable_cpu_affinity() or CPU best practices for DGL [https://docs.dgl.ai/tutorials/cpu/cpu_best_practises.html])
+  dgl_warning(
+epoch=21 avg_loss=0.0000 val_acc=0.7700 seconds=0.22
+epoch=22 avg_loss=0.0000 val_acc=0.7700 seconds=0.24
+epoch=23 avg_loss=0.0000 val_acc=0.7700 seconds=0.23
+epoch=24 avg_loss=0.0000 val_acc=0.7700 seconds=0.23
+<data>/graphdata/entornos/dgl-diskgnn-20261128/pytorch2/lib/python3.11/site-packages/dgl/dataloading/dataloader.py:1144: DGLWarning: Dataloader CPU affinity opt is not enabled, consider switching it on (see enable_cpu_affinity() or CPU best practices for DGL [https://docs.dgl.ai/tutorials/cpu/cpu_best_practises.html])
+  dgl_warning(
+epoch=25 avg_loss=0.0000 val_acc=0.7700 seconds=0.24
+epoch=26 avg_loss=0.0000 val_acc=0.7700 seconds=0.22
+epoch=27 avg_loss=0.0000 val_acc=0.7700 seconds=0.26
+epoch=28 avg_loss=0.0000 val_acc=0.7700 seconds=0.23
+epoch=29 avg_loss=0.0000 val_acc=0.7700 seconds=0.23
+<data>/graphdata/entornos/dgl-diskgnn-20261128/pytorch2/lib/python3.11/site-packages/dgl/dataloading/dataloader.py:1144: DGLWarning: Dataloader CPU affinity opt is not enabled, consider switching it on (see enable_cpu_affinity() or CPU best practices for DGL [https://docs.dgl.ai/tutorials/cpu/cpu_best_practises.html])
+  dgl_warning(
+epoch=30 avg_loss=0.0000 val_acc=0.7700 seconds=0.23
+epoch=31 avg_loss=0.0000 val_acc=0.7700 seconds=0.28
+epoch=32 avg_loss=0.0000 val_acc=0.7700 seconds=0.25
+epoch=33 avg_loss=0.0000 val_acc=0.7700 seconds=0.25
+<data>/graphdata/entornos/dgl-diskgnn-20261128/pytorch2/lib/python3.11/site-packages/dgl/dataloading/dataloader.py:1144: DGLWarning: Dataloader CPU affinity opt is not enabled, consider switching it on (see enable_cpu_affinity() or CPU best practices for DGL [https://docs.dgl.ai/tutorials/cpu/cpu_best_practises.html])
+  dgl_warning(
+epoch=34 avg_loss=0.0000 val_acc=0.7700 seconds=0.23
+epoch=35 avg_loss=0.0000 val_acc=0.7700 seconds=0.22
+epoch=36 avg_loss=0.0000 val_acc=0.7700 seconds=0.23
+epoch=37 avg_loss=0.0000 val_acc=0.7700 seconds=0.23
+<data>/graphdata/entornos/dgl-diskgnn-20261128/pytorch2/lib/python3.11/site-packages/dgl/dataloading/dataloader.py:1144: DGLWarning: Dataloader CPU affinity opt is not enabled, consider switching it on (see enable_cpu_affinity() or CPU best practices for DGL [https://docs.dgl.ai/tutorials/cpu/cpu_best_practises.html])
+  dgl_warning(
+epoch=38 avg_loss=0.0000 val_acc=0.7700 seconds=0.24
+epoch=39 avg_loss=0.0000 val_acc=0.7700 seconds=0.23
+epoch=40 avg_loss=0.0000 val_acc=0.7700 seconds=0.24
+epoch=41 avg_loss=0.0000 val_acc=0.7700 seconds=0.23
+epoch=42 avg_loss=0.0000 val_acc=0.7700 seconds=0.24
+<data>/graphdata/entornos/dgl-diskgnn-20261128/pytorch2/lib/python3.11/site-packages/dgl/dataloading/dataloader.py:1144: DGLWarning: Dataloader CPU affinity opt is not enabled, consider switching it on (see enable_cpu_affinity() or CPU best practices for DGL [https://docs.dgl.ai/tutorials/cpu/cpu_best_practises.html])
+  dgl_warning(
+epoch=43 avg_loss=0.0000 val_acc=0.7700 seconds=0.23
+epoch=44 avg_loss=0.0000 val_acc=0.7700 seconds=0.25
+epoch=45 avg_loss=0.0000 val_acc=0.7700 seconds=0.22
+epoch=46 avg_loss=0.0001 val_acc=0.7700 seconds=0.23
+<data>/graphdata/entornos/dgl-diskgnn-20261128/pytorch2/lib/python3.11/site-packages/dgl/dataloading/dataloader.py:1144: DGLWarning: Dataloader CPU affinity opt is not enabled, consider switching it on (see enable_cpu_affinity() or CPU best practices for DGL [https://docs.dgl.ai/tutorials/cpu/cpu_best_practises.html])
+  dgl_warning(
+epoch=47 avg_loss=0.0000 val_acc=0.7700 seconds=0.23
+epoch=48 avg_loss=0.0000 val_acc=0.7700 seconds=0.23
+epoch=49 avg_loss=0.0000 val_acc=0.7700 seconds=0.24
+epoch=50 avg_loss=0.0000 val_acc=0.7700 seconds=0.23
+best_val_epoch=5 best_val_acc=0.7820 test_acc_best_val=0.7880 final_test_acc=0.7950
+peak_ram_mb=1406.4 peak_vram_mb=340.0 (nvidia_smi=340.0 torch_reserved=64.0)
+end_utc=2026-11-29T07:51:18.519725+00:00
+wrote row to <data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/Cora/seed-007/DGL/framework.csv

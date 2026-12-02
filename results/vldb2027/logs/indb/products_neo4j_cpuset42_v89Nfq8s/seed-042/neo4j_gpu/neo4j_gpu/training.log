@@ -1,0 +1,93 @@
+Training device: cuda
+Val accuracy: 0.86
+Epoch 0 | Training snapshot saved at <data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first-recovery/runs/seed-042/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Test accuracy: 0.70
+Epoch 1 | Val accuracy: 0.88
+Epoch 1 | Training snapshot saved at <data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first-recovery/runs/seed-042/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 1 | Test accuracy: 0.71
+Epoch 2 | Val accuracy: 0.88
+Epoch 2 | Training snapshot saved at <data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first-recovery/runs/seed-042/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 2 | Test accuracy: 0.72
+Epoch 3 | Val accuracy: 0.89
+Epoch 3 | Training snapshot saved at <data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first-recovery/runs/seed-042/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 3 | Test accuracy: 0.73
+Epoch 4 | Val accuracy: 0.89
+Epoch 4 | Training snapshot saved at <data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first-recovery/runs/seed-042/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 4 | Test accuracy: 0.73
+Epoch 5 | Val accuracy: 0.89
+Epoch 5 | Training snapshot saved at <data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first-recovery/runs/seed-042/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 5 | Test accuracy: 0.73
+Epoch 6 | Val accuracy: 0.89
+Epoch 6 | Training snapshot saved at <data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first-recovery/runs/seed-042/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 6 | Test accuracy: 0.73
+Epoch 7 | Val accuracy: 0.89
+Epoch 7 | Training snapshot saved at <data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first-recovery/runs/seed-042/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 7 | Test accuracy: 0.74
+Epoch 8 | Val accuracy: 0.89
+Epoch 9 | Val accuracy: 0.89
+Epoch 10 | Val accuracy: 0.89
+Epoch 10 | Training snapshot saved at <data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first-recovery/runs/seed-042/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 10 | Test accuracy: 0.74
+Epoch 11 | Val accuracy: 0.89
+Epoch 12 | Val accuracy: 0.89
+Epoch 12 | Training snapshot saved at <data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first-recovery/runs/seed-042/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 12 | Test accuracy: 0.75
+Epoch 13 | Val accuracy: 0.89
+Epoch 13 | Training snapshot saved at <data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first-recovery/runs/seed-042/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 13 | Test accuracy: 0.74
+Epoch 14 | Val accuracy: 0.89
+Epoch 15 | Val accuracy: 0.90
+Epoch 15 | Training snapshot saved at <data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first-recovery/runs/seed-042/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 15 | Test accuracy: 0.74
+Epoch 16 | Val accuracy: 0.89
+Epoch 17 | Val accuracy: 0.89
+Epoch 18 | Val accuracy: 0.89
+Epoch 19 | Val accuracy: 0.89
+Epoch 20 | Val accuracy: 0.89
+Epoch 21 | Val accuracy: 0.90
+Epoch 21 | Training snapshot saved at <data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first-recovery/runs/seed-042/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 21 | Test accuracy: 0.75
+Epoch 22 | Val accuracy: 0.89
+Epoch 23 | Val accuracy: 0.90
+Epoch 23 | Training snapshot saved at <data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first-recovery/runs/seed-042/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 23 | Test accuracy: 0.75
+Epoch 24 | Val accuracy: 0.90
+Epoch 24 | Training snapshot saved at <data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first-recovery/runs/seed-042/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 24 | Test accuracy: 0.75
+Epoch 25 | Val accuracy: 0.90
+Epoch 26 | Val accuracy: 0.90
+Epoch 27 | Val accuracy: 0.89
+Epoch 28 | Val accuracy: 0.90
+Epoch 29 | Val accuracy: 0.90
+Epoch 30 | Val accuracy: 0.90
+Epoch 31 | Val accuracy: 0.90
+Epoch 32 | Val accuracy: 0.90
+Epoch 32 | Training snapshot saved at <data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first-recovery/runs/seed-042/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 32 | Test accuracy: 0.75
+Epoch 33 | Val accuracy: 0.90
+Epoch 34 | Val accuracy: 0.90
+Epoch 34 | Training snapshot saved at <data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first-recovery/runs/seed-042/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 34 | Test accuracy: 0.75
+Epoch 35 | Val accuracy: 0.90
+Epoch 35 | Training snapshot saved at <data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first-recovery/runs/seed-042/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 35 | Test accuracy: 0.75
+Epoch 36 | Val accuracy: 0.90
+Epoch 37 | Val accuracy: 0.90
+Epoch 38 | Val accuracy: 0.90
+Epoch 39 | Val accuracy: 0.90
+Epoch 39 | Training snapshot saved at <data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first-recovery/runs/seed-042/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 39 | Test accuracy: 0.75
+Epoch 40 | Val accuracy: 0.90
+Epoch 41 | Val accuracy: 0.90
+Epoch 41 | Training snapshot saved at <data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first-recovery/runs/seed-042/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 41 | Test accuracy: 0.75
+Epoch 42 | Val accuracy: 0.90
+Epoch 43 | Val accuracy: 0.90
+Epoch 44 | Val accuracy: 0.90
+Epoch 45 | Val accuracy: 0.90
+Epoch 46 | Val accuracy: 0.90
+Epoch 47 | Val accuracy: 0.90
+Epoch 48 | Val accuracy: 0.90
+Epoch 49 | Val accuracy: 0.90
+Training duration: 92990.92s
+Test accuracy: 0.75

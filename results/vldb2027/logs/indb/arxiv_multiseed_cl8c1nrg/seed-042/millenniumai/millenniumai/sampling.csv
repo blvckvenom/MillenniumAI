@@ -1,0 +1,2 @@
+trainBatches,validationBatches,testBatches,totalBatches,samplingBackend,computeMillis,sampleContentFp,samplingDirections
+711,233,380,1324,"CPU_OUT_OF_CORE",2313,"28d583b9672737f1","NONE"

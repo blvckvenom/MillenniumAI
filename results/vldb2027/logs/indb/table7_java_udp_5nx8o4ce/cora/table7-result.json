@@ -1,0 +1,17 @@
+{
+  "system": "Neo4j GPU/Java UDP",
+  "dataset": "cora",
+  "n": 10,
+  "best_validation": {
+    "mean": 0.726,
+    "sample_sd": 0.028362729848243538
+  },
+  "test_at_best_validation": {
+    "mean": 0.7341,
+    "sample_sd": 0.028337058578633192
+  },
+  "final_test": {
+    "mean": 0.7352,
+    "sample_sd": 0.02853380061922663
+  }
+}

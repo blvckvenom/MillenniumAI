@@ -1,0 +1,1 @@
+CALL gnn_build_feature_store('cora_native_50epochs','node_features',{gpu_budget_mb:64,cpu_budget_mb:100,force:0}) YIELD l1Nodes,l2Nodes,buildTimeMs,gpuAvailable RETURN *

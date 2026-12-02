@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "model": "graphsage",
+  "sample_name": "products_native",
+  "feature_name": "node_features",
+  "projection_name": "products_pvldb",
+  "hyperparameters": {
+    "input_dim": 100,
+    "hidden_dim": 64,
+    "num_classes": 47,
+    "num_layers": 2,
+    "dropout": 0.200000,
+    "normalize": false,
+    "learning_rate": 0.001000,
+    "weight_decay": 0.000000,
+    "epochs": 50,
+    "patience": 999,
+    "tolerance": 0.000000,
+    "random_seed": 42
+  },
+  "results": {
+    "ran_epochs": 50,
+    "converged": false,
+    "best_val_accuracy": 0.895812,
+    "test_accuracy": 0.747286,
+    "train_seconds": 1229.976458,
+    "assemble_seconds": 151.638901,
+    "forward_seconds": 14.651595,
+    "backward_seconds": 55.446824
+  },
+  "epoch_losses": [0.722260, 0.471052, 0.439086, 0.422170, 0.411340, 0.403215, 0.395430, 0.391849, 0.386760, 0.382067, 0.378171, 0.374993, 0.371611, 0.368929, 0.367009, 0.363621, 0.363029, 0.362100, 0.359890, 0.354652, 0.353871, 0.353435, 0.350561, 0.348217, 0.347267, 0.345754, 0.344162, 0.341219, 0.341803, 0.338627, 0.337928, 0.336397, 0.334794, 0.335422, 0.333616, 0.331794, 0.330734, 0.329281, 0.330108, 0.328071, 0.326581, 0.326819, 0.326300, 0.325463, 0.325415, 0.325120, 0.323907, 0.323257, 0.324011, 0.323101],
+  "exported_embeddings": false,
+  "cache_stats": {
+    "l1_hits": 889007665,
+    "l2_hits": 581521740,
+    "l3_reads": 0,
+    "l4_reads": 1309582280,
+    "total_requests": 2780111685,
+    "l1_hit_ratio": 0.319774,
+    "l2_hit_ratio": 0.209172,
+    "l1_bytes_served": 355603066000,
+    "l2_bytes_served": 232608696000,
+    "l3_bytes_wanted": 0,
+    "l3_bytes_disk": 0,
+    "l4_bytes_wanted": 523832912000,
+    "l4_bytes_disk": 534324694432,
+    "total_bytes_disk": 534324694432,
+    "l3_read_amplification": 0.000000
+  }
+}

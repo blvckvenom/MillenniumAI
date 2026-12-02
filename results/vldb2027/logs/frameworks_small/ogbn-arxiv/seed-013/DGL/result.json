@@ -1,0 +1,1 @@
+{"best_epoch": 32, "best_validation": 0.706702, "test_at_best_validation": 0.699545, "load_s": 4.319, "training_s": 85.535, "end_to_end_s": 89.853, "system": "DGL", "dataset": "ogbn-arxiv", "seed": 13, "epochs": 50}

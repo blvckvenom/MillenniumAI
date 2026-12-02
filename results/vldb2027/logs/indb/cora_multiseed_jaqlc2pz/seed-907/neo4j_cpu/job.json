@@ -1,0 +1,16 @@
+{
+  "seed": 907,
+  "mode": "neo4j_cpu",
+  "run": "runs/seed-907/neo4j_cpu",
+  "purpose": [
+    "accuracy",
+    "timing"
+  ],
+  "shared_evaluation": "<data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-907/millenniumai/evaluation.json",
+  "seed_uses": {
+    "initialization": 907,
+    "torch_rng": 907,
+    "batch_order": 907,
+    "apoc_neighbor_sampling": "UNSEEDED"
+  }
+}

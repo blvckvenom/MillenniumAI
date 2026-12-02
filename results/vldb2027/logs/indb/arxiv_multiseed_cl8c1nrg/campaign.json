@@ -1,0 +1,511 @@
+{
+  "seeds": [
+    42,
+    101,
+    211,
+    307,
+    401,
+    503,
+    601,
+    701,
+    809,
+    907
+  ],
+  "runs": [
+    {
+      "seed": 42,
+      "mode": "millenniumai",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-042/millenniumai",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-042/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 42,
+      "training_order_seed": 42,
+      "neighbor_seed": 42
+    },
+    {
+      "seed": 42,
+      "mode": "neo4j_cpu",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-042/neo4j_cpu",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-042/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 42,
+      "training_order_seed": 42,
+      "neighbor_seed": "APOC_UNSEEDED"
+    },
+    {
+      "seed": 42,
+      "mode": "neo4j_gpu",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-042/neo4j_gpu",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-042/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 42,
+      "training_order_seed": 42,
+      "neighbor_seed": "APOC_UNSEEDED"
+    },
+    {
+      "seed": 101,
+      "mode": "millenniumai",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-101/millenniumai",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-101/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 101,
+      "training_order_seed": 101,
+      "neighbor_seed": 101
+    },
+    {
+      "seed": 101,
+      "mode": "neo4j_cpu",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-101/neo4j_cpu",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-101/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 101,
+      "training_order_seed": 101,
+      "neighbor_seed": "APOC_UNSEEDED"
+    },
+    {
+      "seed": 101,
+      "mode": "neo4j_gpu",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-101/neo4j_gpu",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-101/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 101,
+      "training_order_seed": 101,
+      "neighbor_seed": "APOC_UNSEEDED"
+    },
+    {
+      "seed": 211,
+      "mode": "millenniumai",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-211/millenniumai",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-211/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 211,
+      "training_order_seed": 211,
+      "neighbor_seed": 211
+    },
+    {
+      "seed": 211,
+      "mode": "neo4j_cpu",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-211/neo4j_cpu",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-211/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 211,
+      "training_order_seed": 211,
+      "neighbor_seed": "APOC_UNSEEDED"
+    },
+    {
+      "seed": 211,
+      "mode": "neo4j_gpu",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-211/neo4j_gpu",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-211/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 211,
+      "training_order_seed": 211,
+      "neighbor_seed": "APOC_UNSEEDED"
+    },
+    {
+      "seed": 307,
+      "mode": "millenniumai",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-307/millenniumai",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-307/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 307,
+      "training_order_seed": 307,
+      "neighbor_seed": 307
+    },
+    {
+      "seed": 307,
+      "mode": "neo4j_cpu",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-307/neo4j_cpu",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-307/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 307,
+      "training_order_seed": 307,
+      "neighbor_seed": "APOC_UNSEEDED"
+    },
+    {
+      "seed": 307,
+      "mode": "neo4j_gpu",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-307/neo4j_gpu",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-307/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 307,
+      "training_order_seed": 307,
+      "neighbor_seed": "APOC_UNSEEDED"
+    },
+    {
+      "seed": 401,
+      "mode": "millenniumai",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-401/millenniumai",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-401/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 401,
+      "training_order_seed": 401,
+      "neighbor_seed": 401
+    },
+    {
+      "seed": 401,
+      "mode": "neo4j_cpu",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-401/neo4j_cpu",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-401/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 401,
+      "training_order_seed": 401,
+      "neighbor_seed": "APOC_UNSEEDED"
+    },
+    {
+      "seed": 401,
+      "mode": "neo4j_gpu",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-401/neo4j_gpu",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-401/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 401,
+      "training_order_seed": 401,
+      "neighbor_seed": "APOC_UNSEEDED"
+    },
+    {
+      "seed": 503,
+      "mode": "millenniumai",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-503/millenniumai",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-503/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 503,
+      "training_order_seed": 503,
+      "neighbor_seed": 503
+    },
+    {
+      "seed": 503,
+      "mode": "neo4j_cpu",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-503/neo4j_cpu",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-503/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 503,
+      "training_order_seed": 503,
+      "neighbor_seed": "APOC_UNSEEDED"
+    },
+    {
+      "seed": 503,
+      "mode": "neo4j_gpu",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-503/neo4j_gpu",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-503/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 503,
+      "training_order_seed": 503,
+      "neighbor_seed": "APOC_UNSEEDED"
+    },
+    {
+      "seed": 601,
+      "mode": "millenniumai",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-601/millenniumai",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-601/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 601,
+      "training_order_seed": 601,
+      "neighbor_seed": 601
+    },
+    {
+      "seed": 601,
+      "mode": "neo4j_cpu",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-601/neo4j_cpu",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-601/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 601,
+      "training_order_seed": 601,
+      "neighbor_seed": "APOC_UNSEEDED"
+    },
+    {
+      "seed": 601,
+      "mode": "neo4j_gpu",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-601/neo4j_gpu",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-601/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 601,
+      "training_order_seed": 601,
+      "neighbor_seed": "APOC_UNSEEDED"
+    },
+    {
+      "seed": 701,
+      "mode": "millenniumai",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-701/millenniumai",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-701/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 701,
+      "training_order_seed": 701,
+      "neighbor_seed": 701
+    },
+    {
+      "seed": 701,
+      "mode": "neo4j_cpu",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-701/neo4j_cpu",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-701/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 701,
+      "training_order_seed": 701,
+      "neighbor_seed": "APOC_UNSEEDED"
+    },
+    {
+      "seed": 701,
+      "mode": "neo4j_gpu",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-701/neo4j_gpu",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-701/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 701,
+      "training_order_seed": 701,
+      "neighbor_seed": "APOC_UNSEEDED"
+    },
+    {
+      "seed": 809,
+      "mode": "millenniumai",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-809/millenniumai",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-809/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 809,
+      "training_order_seed": 809,
+      "neighbor_seed": 809
+    },
+    {
+      "seed": 809,
+      "mode": "neo4j_cpu",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-809/neo4j_cpu",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-809/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 809,
+      "training_order_seed": 809,
+      "neighbor_seed": "APOC_UNSEEDED"
+    },
+    {
+      "seed": 809,
+      "mode": "neo4j_gpu",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-809/neo4j_gpu",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-809/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 809,
+      "training_order_seed": 809,
+      "neighbor_seed": "APOC_UNSEEDED"
+    },
+    {
+      "seed": 907,
+      "mode": "millenniumai",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-907/millenniumai",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-907/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 907,
+      "training_order_seed": 907,
+      "neighbor_seed": 907
+    },
+    {
+      "seed": 907,
+      "mode": "neo4j_cpu",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-907/neo4j_cpu",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-907/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 907,
+      "training_order_seed": 907,
+      "neighbor_seed": "APOC_UNSEEDED"
+    },
+    {
+      "seed": 907,
+      "mode": "neo4j_gpu",
+      "epochs": 50,
+      "updates_expected": 35550,
+      "run": "runs/seed-907/neo4j_gpu",
+      "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-907/millenniumai/evaluation.json",
+      "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+      "purpose": [
+        "accuracy",
+        "timing"
+      ],
+      "initial_seed": 907,
+      "training_order_seed": 907,
+      "neighbor_seed": "APOC_UNSEEDED"
+    }
+  ],
+  "epochs": 50,
+  "updates_per_run": 35550,
+  "batches_per_epoch": 711,
+  "tail": 61,
+  "splits": [
+    90941,
+    29799,
+    48603
+  ],
+  "eval_batch_size": 128,
+  "fanouts_nearest_first": [
+    10,
+    5
+  ],
+  "parameters": 27304
+}

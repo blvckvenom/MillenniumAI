@@ -1,0 +1,1 @@
+["<work>/mdb_mej_lanzar/build/Release/bin/mdb", "import", "<work>/campana-7jdo/cora/canon/cora_split.gql", "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/Cora/seed-013/MillenniumAI/native/db", "--with-tensors", "<data>/graphdata/<thesis_data>/datasets/cora/cora_features.npy"]

@@ -1,0 +1,1 @@
+["<work>/mdb_mej_lanzar/build/Release/bin/mdb", "server", "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/ogbn-arxiv/seed-013/MillenniumAI/native/db", "-p", "35767", "-t", "14400", "--browser", "false", "--versioned-buffer", "3GB", "--query-log", "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/ogbn-arxiv/seed-013/MillenniumAI/native/F/query_log"]

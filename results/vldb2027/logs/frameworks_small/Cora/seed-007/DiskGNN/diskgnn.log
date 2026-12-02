@@ -1,0 +1,8 @@
+=== cora seed=7 fanout=5,10 bs=64 lr=0.01 drop=0.5 ep=50 cosine=--cosine ===
+STAGE prepare      cache  (ya existe cora-offgs)
+STAGE sample       1.61s rc=0
+STAGE pack         1.44s rc=0
+STAGE train        3.05s rc=0
+STAGE eval         5.58s rc=0
+[eval] RESUMEN cora seed=7 best_val=0.788000 test_at_best_val=0.793000 best_epoch=4
+=== LISTO cora seed=7  test@bestval=0.793000  pipeline=6.100508893s ===

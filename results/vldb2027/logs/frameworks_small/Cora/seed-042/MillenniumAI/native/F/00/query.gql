@@ -1,0 +1,1 @@
+CALL gnn_build_feature_store('brazo_muestra','node_features',{autoCache:true,force:true,bakeBlocks:true}) YIELD sampleName,featureName,l1Nodes,l2Nodes,l3Nodes,l4Nodes,gpuAvailable,buildTimeMs,slimMb,reorderedMb,gpuCacheMb,cpuCacheMb,totalDiskMb,overBudget,addrTablesMb,addrTablesBuiltOk,blocksMb,blocksBuiltOk,packedFullMb RETURN *

@@ -1,0 +1,102 @@
+{
+  "dataset": "Cora",
+  "provenance": "kimiyoung/planetoid pinned raw files; PyG2.7.0 public split, no transform",
+  "source_commit": "af6abf468a772cc055bec88c52e4d6f51b7c37e3",
+  "nodes": 2708,
+  "edges": 10556,
+  "unique_edges": 10556,
+  "symmetric": true,
+  "self_loops": 0,
+  "isolates": 0,
+  "features": [
+    2708,
+    1433
+  ],
+  "dtype": "float32",
+  "features_binary": true,
+  "row_sum_range": [
+    1.0,
+    30.0
+  ],
+  "normalization": "none",
+  "label_counts": {
+    "0": 351,
+    "1": 217,
+    "2": 418,
+    "3": 818,
+    "4": 426,
+    "5": 298,
+    "6": 180
+  },
+  "split_counts": {
+    "train": 140,
+    "val": 500,
+    "test": 1000,
+    "unlabeled": 1068
+  },
+  "split_id_sha256": {
+    "train": "5f6676376ba7e597319895abda5f16766ccf81dd43d8d9b1f72b136535391cf3",
+    "val": "548a8e109163c4ede252bba6b6b30d3cd4fe51375dc633883a6da14453c89051",
+    "test": "47e1eba981d72b55cc2a8259ca25d69b8bab06b18c1ce4fd6b9eb0055e27167f",
+    "unlabeled": "49a52a4d895d07887302a6afd6596436b396d03b0b81de99c5e1c40d5dd828c8"
+  },
+  "raw_files": [
+    {
+      "file": "ind.cora.x",
+      "url": "https://raw.githubusercontent.com/kimiyoung/planetoid/af6abf468a772cc055bec88c52e4d6f51b7c37e3/data/ind.cora.x",
+      "sha256": "23cfa55d91c6f624233f5eb7b6e3f141f1bd2b2ae39608a63cf5d084bb27baab",
+      "existing_public_cache_identical": true
+    },
+    {
+      "file": "ind.cora.tx",
+      "url": "https://raw.githubusercontent.com/kimiyoung/planetoid/af6abf468a772cc055bec88c52e4d6f51b7c37e3/data/ind.cora.tx",
+      "sha256": "b9afbaa4a400df991f6f02ef677e1e44da55ffc04801fd02f9e673987829226a",
+      "existing_public_cache_identical": true
+    },
+    {
+      "file": "ind.cora.allx",
+      "url": "https://raw.githubusercontent.com/kimiyoung/planetoid/af6abf468a772cc055bec88c52e4d6f51b7c37e3/data/ind.cora.allx",
+      "sha256": "9419ba2f26f5c35243db64aba110e0f35a04851609e0dc5433450676ca6b8543",
+      "existing_public_cache_identical": true
+    },
+    {
+      "file": "ind.cora.y",
+      "url": "https://raw.githubusercontent.com/kimiyoung/planetoid/af6abf468a772cc055bec88c52e4d6f51b7c37e3/data/ind.cora.y",
+      "sha256": "94465c14eb53e04ca262198dcbb2521ee8af60fb3f3d546cd6ca24a511b0e7d1",
+      "existing_public_cache_identical": true
+    },
+    {
+      "file": "ind.cora.ty",
+      "url": "https://raw.githubusercontent.com/kimiyoung/planetoid/af6abf468a772cc055bec88c52e4d6f51b7c37e3/data/ind.cora.ty",
+      "sha256": "41f5ac76596a1699cc33f53084a2419e92961c42bb75f36fc38e616d348532ad",
+      "existing_public_cache_identical": true
+    },
+    {
+      "file": "ind.cora.ally",
+      "url": "https://raw.githubusercontent.com/kimiyoung/planetoid/af6abf468a772cc055bec88c52e4d6f51b7c37e3/data/ind.cora.ally",
+      "sha256": "2b998f5cc7fedc86e7f97ca2498f47a1ffc1462c29e2d578b23bf3f62b6e7d71",
+      "existing_public_cache_identical": true
+    },
+    {
+      "file": "ind.cora.graph",
+      "url": "https://raw.githubusercontent.com/kimiyoung/planetoid/af6abf468a772cc055bec88c52e4d6f51b7c37e3/data/ind.cora.graph",
+      "sha256": "58f13302f39dde8852dad6fe6d15b89b077b6d7f837626bce671ef80344b383d",
+      "existing_public_cache_identical": true
+    },
+    {
+      "file": "ind.cora.test.index",
+      "url": "https://raw.githubusercontent.com/kimiyoung/planetoid/af6abf468a772cc055bec88c52e4d6f51b7c37e3/data/ind.cora.test.index",
+      "sha256": "297ce89af2b51a6a194181c7dbe1796c6a1cf9cd9349a88383b1b1e227867875",
+      "existing_public_cache_identical": true
+    }
+  ],
+  "files": {
+    "cora.npz": "4217cb67b23f78567223ae8f1a3b2d5e2a9c8e31f5996d822c5e929cf3c45426",
+    "split_ids.json": "9ffe59018ec3be12157db9a8ab88084d81992e7ebeb06e3b4e2c611a5e0629a0",
+    "edge_index.npy": "a571a8bd07839ac4054a48f2ce3f16e8f75bf540b3dc4425624166c906adb7b6",
+    "labels.npy": "1f2fde4fd4b4aca1a4ca053376fb00f5ebeb8fa3e04e8b2a9c0bfd273ca1c83b",
+    "features.npy": "661aad5fb47f2eeb3656963355d56796912c34558f29eb58f2bde960f1fc8e86",
+    "cora.gql": "15d96be9078d50180a2263701adf71a2b525b97e0379c98cfa32792b5cc5f06a"
+  },
+  "model_runs": 0
+}

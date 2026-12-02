@@ -1,0 +1,1 @@
+{"best_epoch": 34, "best_validation": 0.709957, "test_at_best_validation": 0.704401, "load_s": 0.447, "training_s": 75.167, "end_to_end_s": 75.615, "system": "PyG", "dataset": "ogbn-arxiv", "seed": 13, "epochs": 50}

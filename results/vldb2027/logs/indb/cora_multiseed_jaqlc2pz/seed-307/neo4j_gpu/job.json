@@ -1,0 +1,16 @@
+{
+  "seed": 307,
+  "mode": "neo4j_gpu",
+  "run": "runs/seed-307/neo4j_gpu",
+  "purpose": [
+    "accuracy",
+    "timing"
+  ],
+  "shared_evaluation": "<data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-307/millenniumai/evaluation.json",
+  "seed_uses": {
+    "initialization": 307,
+    "torch_rng": 307,
+    "batch_order": 307,
+    "apoc_neighbor_sampling": "UNSEEDED"
+  }
+}

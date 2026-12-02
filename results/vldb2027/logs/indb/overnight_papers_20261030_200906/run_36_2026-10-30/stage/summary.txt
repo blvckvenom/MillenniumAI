@@ -1,0 +1,28 @@
+===== 04_nocache_memtuned_training =====
+Exit status: 0
+Dataset: papers100M_nocache_memtuned
+Implementation: tuned_java_gpu
+Result: experiment_results/results/run_36_2026-10-30
+
+===== LOG RELEVANTE =====
+Training device: cuda
+Val accuracy: 0.27
+Epoch 0 | Training snapshot saved at benchmark_runs/papers100M_nocache_memtuned_best.pt
+Training duration: 6629.87s
+
+===== EXACT METRICS =====
+validation_accuracy,5562150.113119718,0.26953125
+validation_loss,5562150.113125792,2.794654607772827
+
+===== GPU =====
+GPU utilization avg: 0.11 %
+GPU utilization max: 91 %
+VRAM max: 4492 MiB
+VRAM free at peak: 11811 MiB
+
+===== RAM =====
+MemAvailable min: 10.52 GiB
+SwapFree min: 2.15 GiB
+
+===== DISK =====
+Disk free min: 27.44 GiB

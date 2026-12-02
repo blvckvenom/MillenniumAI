@@ -1,0 +1,6 @@
+{"phase": "prepare-spawn", "argv": ["<home>/neo4j-university/neo4j/bin/neo4j", "console"], "wall_s": 0.0008186986669898033, "pid": 3946636}
+{"phase": "prepare-ready", "argv": ["<home>/neo4j-university/neo4j/bin/neo4j", "console"], "wall_s": 3.9809248987585306}
+{"phase": "import", "argv": ["<home>/neo4j-mpgnn-thesis/.venv/bin/python", "-B", "<data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-809/neo4j_cpu/scripts/import_canonical_cora.py", "--canonical", "<data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-809/neo4j_cpu/dataset/canonical", "--output-dir", "<data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-809/neo4j_cpu/neo4j_cpu/import-validation", "--database", "neo4j"], "wall_s": 2.521484184078872, "exit_code": 0}
+{"phase": "train-spawn", "argv": ["<home>/neo4j-university/neo4j/bin/neo4j", "console"], "wall_s": 0.0004041697829961777, "pid": 3947015}
+{"phase": "train-ready", "argv": ["<home>/neo4j-university/neo4j/bin/neo4j", "console"], "wall_s": 3.368311969563365}
+{"phase": "training", "argv": ["<home>/neo4j-mpgnn-thesis/.venv/bin/python", "-B", "<data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-809/neo4j_cpu/scripts/launch_neo.py", "cpu", "<data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-809/neo4j_cpu/neo4j_cpu/trainer"], "wall_s": 19.579906050115824, "exit_code": 0}

@@ -1,0 +1,23 @@
+{
+  "cpu_pct_mean_one_core": 138.82921903590943,
+  "cpu_pct_peak_interval_one_core": 604.3310802707451,
+  "cpu_first_monotonic_s": 8094234.763755352,
+  "cpu_last_monotonic_s": 8094466.702378386,
+  "cpu_last_total_s": 321.999466,
+  "cpu_max_sample_gap_s": 0.10088610555976629,
+  "cpu_final_sample_observed": true,
+  "cpu_observed_s": 231.93862303346395,
+  "cpu_sample_intervals": 2312,
+  "rss_sum_peak_sample_bytes": 7859339264,
+  "rss_samples": 2313,
+  "vram_compute_peak_sample_mib": 1884,
+  "vram_samples": 361,
+  "gpu_sm_mean_pct": 53.07865168539326,
+  "gpu_sm_peak_sample_pct": 66,
+  "gpu_sm_samples": 89,
+  "nominal_cpu_interval_s": 0.1,
+  "nominal_vram_interval_s": 0.25,
+  "nominal_sm_interval_s": 1,
+  "scope": "Owned cgroup including database, trainer and harness. Excludes external guard. GPU SM when available and exactly one attributable compute PID; only reported samples enter mean. Peaks are sampled. Summed RSS may count shared pages more than once.",
+  "errors": []
+}

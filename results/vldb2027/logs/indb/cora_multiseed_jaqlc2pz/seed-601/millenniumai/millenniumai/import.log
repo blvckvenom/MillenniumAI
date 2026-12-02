@@ -1,0 +1,36 @@
+Database directory: <data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-601/millenniumai/millenniumai/db
+Creating new database
+  db directory:  <data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-601/millenniumai/millenniumai/db
+-------------------------------------
+Parsing duration: 2 milliseconds
+Processing strings duration: 0 milliseconds
+Process strings and tensors duration: 0 milliseconds
+Write strings and tensors hashes duration: 8 milliseconds
+Write B+tree indexes duration: 3 milliseconds
+Loading node embeddings from: <data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-601/millenniumai/dataset/canonical/features.npy
+  Shape: 2708 x 1433
+  Dtype: float32
+  Order: C (row-major)
+[ABLATION] MDB_TENSOR_IMPORT_WORKERS=0 source=default
+  Workers: 8 (override via MDB_TENSOR_IMPORT_WORKERS)
+[ABLATION] MDB_FMAT_PAGE_ALIGN= source=default volatile=yes
+  Stored node_features: 2708 x 1433 (<data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-601/millenniumai/millenniumai/db/gnn_features/node_features.fmat)
+Import node tensors duration: 19 milliseconds
+-------------------------------------
+GQL Catalog:
+  Nodes:                2708
+  Edges:                10556
+     Directed:          10556
+     Undirected:        0
+  Node Labels:          2708
+  Edge Labels:          10556
+  Node Properties:      10832
+  Edge Properties:      0
+  Distinct Node Labels: 1
+  Distinct Edge Labels: 1
+  Distinct Node Keys:   4
+  Distinct Edge Keys:   0
+  GNN Features:         1 registered
+    - node_features
+-------------------------------------
+Total Import duration: 33 milliseconds

@@ -1,0 +1,22 @@
+{
+  "seed": 601,
+  "mode": "millenniumai",
+  "run": "runs/seed-601/millenniumai",
+  "purpose": [
+    "accuracy",
+    "timing"
+  ],
+  "shared_evaluation": "<data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-601/millenniumai/evaluation.json",
+  "seed_uses": {
+    "initialization_and_training": 601,
+    "offline_sampling_and_batch_order": 601
+  },
+  "ordinal": 19,
+  "total": 30,
+  "status": "PASS",
+  "contaminated": false,
+  "reason": null,
+  "exit_code": 0,
+  "guarded_process_wall_s": 6.469378829933703,
+  "finished_utc": "2026-11-20T18:44:20.762947+00:00"
+}

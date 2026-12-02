@@ -1,0 +1,231 @@
+Initializing GQL Model...
+-------------------------------------
+GQL Catalog:
+  Nodes:                169343
+  Edges:                1166243
+     Directed:          1166243
+     Undirected:        0
+  Node Labels:          169343
+  Edge Labels:          1166243
+  Node Properties:      508029
+  Edge Properties:      0
+  Distinct Node Labels: 1
+  Distinct Edge Labels: 1
+  Distinct Node Keys:   3
+  Distinct Edge Keys:   0
+  GNN Features:         1 registered
+    - node_features
+-------------------------------------
+
+Server started
+
+MillenniumDB HTTP/WebSocket server listening on http://localhost:53387
+
+To terminate the server, press Ctrl+C
+[ABLATION] MDB_GQL_LITERAL_SIMPLIFICATION=true source=default
+
+Worker 0 results: 1
+Parser    : 2.56974 ms
+Optimizer : 0.00494 ms
+Execution : 0.00688 ms
+[ABLATION] MDB_GNN_MMAP_BATCHES_DAT=0 source=default
+[gnn_train] sample cache budget = 2048 MB (explicit, workers=8)
+[ABLATION] MDB_GNN_SKIP_EDGE_IDS=true source=default
+[ABLATION] MDB_GNN_SKIP_INTEGRITY=0 source=default
+[ABLATION] MDB_GNN_XAVIER_INIT=0 source=default
+[ABLATION] MDB_GNN_SHRINKING_ACTIVE_SETS=true source=default
+[ABLATION] MDB_GNN_ADDR_TABLE_GATHER=true source=default
+[ABLATION] MDB_GNN_NO_IO_URING= source=default volatile=yes
+[ABLATION] MDB_GNN_CONSOLIDATED_SLIM=0 source=default
+[ABLATION] MDB_GNN_NESTED_AGG=0 source=default volatile=yes
+[ABLATION] MDB_GNN_NO_BLOCKS=0 source=default volatile=yes
+[ABLATION] MDB_GNN_NO_SELF_CONTAINED=0 source=default volatile=yes
+[ABLATION] MDB_GNN_NO_PACKED_FULL=0 source=default volatile=yes
+[BatchAssembler] feature-load mode: self-contained
+[ABLATION] MDB_GNN_DEFER_LOSS_SYNC=true source=default
+[ABLATION] MDB_GNN_EMPTY_CACHE_EVERY=100 source=default
+[OPTION] gnn_train.model=graphsage source=call
+[OPTION] gnn_train.hiddenDim=256 source=call
+[OPTION] gnn_train.dropout=0.5 source=call
+[OPTION] gnn_train.epochs=50 source=call
+[OPTION] gnn_train.lr=0.009999999776 source=call
+[OPTION] gnn_train.weightDecay=0 source=default
+[OPTION] gnn_train.patience=999 source=call
+[OPTION] gnn_train.tolerance=0 source=call
+[OPTION] gnn_train.sampleCacheMb=2048 source=call
+[OPTION] gnn_train.useAsyncPrefetcher=true source=call
+[OPTION] gnn_train.useCudaStreams=false source=default
+[OPTION] gnn_train.prefetchNumWorkers=8 source=call
+[OPTION] gnn_train.prefetchQueueSize=8 source=call
+[OPTION] gnn_train.normalize=false source=call
+[OPTION] gnn_train.randomSeed=7 source=call
+[OPTION] gnn_train.outputDir=brazo_k_t01 source=call
+[OPTION] gnn_train.exportEmbeddings=false source=call
+[OPTION] gnn_train.writeProperty= source=default
+[OPTION] gnn_train.writeCoverage=all source=default
+[OPTION] gnn_train.inferenceBatchSize=0 source=default
+[OPTION] gnn_train.resumeFrom= source=default
+[OPTION] gnn_train.saveOnBestVal=true source=call
+[OPTION] gnn_train.saveFinal=true source=call
+[OPTION] gnn_train.profileLog= source=default
+[OPTION] gnn_train.readOnlyBench=false source=default
+[OPTION] gnn_train.trackTestAtBestVal=true source=call
+[OPTION] gnn_train.lrSchedule=cosine source=default
+[OPTION] gnn_train.noBlocks=unset source=default
+[OPTION] gnn_train.noSelfContained=unset source=default
+[OPTION] gnn_train.noPackedFull=unset source=default
+[ABLATION] MDB_GNN_FUSED_ASSEMBLER=0 source=default
+[ABLATION] MDB_GNN_DIRECT_PINNED_ASSEMBLY=true source=default
+[ABLATION] MDB_GNN_DEVICE_SCATTER= source=default volatile=yes
+
+========================================================
+[TrainingLoop] STARTING TRAINING
+========================================================
+  device:           CUDA
+  start_epoch:      0
+  total_epochs:     50
+  patience:         999
+  train_batches:    89
+  val_batches:      30
+  seed_best_val:    0
+  seed_patience:    0
+========================================================
+[TrainingLoop] prefetchNumWorkers=8 on the FourLevelStore path (per-worker DirectIoReader + pinned buffer enabled).
+[TrainingLoop] lr_schedule=cosine epoch=1/50  lr=1.0000e-02
+[TrainingLoop]   test@best_val(epoch 1)=0.5820
+[TrainingLoop] epoch=  1/50  loss=2.0542  val_acc=0.6009  best_val=0.6009  patience=0/999  epoch_t=0.5s  (train=0.4s val=0.0s)  total_t=0s  ★
+[TrainingLoop] lr_schedule=cosine epoch=2/50  lr=9.9901e-03
+[TrainingLoop]   test@best_val(epoch 2)=0.6280
+[TrainingLoop] epoch=  2/50  loss=1.4873  val_acc=0.6347  best_val=0.6347  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=1s  ★
+[TrainingLoop] lr_schedule=cosine epoch=3/50  lr=9.9606e-03
+[TrainingLoop] epoch=  3/50  loss=1.4102  val_acc=0.6336  best_val=0.6347  patience=1/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=1s
+[TrainingLoop] lr_schedule=cosine epoch=4/50  lr=9.9114e-03
+[TrainingLoop]   test@best_val(epoch 4)=0.6451
+[TrainingLoop] epoch=  4/50  loss=1.3749  val_acc=0.6557  best_val=0.6557  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=1s  ★
+[TrainingLoop] lr_schedule=cosine epoch=5/50  lr=9.8429e-03
+[TrainingLoop]   test@best_val(epoch 5)=0.6506
+[TrainingLoop] epoch=  5/50  loss=1.3517  val_acc=0.6601  best_val=0.6601  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=1s  ★
+[TrainingLoop] lr_schedule=cosine epoch=6/50  lr=9.7553e-03
+[TrainingLoop]   test@best_val(epoch 6)=0.6588
+[TrainingLoop] epoch=  6/50  loss=1.3354  val_acc=0.6653  best_val=0.6653  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=1s  ★
+[TrainingLoop] lr_schedule=cosine epoch=7/50  lr=9.6489e-03
+[TrainingLoop] epoch=  7/50  loss=1.3184  val_acc=0.6607  best_val=0.6653  patience=1/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=2s
+[TrainingLoop] lr_schedule=cosine epoch=8/50  lr=9.5241e-03
+[TrainingLoop]   test@best_val(epoch 8)=0.6589
+[TrainingLoop] epoch=  8/50  loss=1.3179  val_acc=0.6674  best_val=0.6674  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=2s  ★
+[TrainingLoop] lr_schedule=cosine epoch=9/50  lr=9.3815e-03
+[TrainingLoop] epoch=  9/50  loss=1.3043  val_acc=0.6644  best_val=0.6674  patience=1/999  epoch_t=0.1s  (train=0.1s val=0.0s)  total_t=2s
+[TrainingLoop] lr_schedule=cosine epoch=10/50  lr=9.2216e-03
+[TrainingLoop]   test@best_val(epoch 10)=0.6624
+[TrainingLoop] epoch= 10/50  loss=1.3083  val_acc=0.6674  best_val=0.6674  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=2s  ★
+[TrainingLoop] lr_schedule=cosine epoch=11/50  lr=9.0451e-03
+[TrainingLoop] epoch= 11/50  loss=1.2897  val_acc=0.6667  best_val=0.6674  patience=1/999  epoch_t=0.1s  (train=0.1s val=0.0s)  total_t=2s
+[TrainingLoop] lr_schedule=cosine epoch=12/50  lr=8.8526e-03
+[TrainingLoop]   test@best_val(epoch 12)=0.6631
+[TrainingLoop] epoch= 12/50  loss=1.2845  val_acc=0.6675  best_val=0.6675  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=3s  ★
+[TrainingLoop] lr_schedule=cosine epoch=13/50  lr=8.6448e-03
+[TrainingLoop]   test@best_val(epoch 13)=0.6659
+[TrainingLoop] epoch= 13/50  loss=1.2839  val_acc=0.6713  best_val=0.6713  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=3s  ★
+[TrainingLoop] lr_schedule=cosine epoch=14/50  lr=8.4227e-03
+[TrainingLoop] epoch= 14/50  loss=1.2805  val_acc=0.6593  best_val=0.6713  patience=1/999  epoch_t=0.1s  (train=0.1s val=0.0s)  total_t=3s
+[TrainingLoop] lr_schedule=cosine epoch=15/50  lr=8.1871e-03
+[TrainingLoop]   test@best_val(epoch 15)=0.6670
+[TrainingLoop] epoch= 15/50  loss=1.2717  val_acc=0.6719  best_val=0.6719  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=3s  ★
+[TrainingLoop] lr_schedule=cosine epoch=16/50  lr=7.9389e-03
+[TrainingLoop] epoch= 16/50  loss=1.2661  val_acc=0.6705  best_val=0.6719  patience=1/999  epoch_t=0.1s  (train=0.1s val=0.0s)  total_t=3s
+[TrainingLoop] lr_schedule=cosine epoch=17/50  lr=7.6791e-03
+[TrainingLoop]   test@best_val(epoch 17)=0.6633
+[TrainingLoop] epoch= 17/50  loss=1.2560  val_acc=0.6733  best_val=0.6733  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=3s  ★
+[TrainingLoop] lr_schedule=cosine epoch=18/50  lr=7.4088e-03
+[TrainingLoop] epoch= 18/50  loss=1.2564  val_acc=0.6730  best_val=0.6733  patience=1/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=4s
+[TrainingLoop] lr_schedule=cosine epoch=19/50  lr=7.1289e-03
+[TrainingLoop]   test@best_val(epoch 19)=0.6590
+[TrainingLoop] epoch= 19/50  loss=1.2577  val_acc=0.6746  best_val=0.6746  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=4s  ★
+[TrainingLoop] lr_schedule=cosine epoch=20/50  lr=6.8406e-03
+[TrainingLoop]   test@best_val(epoch 20)=0.6649
+[TrainingLoop] epoch= 20/50  loss=1.2437  val_acc=0.6748  best_val=0.6748  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=4s  ★
+[TrainingLoop] lr_schedule=cosine epoch=21/50  lr=6.5451e-03
+[TrainingLoop]   test@best_val(epoch 21)=0.6648
+[TrainingLoop] epoch= 21/50  loss=1.2476  val_acc=0.6762  best_val=0.6762  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=4s  ★
+[TrainingLoop] lr_schedule=cosine epoch=22/50  lr=6.2434e-03
+[TrainingLoop]   test@best_val(epoch 22)=0.6721
+[TrainingLoop] epoch= 22/50  loss=1.2388  val_acc=0.6808  best_val=0.6808  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=4s  ★
+[TrainingLoop] lr_schedule=cosine epoch=23/50  lr=5.9369e-03
+[TrainingLoop] epoch= 23/50  loss=1.2364  val_acc=0.6772  best_val=0.6808  patience=1/999  epoch_t=0.1s  (train=0.1s val=0.0s)  total_t=5s
+[TrainingLoop] lr_schedule=cosine epoch=24/50  lr=5.6267e-03
+[TrainingLoop] epoch= 24/50  loss=1.2290  val_acc=0.6802  best_val=0.6808  patience=2/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=5s
+[TrainingLoop] lr_schedule=cosine epoch=25/50  lr=5.3140e-03
+[TrainingLoop] epoch= 25/50  loss=1.2295  val_acc=0.6778  best_val=0.6808  patience=3/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=5s
+[TrainingLoop] lr_schedule=cosine epoch=26/50  lr=5.0000e-03
+[TrainingLoop] epoch= 26/50  loss=1.2234  val_acc=0.6787  best_val=0.6808  patience=4/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=5s
+[TrainingLoop] lr_schedule=cosine epoch=27/50  lr=4.6860e-03
+[TrainingLoop] epoch= 27/50  loss=1.2197  val_acc=0.6780  best_val=0.6808  patience=5/999  epoch_t=0.1s  (train=0.1s val=0.0s)  total_t=5s
+[TrainingLoop] lr_schedule=cosine epoch=28/50  lr=4.3733e-03
+[TrainingLoop] epoch= 28/50  loss=1.2134  val_acc=0.6805  best_val=0.6808  patience=6/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=5s
+[TrainingLoop] lr_schedule=cosine epoch=29/50  lr=4.0631e-03
+[TrainingLoop] epoch= 29/50  loss=1.2067  val_acc=0.6800  best_val=0.6808  patience=7/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=5s
+[TrainingLoop] lr_schedule=cosine epoch=30/50  lr=3.7566e-03
+[TrainingLoop] epoch= 30/50  loss=1.2046  val_acc=0.6788  best_val=0.6808  patience=8/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=6s
+[TrainingLoop] lr_schedule=cosine epoch=31/50  lr=3.4549e-03
+[TrainingLoop]   test@best_val(epoch 31)=0.6750
+[TrainingLoop] epoch= 31/50  loss=1.1994  val_acc=0.6831  best_val=0.6831  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=6s  ★
+[TrainingLoop] lr_schedule=cosine epoch=32/50  lr=3.1594e-03
+[TrainingLoop] epoch= 32/50  loss=1.1964  val_acc=0.6820  best_val=0.6831  patience=1/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=6s
+[TrainingLoop] lr_schedule=cosine epoch=33/50  lr=2.8711e-03
+[TrainingLoop]   test@best_val(epoch 33)=0.6735
+[TrainingLoop] epoch= 33/50  loss=1.1991  val_acc=0.6837  best_val=0.6837  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=6s  ★
+[TrainingLoop] lr_schedule=cosine epoch=34/50  lr=2.5912e-03
+[TrainingLoop] epoch= 34/50  loss=1.1886  val_acc=0.6832  best_val=0.6837  patience=1/999  epoch_t=0.1s  (train=0.1s val=0.0s)  total_t=6s
+[TrainingLoop] lr_schedule=cosine epoch=35/50  lr=2.3209e-03
+[TrainingLoop] epoch= 35/50  loss=1.1842  val_acc=0.6818  best_val=0.6837  patience=2/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=7s
+[TrainingLoop] lr_schedule=cosine epoch=36/50  lr=2.0611e-03
+[TrainingLoop] epoch= 36/50  loss=1.1879  val_acc=0.6830  best_val=0.6837  patience=3/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=7s
+[TrainingLoop] lr_schedule=cosine epoch=37/50  lr=1.8129e-03
+[TrainingLoop]   test@best_val(epoch 37)=0.6768
+[TrainingLoop] epoch= 37/50  loss=1.1803  val_acc=0.6838  best_val=0.6838  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=7s  ★
+[TrainingLoop] lr_schedule=cosine epoch=38/50  lr=1.5773e-03
+[TrainingLoop]   test@best_val(epoch 38)=0.6759
+[TrainingLoop] epoch= 38/50  loss=1.1801  val_acc=0.6864  best_val=0.6864  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=7s  ★
+[TrainingLoop] lr_schedule=cosine epoch=39/50  lr=1.3552e-03
+[TrainingLoop] epoch= 39/50  loss=1.1769  val_acc=0.6853  best_val=0.6864  patience=1/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=7s
+[TrainingLoop] lr_schedule=cosine epoch=40/50  lr=1.1474e-03
+[TrainingLoop] epoch= 40/50  loss=1.1730  val_acc=0.6863  best_val=0.6864  patience=2/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=7s
+[TrainingLoop] lr_schedule=cosine epoch=41/50  lr=9.5492e-04
+[TrainingLoop] epoch= 41/50  loss=1.1720  val_acc=0.6840  best_val=0.6864  patience=3/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=8s
+[TrainingLoop] lr_schedule=cosine epoch=42/50  lr=7.7836e-04
+[TrainingLoop] epoch= 42/50  loss=1.1681  val_acc=0.6864  best_val=0.6864  patience=4/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=8s
+[TrainingLoop] lr_schedule=cosine epoch=43/50  lr=6.1847e-04
+[TrainingLoop]   test@best_val(epoch 43)=0.6794
+[TrainingLoop] epoch= 43/50  loss=1.1692  val_acc=0.6871  best_val=0.6871  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=8s  ★
+[TrainingLoop] lr_schedule=cosine epoch=44/50  lr=4.7586e-04
+[TrainingLoop] epoch= 44/50  loss=1.1648  val_acc=0.6871  best_val=0.6871  patience=1/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=8s
+[TrainingLoop] lr_schedule=cosine epoch=45/50  lr=3.5112e-04
+[TrainingLoop]   test@best_val(epoch 45)=0.6803
+[TrainingLoop] epoch= 45/50  loss=1.1655  val_acc=0.6874  best_val=0.6874  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=8s  ★
+[TrainingLoop] lr_schedule=cosine epoch=46/50  lr=2.4472e-04
+[TrainingLoop] epoch= 46/50  loss=1.1619  val_acc=0.6869  best_val=0.6874  patience=1/999  epoch_t=0.1s  (train=0.1s val=0.0s)  total_t=8s
+[TrainingLoop] lr_schedule=cosine epoch=47/50  lr=1.5708e-04
+[TrainingLoop]   test@best_val(epoch 47)=0.6800
+[TrainingLoop] epoch= 47/50  loss=1.1629  val_acc=0.6877  best_val=0.6877  patience=0/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=9s  ★
+[TrainingLoop] lr_schedule=cosine epoch=48/50  lr=8.8564e-05
+[TrainingLoop] epoch= 48/50  loss=1.1636  val_acc=0.6873  best_val=0.6877  patience=1/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=9s
+[TrainingLoop] lr_schedule=cosine epoch=49/50  lr=3.9426e-05
+[TrainingLoop] epoch= 49/50  loss=1.1607  val_acc=0.6876  best_val=0.6877  patience=2/999  epoch_t=0.2s  (train=0.1s val=0.0s)  total_t=9s
+[TrainingLoop] lr_schedule=cosine epoch=50/50  lr=9.8664e-06
+[TrainingLoop] epoch= 50/50  loss=1.1631  val_acc=0.6876  best_val=0.6877  patience=3/999  epoch_t=0.1s  (train=0.1s val=0.0s)  total_t=9s
+[TrainingLoop] EPOCHS COMPLETED — ran all 50 epochs without early-stop or convergence.
+  best_val_acc reached: 0.6877
+[gnn_train] disk traffic total=0.00 GB (l3=0.00, l4=0.00)  l3_amplification=0.000x
+[gnn_train] VRAM calib (measured): peak=449MB L1=82MB reserve=366MB total_vram=15831MB => recommended l1CacheMb=14185
+[ABLATION] MDB_PROCEDURE_MEMORY_REPORT=true source=default
+[ABLATION] MDB_PROCEDURE_MALLOC_TRIM=true source=default
+[ABLATION] MDB_PROCEDURE_RELEASE_CUDA_CACHES=true source=default
+[MEMORY] after=gnn_train rss_anon_mb=1796.7 vm_swap_mb=0.0 heap_arena_mb=938.7 heap_free_mb=248.3 heap_mmap_mb=7722.5 cuda_device_reserved_mb=410.0 cuda_device_allocated_mb=16.2 cuda_host_reserved_mb=0.0 cuda_host_allocated_mb=0.0 pools_resident_mb=0.1 pool_versioned_mb=0.1 pool_private_mb=0.0 pool_string_static_mb=0.0 pool_string_dynamic_mb=0.0 pool_tensor_static_mb=0.0 pool_tensor_dynamic_mb=0.0 trim=yes cuda_release=yes rss_anon_after_mb=1596.7 vm_swap_after_mb=0.0 release_ms=6.9
+
+Worker 1 results: 1
+Parser    : 6.615 ms
+Optimizer : 0.015648 ms
+Execution : 9538.28 ms
+Shutting down server...
+
+Server shutdown

@@ -1,0 +1,25 @@
+Directories in use:
+home:         <home>/neo4j-university/neo4j
+config:       <data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-601/neo4j_cpu/neo4j_cpu/runtime/conf
+logs:         <data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-601/neo4j_cpu/neo4j_cpu/runtime/logs
+plugins:      <data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-601/neo4j_cpu/neo4j_cpu/runtime/plugins
+import:       <data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-601/neo4j_cpu/neo4j_cpu/runtime/import
+data:         <data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-601/neo4j_cpu/neo4j_cpu/runtime/data
+certificates: <home>/neo4j-university/neo4j/certificates
+licenses:     <home>/neo4j-university/neo4j/licenses
+run:          <data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-601/neo4j_cpu/neo4j_cpu/runtime/run
+Starting Neo4j.
+2026-11-20 18:45:21.940+0000 INFO  Logging config in use: Embedded default config 'default-user-logs.xml'
+2026-11-20 18:45:21.948+0000 INFO  Starting...
+2026-11-20 18:45:22.340+0000 INFO  This instance is ServerId{e10b992d} (e10b992d-0bf1-4975-9045-b9d4085108b5)
+2026-11-20 18:45:24.291+0000 INFO  Anonymous Usage Data is being sent to Neo4j, see https://neo4j.com/docs/usage-data/
+2026-11-20 18:45:24.690+0000 INFO  Bolt enabled on localhost:37083.
+2026-11-20 18:45:24.697+0000 INFO  Fleet discovery broadcasts have been enabled for 1 network: <ip>
+2026-11-20 18:45:24.698+0000 INFO  id: D87DED76819A9A36D852F837E0378CC8A63CA48A2AF3EAA9459C08795BB04667
+2026-11-20 18:45:24.698+0000 INFO  name: system
+2026-11-20 18:45:24.698+0000 INFO  creationDate: 2026-11-20T18:45:23.4Z
+2026-11-20 18:45:24.698+0000 INFO  Started.
+2026-11-20 18:45:25.292+0000 INFO  This server has built-in support for online monitoring through Fleet Manager. Visit https://console.neo4j.io to get started!
+2026-11-20 18:45:27.435+0000 INFO  Neo4j Server shutdown initiated by request
+2026-11-20 18:45:27.436+0000 INFO  Stopping...
+2026-11-20 18:45:37.796+0000 INFO  Stopped.

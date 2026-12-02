@@ -1,0 +1,55 @@
+{
+    "name": "papers100M_nocache_memtuned",
+    "database_name": "neo4j",
+    "node_label": "Paper",
+    "edge_type": "CITES",
+    "feature_property": "feature_vector",
+    "feature_property_type": "byte[]",
+    "target_property": "subject",
+    "nodeid_property": "id",
+    "split_property_name": "split",
+    "split_property_type": "str",
+    "feature_dim": 128,
+    "nbr_classes": 172,
+    "default_hidden_dim1": 256,
+    "default_hidden_dim2": 256,
+    "lr": 0.001,
+    "batch_size": 1024,
+    "max_epochs": 1,
+    "max_train_seconds": 8400,
+    "patience": 50,
+    "min_delta": 0.0,
+    "shuffle": false,
+    "initialise_weights": true,
+    "drop_last": true,
+    "eval_batch_size": 256,
+    "profile": false,
+    "logg_cpu_utilization": true,
+    "cpu_burst_batches": 3,
+    "max_training_size": 125952,
+    "max_validation_size": 256,
+    "max_test_size": 256,
+    "nbr_runs": 1,
+    "snapshot_path": "benchmark_runs/papers100M_nocache_memtuned_best.pt",
+    "run_test_after_training": false,
+    "dataset": "papers100M_nocache_memtuned",
+    "implementation": "tuned_java_gpu",
+    "feature_store": "Neo4jNoCacheFS",
+    "graph_store": "Neo4jSingleGS",
+    "sampler": {
+        "name": "Neo4jJavaNeighborSampler",
+        "num_neighbors": [
+            10,
+            15,
+            20
+        ],
+        "extra_kwargs": {
+            "random_seed": 42
+        }
+    },
+    "model": {
+        "class": "GraphSAGE",
+        "dropout": 0.2,
+        "seed": 42
+    }
+}

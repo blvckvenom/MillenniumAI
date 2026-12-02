@@ -1,0 +1,33 @@
+[seeded_run] seed=7 -> <data>/graphdata/entornos/dgl-diskgnn-20261128/DiskGNN/examples/batched_packing.py --dataset cora --fanout 5,10 --batchsize 64 --feat-cache-size 1.365e6 --store-path <data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/Cora/seed-007/DiskGNN/store --ratio 1.0 --blowup -1 --log <data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/Cora/seed-007/DiskGNN/logs/csv/pack.csv
+<data>/graphdata/entornos/dgl-diskgnn-20261128/DiskGNN/examples/batched_packing.py:159: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  node_counts = torch.load(f"{subg_dir}/node_counts.pt").cpu()
+<data>/graphdata/entornos/dgl-diskgnn-20261128/DiskGNN/examples/batched_packing.py:160: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  sorted_idx = torch.load(f"{subg_dir}/meta_node_popularity.pt").cpu()
+<data>/graphdata/entornos/dgl-diskgnn-20261128/pytorch2/lib/python3.11/site-packages/offgs/dataset.py:39: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  return torch.load(self.split_idx_path)
+Namespace(device=0, dataset='cora', batchsize=64, fanout='5,10', store_path='<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/Cora/seed-007/DiskGNN/store', feat_cache_size=1365000.0, ratio=1.0, blowup=-1.0, log='<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/Cora/seed-007/DiskGNN/logs/csv/pack.csv')
+Memory Occupation: 0.5403709411621094 GB
+#Cached Entries: 238 / 2708 Ratio: 0.0878877400295421 Access Cache Ratio: 0.3344571813890762
+Search Time: 0.000 s
+Segment Size: 3, Disk Cache Num: 0
+Num Segments: 1, Segment Size: 3
+  0%|                                                                         | 0/1 [00:00<?, ?it/s]<data>/graphdata/entornos/dgl-diskgnn-20261128/DiskGNN/examples/batched_packing.py:232: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  input_nodes_list.append(torch.load(f"{subg_dir}/in-nid-{bid}.pt"))
+100%|█████████████████████████████████████████████████████████████████| 1/1 [00:00<00:00, 27.90it/s]
+  0%|                                                                         | 0/1 [00:00<?, ?it/s]100%|███████████████████████████████████████████████████████████████| 1/1 [00:00<00:00, 1901.32it/s]
+partition 0 done, sliced feature num: 148
+  0%|                                                                         | 0/1 [00:00<?, ?it/s]100%|███████████████████████████████████████████████████████████████| 1/1 [00:00<00:00, 4052.47it/s]
+partition 1 done, sliced feature num: 254
+  0%|                                                                         | 0/1 [00:00<?, ?it/s]100%|███████████████████████████████████████████████████████████████| 1/1 [00:00<00:00, 4378.19it/s]
+partition 2 done, sliced feature num: 349
+  0%|                                                                         | 0/1 [00:00<?, ?it/s]100%|███████████████████████████████████████████████████████████████| 1/1 [00:00<00:00, 4401.16it/s]
+partition 3 done, sliced feature num: 441
+  0%|                                                                         | 0/1 [00:00<?, ?it/s]100%|███████████████████████████████████████████████████████████████| 1/1 [00:00<00:00, 4076.10it/s]
+partition 4 done, sliced feature num: 543
+  0%|                                                                         | 0/1 [00:00<?, ?it/s]100%|███████████████████████████████████████████████████████████████| 1/1 [00:00<00:00, 3050.40it/s]
+partition 5 done, sliced feature num: 678
+  0%|                                                                         | 0/1 [00:00<?, ?it/s]100%|███████████████████████████████████████████████████████████████| 1/1 [00:00<00:00, 2560.63it/s]
+partition 6 done, sliced feature num: 869
+  0%|                                                                         | 0/1 [00:00<?, ?it/s]100%|███████████████████████████████████████████████████████████████| 1/1 [00:00<00:00, 3560.53it/s]
+partition 7 done, sliced feature num: 987
+end of feature packingInit Cache Time: 0.188	Cal Counts Time: 0.000	Build Disk Cache Time: 0.000	Build Bipartite Graph Time: 0.000	Cal MinHash Time: 0.000	Reorder Time: 0.000	Load Disk Cache Time: 0.000	Save Disk Cache Time: 0.000	Cal Cold Nodes Time: 0.034	Load Packed Feats Time: 0.001	Save Meta Data Time: 0.001	Save Packed Feats Time: 0.002	Total Time: 0.253

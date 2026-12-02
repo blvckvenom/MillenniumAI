@@ -1,0 +1,97 @@
+Training device: cuda
+Val accuracy: 0.14
+Epoch 0 | Training snapshot saved at <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/runs/seed-701/neo4j_java_udp/trainer/best_validation.pt
+Test accuracy: 0.14
+Epoch 1 | Val accuracy: 0.17
+Epoch 1 | Training snapshot saved at <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/runs/seed-701/neo4j_java_udp/trainer/best_validation.pt
+Epoch 1 | Test accuracy: 0.17
+Epoch 2 | Val accuracy: 0.18
+Epoch 2 | Training snapshot saved at <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/runs/seed-701/neo4j_java_udp/trainer/best_validation.pt
+Epoch 2 | Test accuracy: 0.16
+Epoch 3 | Val accuracy: 0.24
+Epoch 3 | Training snapshot saved at <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/runs/seed-701/neo4j_java_udp/trainer/best_validation.pt
+Epoch 3 | Test accuracy: 0.24
+Epoch 4 | Val accuracy: 0.48
+Epoch 4 | Training snapshot saved at <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/runs/seed-701/neo4j_java_udp/trainer/best_validation.pt
+Epoch 4 | Test accuracy: 0.47
+Epoch 5 | Val accuracy: 0.63
+Epoch 5 | Training snapshot saved at <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/runs/seed-701/neo4j_java_udp/trainer/best_validation.pt
+Epoch 5 | Test accuracy: 0.61
+Epoch 6 | Val accuracy: 0.67
+Epoch 6 | Training snapshot saved at <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/runs/seed-701/neo4j_java_udp/trainer/best_validation.pt
+Epoch 6 | Test accuracy: 0.67
+Epoch 7 | Val accuracy: 0.66
+Epoch 8 | Val accuracy: 0.66
+Epoch 9 | Val accuracy: 0.67
+Epoch 10 | Val accuracy: 0.68
+Epoch 10 | Training snapshot saved at <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/runs/seed-701/neo4j_java_udp/trainer/best_validation.pt
+Epoch 10 | Test accuracy: 0.70
+Epoch 11 | Val accuracy: 0.69
+Epoch 11 | Training snapshot saved at <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/runs/seed-701/neo4j_java_udp/trainer/best_validation.pt
+Epoch 11 | Test accuracy: 0.69
+Epoch 12 | Val accuracy: 0.69
+Epoch 13 | Val accuracy: 0.70
+Epoch 13 | Training snapshot saved at <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/runs/seed-701/neo4j_java_udp/trainer/best_validation.pt
+Epoch 13 | Test accuracy: 0.72
+Epoch 14 | Val accuracy: 0.71
+Epoch 14 | Training snapshot saved at <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/runs/seed-701/neo4j_java_udp/trainer/best_validation.pt
+Epoch 14 | Test accuracy: 0.73
+Epoch 15 | Val accuracy: 0.71
+Epoch 15 | Training snapshot saved at <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/runs/seed-701/neo4j_java_udp/trainer/best_validation.pt
+Epoch 15 | Test accuracy: 0.73
+Epoch 16 | Val accuracy: 0.72
+Epoch 16 | Training snapshot saved at <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/runs/seed-701/neo4j_java_udp/trainer/best_validation.pt
+Epoch 16 | Test accuracy: 0.75
+Epoch 17 | Val accuracy: 0.72
+Epoch 17 | Training snapshot saved at <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/runs/seed-701/neo4j_java_udp/trainer/best_validation.pt
+Epoch 17 | Test accuracy: 0.75
+Epoch 18 | Val accuracy: 0.73
+Epoch 18 | Training snapshot saved at <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/runs/seed-701/neo4j_java_udp/trainer/best_validation.pt
+Epoch 18 | Test accuracy: 0.76
+Epoch 19 | Val accuracy: 0.73
+Epoch 19 | Training snapshot saved at <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/runs/seed-701/neo4j_java_udp/trainer/best_validation.pt
+Epoch 19 | Test accuracy: 0.76
+Epoch 20 | Val accuracy: 0.74
+Epoch 20 | Training snapshot saved at <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/runs/seed-701/neo4j_java_udp/trainer/best_validation.pt
+Epoch 20 | Test accuracy: 0.77
+Epoch 21 | Val accuracy: 0.73
+Epoch 22 | Val accuracy: 0.74
+Epoch 23 | Val accuracy: 0.75
+Epoch 23 | Training snapshot saved at <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/runs/seed-701/neo4j_java_udp/trainer/best_validation.pt
+Epoch 23 | Test accuracy: 0.76
+Epoch 24 | Val accuracy: 0.75
+Epoch 25 | Val accuracy: 0.75
+Epoch 26 | Val accuracy: 0.75
+Epoch 26 | Training snapshot saved at <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/runs/seed-701/neo4j_java_udp/trainer/best_validation.pt
+Epoch 26 | Test accuracy: 0.77
+Epoch 27 | Val accuracy: 0.75
+Epoch 28 | Val accuracy: 0.75
+Epoch 28 | Training snapshot saved at <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/runs/seed-701/neo4j_java_udp/trainer/best_validation.pt
+Epoch 28 | Test accuracy: 0.76
+Epoch 29 | Val accuracy: 0.75
+Epoch 30 | Val accuracy: 0.75
+Epoch 31 | Val accuracy: 0.75
+Epoch 32 | Val accuracy: 0.75
+Epoch 33 | Val accuracy: 0.75
+Epoch 33 | Training snapshot saved at <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/runs/seed-701/neo4j_java_udp/trainer/best_validation.pt
+Epoch 33 | Test accuracy: 0.77
+Epoch 34 | Val accuracy: 0.75
+Epoch 35 | Val accuracy: 0.75
+Epoch 36 | Val accuracy: 0.75
+Epoch 37 | Val accuracy: 0.76
+Epoch 37 | Training snapshot saved at <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/runs/seed-701/neo4j_java_udp/trainer/best_validation.pt
+Epoch 37 | Test accuracy: 0.77
+Epoch 38 | Val accuracy: 0.76
+Epoch 39 | Val accuracy: 0.76
+Epoch 40 | Val accuracy: 0.76
+Epoch 41 | Val accuracy: 0.76
+Epoch 42 | Val accuracy: 0.76
+Epoch 43 | Val accuracy: 0.76
+Epoch 44 | Val accuracy: 0.76
+Epoch 45 | Val accuracy: 0.76
+Epoch 46 | Val accuracy: 0.76
+Epoch 47 | Val accuracy: 0.76
+Epoch 48 | Val accuracy: 0.76
+Epoch 49 | Val accuracy: 0.76
+Training duration: 15.25s
+Test accuracy: 0.77

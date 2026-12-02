@@ -1,0 +1,24 @@
+{
+  "seed": 503,
+  "mode": "millenniumai",
+  "epochs": 50,
+  "updates_expected": 35550,
+  "run": "runs/seed-503/millenniumai",
+  "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-503/millenniumai/evaluation.json",
+  "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+  "purpose": [
+    "accuracy",
+    "timing"
+  ],
+  "initial_seed": 503,
+  "training_order_seed": 503,
+  "neighbor_seed": 503,
+  "ordinal": 16,
+  "total": 30,
+  "status": "PASS",
+  "contaminated": false,
+  "reason": null,
+  "exit_code": 0,
+  "guarded_process_wall_s": 67.45366376824677,
+  "finished_utc": "2026-11-21T11:19:49.736059+00:00"
+}

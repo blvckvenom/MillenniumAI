@@ -1,0 +1,1 @@
+{"best_epoch": 8, "best_validation": 0.782, "test_at_best_validation": 0.794, "training_s": 0.72381485, "end_to_end_s": 8.474890934303403, "system": "MillenniumAI", "dataset": "Cora", "seed": 42, "epochs": 50}

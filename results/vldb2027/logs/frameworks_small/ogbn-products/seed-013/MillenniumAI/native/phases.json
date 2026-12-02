@@ -1,0 +1,123 @@
+{
+  "import_wall_s": 51.91868000663817,
+  "stages": {
+    "P": {
+      "wall_s": 26.9497381625697,
+      "query_wall_s": [
+        24.338913924060762
+      ],
+      "metrics": {
+        "graphName": "brazo_proyeccion",
+        "nodeCount": "2449029",
+        "relationshipCount": "61859140",
+        "projectMillis": "24304",
+        "featureDim": "100",
+        "numClasses": "47",
+        "topologySnapshotBytes": "514464912"
+      }
+    },
+    "S": {
+      "wall_s": 20.347591299563646,
+      "query_wall_s": [
+        18.503000346943736
+      ],
+      "metrics": {
+        "sampleName": "brazo_muestra",
+        "projectionName": "brazo_proyeccion",
+        "totalBatches": "4785",
+        "trainBatches": "385",
+        "validationBatches": "77",
+        "testBatches": "4323",
+        "uniqueNodes": "2449029",
+        "storagePath": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/ogbn-products/seed-013/MillenniumAI/native/db/samples/brazo_muestra",
+        "computeMillis": "18162",
+        "phase0Triggered": "false",
+        "phase0Succeeded": "false",
+        "phase0WalksDone": "0",
+        "phase0LookupsDone": "0",
+        "phase0Millis": "0",
+        "numWorkersUsed": "16",
+        "sampleContentFp": "b29b42442f0d8a3e",
+        "samplingBackend": "GPU_VRAM_COPY",
+        "samplingDirections": "FORWARD_ONLY",
+        "samplingPlanReason": "GPU: CSR fits VRAM device-resident (514464848 + headroom 805306368 <= raw_free_vram 16357982208), directions=FORWARD_ONLY",
+        "symmetricUsed": "true",
+        "symmetricBuiltOk": "true",
+        "symmetricMs": "337",
+        "symmetricRamBytes": "19592240",
+        "directionalRamFreedBytes": "0",
+        "rssPeakBeforeFreeBytes": "1307713536",
+        "rssPeakAfterFreeBytes": "1654890496",
+        "rssCurrentEndBytes": "1637740544"
+      }
+    },
+    "F": {
+      "wall_s": 70.32999302819371,
+      "query_wall_s": [
+        68.3002052474767
+      ],
+      "metrics": {
+        "sampleName": "brazo_muestra",
+        "featureName": "node_features",
+        "l1Nodes": "2449029",
+        "l2Nodes": "0",
+        "l3Nodes": "0",
+        "l4Nodes": "0",
+        "gpuAvailable": "true",
+        "buildTimeMs": "67994",
+        "slimMb": "0",
+        "reorderedMb": "934",
+        "gpuCacheMb": "952",
+        "cpuCacheMb": "0",
+        "totalDiskMb": "1887",
+        "overBudget": "false",
+        "addrTablesMb": "824",
+        "addrTablesBuiltOk": "true",
+        "blocksMb": "946",
+        "blocksBuiltOk": "true",
+        "packedFullMb": "0"
+      }
+    },
+    "T": {
+      "wall_s": 68.21135277021676,
+      "query_wall_s": [
+        66.00156332459301
+      ],
+      "metrics": {
+        "modelName": "graphsage",
+        "ranEpochs": "50",
+        "didConverge": "false",
+        "bestValAccuracy": "9.0430534E-1",
+        "testAccuracy": "7.6342726E-1",
+        "testAccuracyAtBestVal": "7.6118517E-1",
+        "bestValEpoch": "40",
+        "trainSeconds": "6.1258602E1",
+        "assembleSeconds": "2.9093328E0",
+        "forwardSeconds": "3.0851116E0",
+        "backwardSeconds": "8.6201725E0",
+        "l1HitRatio": "1.0E0",
+        "l2HitRatio": "0.0E0",
+        "l3Reads": "0",
+        "l4Reads": "0",
+        "l3BytesDisk": "0",
+        "l4BytesDisk": "0",
+        "totalBytesDisk": "0",
+        "l3ReadAmplification": "0.0E0",
+        "nodesWritten": "0",
+        "nodesInferred": "0",
+        "inferenceMillis": "0.0E0",
+        "writeMillis": "0.0E0",
+        "bestCheckpointPath": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/ogbn-products/seed-013/MillenniumAI/native/db/projections/brazo_proyeccion/gnn_output/brazo_k_t01/checkpoints/best_model",
+        "finalCheckpointPath": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/ogbn-products/seed-013/MillenniumAI/native/db/projections/brazo_proyeccion/gnn_output/brazo_k_t01/checkpoints/final_model",
+        "resumedFromEpoch": "0",
+        "effectivePrefetchWorkers": "8",
+        "peakVramMb": "1139",
+        "recommendedL1CacheMb": "14346",
+        "useAddrTablesEffective": "true",
+        "addrTableLoadUs": "2.8070129870129787E1",
+        "writeCoverage": ""
+      }
+    }
+  },
+  "end_to_end_s": 237.7580563388765
+}

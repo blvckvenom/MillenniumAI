@@ -1,0 +1,44 @@
+{
+  "before": {
+    "peak_bytes": 524288,
+    "limit_bytes": 25769803776,
+    "events": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0,
+      "sock_throttled": 0
+    },
+    "swap_limit": "0",
+    "swap_current_bytes": 0,
+    "swap_peak_bytes": 0,
+    "host_swap_total_bytes": 8589930496,
+    "swap_limits": {
+      "/sys/fs/cgroup/pvldbbench.slice/pvldb-reserved-3a695721566f422e.service": "0",
+      "/sys/fs/cgroup/pvldbbench.slice": "max"
+    }
+  },
+  "after": {
+    "peak_bytes": 1373220864,
+    "limit_bytes": 25769803776,
+    "events": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0,
+      "sock_throttled": 0
+    },
+    "swap_limit": "0",
+    "swap_current_bytes": 0,
+    "swap_peak_bytes": 0,
+    "host_swap_total_bytes": 8589930496,
+    "swap_limits": {
+      "/sys/fs/cgroup/pvldbbench.slice/pvldb-reserved-3a695721566f422e.service": "0",
+      "/sys/fs/cgroup/pvldbbench.slice": "max"
+    }
+  }
+}

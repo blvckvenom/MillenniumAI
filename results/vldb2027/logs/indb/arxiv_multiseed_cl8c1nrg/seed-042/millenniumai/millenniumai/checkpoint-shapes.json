@@ -1,0 +1,23 @@
+{
+  "conv_0.weight": [
+    64,
+    128
+  ],
+  "conv_0.bias": [
+    64
+  ],
+  "conv_1.weight": [
+    64,
+    256
+  ],
+  "conv_1.bias": [
+    64
+  ],
+  "classifier.weight": [
+    40,
+    64
+  ],
+  "classifier.bias": [
+    40
+  ]
+}

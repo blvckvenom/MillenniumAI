@@ -1,0 +1,20 @@
+{
+  "cpu_pct_mean_one_core": 101.68421528656127,
+  "cpu_pct_peak_interval_one_core": 599.594103799149,
+  "cpu_observed_s": 49.82739932369441,
+  "cpu_sample_intervals": 497,
+  "rss_sum_peak_sample_bytes": 3323731968,
+  "rss_samples": 498,
+  "vram_compute_peak_sample_mib": 506,
+  "vram_samples": 63,
+  "gpu_sm_mean_pct": 7.733333333333333,
+  "gpu_sm_peak_sample_pct": 10,
+  "gpu_sm_samples": 15,
+  "nominal_cpu_interval_s": 0.1,
+  "nominal_vram_interval_s": 0.25,
+  "nominal_sm_interval_s": 1,
+  "scope": "Owned cgroup including database, trainer and harness. Excludes external guard. GPU SM when available and exactly one attributable compute PID; only reported samples enter mean. Peaks are sampled. Summed RSS may count shared pages more than once.",
+  "errors": [
+    "CPU/RSS: [Errno 2] No such file or directory: '/sys/fs/cgroup/user.slice/user-<uid>.slice/user@<uid>.service/app.slice/pvldb-cora-seed-8e75e2d183d84c72.service/cpu.stat'"
+  ]
+}

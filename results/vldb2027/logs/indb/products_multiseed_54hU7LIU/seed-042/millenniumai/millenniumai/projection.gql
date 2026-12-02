@@ -1,0 +1,1 @@
+CALL graph_project('products_pvldb','Product','CO_PURCHASED',{orientation:'NATURAL',includeFeatures:'node_features',labelProperty:'label',splitProperty:'split',buildTopologySnapshot:true}) YIELD nodeCount,relationshipCount,featureDim,numClasses,projectMillis RETURN *

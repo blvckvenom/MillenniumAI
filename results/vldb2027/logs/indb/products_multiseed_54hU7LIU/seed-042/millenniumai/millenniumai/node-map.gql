@@ -1,0 +1,1 @@
+MATCH (n:Product) RETURN n AS oid,n.canonical_id AS cid,n.label AS lbl,n.split AS spl

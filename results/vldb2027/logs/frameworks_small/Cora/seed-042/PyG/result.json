@@ -1,0 +1,1 @@
+{"best_epoch": 2, "best_validation": 0.784, "test_at_best_validation": 0.799, "load_s": 0.014, "training_s": 1.997, "end_to_end_s": 2.011, "system": "PyG", "dataset": "Cora", "seed": 42, "epochs": 50}

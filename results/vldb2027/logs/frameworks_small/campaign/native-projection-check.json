@@ -1,0 +1,23 @@
+{
+  "Cora": {
+    "archived": "5429",
+    "prepared": [
+      5429
+    ],
+    "status": "PASS"
+  },
+  "ogbn-arxiv": {
+    "archived": "1166243",
+    "prepared": [
+      1166243
+    ],
+    "status": "PASS"
+  },
+  "ogbn-products": {
+    "archived": "61859140",
+    "prepared": [
+      61859140
+    ],
+    "status": "PASS"
+  }
+}

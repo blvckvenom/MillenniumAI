@@ -1,0 +1,3 @@
+{"phase": "train-spawn", "argv": ["<home>/neo4j-university/neo4j/bin/neo4j", "console"], "wall_s": 0.00036806799471378326, "pid": 566756}
+{"phase": "train-ready", "argv": ["<home>/neo4j-university/neo4j/bin/neo4j", "console"], "wall_s": 3.3684913609176874}
+{"phase": "training", "argv": ["<home>/neo4j-mpgnn-thesis/.venv/bin/python", "-B", "<data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first-recovery/runs/seed-042/neo4j_gpu/scripts/launch_neo.py", "gpu", "<data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first-recovery/runs/seed-042/neo4j_gpu/neo4j_gpu/trainer"], "wall_s": 94468.96529828291, "exit_code": 0}

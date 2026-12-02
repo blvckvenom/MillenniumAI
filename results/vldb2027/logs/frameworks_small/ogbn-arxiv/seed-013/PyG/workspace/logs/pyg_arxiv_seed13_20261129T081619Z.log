@@ -1,0 +1,81 @@
+=== run_pyg.py ===
+command: <data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/ogbn-arxiv/seed-013/PyG/workspace/scripts/run_pyg.py --dataset arxiv --seed 13 --epochs-override 50 --out <data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/ogbn-arxiv/seed-013/PyG/framework.csv
+dataset=arxiv seed=13 epochs=50 epochs_override=50
+config: {"ogb_name": "ogbn-arxiv", "hidden": 256, "fanout": [15, 10], "batch_size": 1024, "lr": 0.01, "dropout": 0.5, "epochs": 30}
+commit=unknown
+start_utc=2026-11-29T08:16:19.015685+00:00
+device=cuda
+<data>/graphdata/entornos/dgl-diskgnn-20261128/pytorch2/lib/python3.11/site-packages/ogb/nodeproppred/dataset_pyg.py:91: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at /pytorch/torch/csrc/utils/tensor_numpy.cpp:203.)
+  train_idx = torch.from_numpy(pd.read_csv(osp.join(path, 'train.csv.gz'), compression='gzip', header = None).values.T[0]).to(torch.long)
+num_features=128 num_classes=40 train=90941 val=29799 test=48603
+  test@best_val(epoch 1)=0.6454
+epoch=1 avg_loss=1.6377 val_acc=0.6497 seconds=2.27
+  test@best_val(epoch 2)=0.6647
+epoch=2 avg_loss=1.2241 val_acc=0.6703 seconds=1.83
+  test@best_val(epoch 3)=0.6700
+epoch=3 avg_loss=1.1624 val_acc=0.6781 seconds=1.80
+epoch=4 avg_loss=1.1348 val_acc=0.6718 seconds=1.30
+  test@best_val(epoch 5)=0.6688
+epoch=5 avg_loss=1.1007 val_acc=0.6827 seconds=1.84
+  test@best_val(epoch 6)=0.6835
+epoch=6 avg_loss=1.0896 val_acc=0.6887 seconds=1.86
+epoch=7 avg_loss=1.0741 val_acc=0.6872 seconds=1.28
+  test@best_val(epoch 8)=0.6813
+epoch=8 avg_loss=1.0708 val_acc=0.6888 seconds=1.83
+  test@best_val(epoch 9)=0.6866
+epoch=9 avg_loss=1.0549 val_acc=0.6924 seconds=1.85
+epoch=10 avg_loss=1.0440 val_acc=0.6862 seconds=1.28
+epoch=11 avg_loss=1.0377 val_acc=0.6877 seconds=1.30
+  test@best_val(epoch 12)=0.6893
+epoch=12 avg_loss=1.0276 val_acc=0.6959 seconds=1.86
+epoch=13 avg_loss=1.0226 val_acc=0.6923 seconds=1.32
+epoch=14 avg_loss=1.0175 val_acc=0.6911 seconds=1.28
+  test@best_val(epoch 15)=0.6916
+epoch=15 avg_loss=1.0055 val_acc=0.6993 seconds=1.83
+epoch=16 avg_loss=1.0032 val_acc=0.6973 seconds=1.30
+  test@best_val(epoch 17)=0.6879
+epoch=17 avg_loss=0.9919 val_acc=0.7009 seconds=1.82
+  test@best_val(epoch 18)=0.6915
+epoch=18 avg_loss=0.9891 val_acc=0.7019 seconds=1.85
+epoch=19 avg_loss=0.9833 val_acc=0.7006 seconds=1.30
+epoch=20 avg_loss=0.9739 val_acc=0.7013 seconds=1.34
+epoch=21 avg_loss=0.9721 val_acc=0.7014 seconds=1.31
+epoch=22 avg_loss=0.9631 val_acc=0.7014 seconds=1.30
+  test@best_val(epoch 23)=0.6911
+epoch=23 avg_loss=0.9601 val_acc=0.7025 seconds=1.86
+epoch=24 avg_loss=0.9547 val_acc=0.7024 seconds=1.31
+  test@best_val(epoch 25)=0.6956
+epoch=25 avg_loss=0.9511 val_acc=0.7027 seconds=1.82
+  test@best_val(epoch 26)=0.6901
+epoch=26 avg_loss=0.9462 val_acc=0.7053 seconds=1.83
+  test@best_val(epoch 27)=0.6966
+epoch=27 avg_loss=0.9429 val_acc=0.7057 seconds=1.85
+  test@best_val(epoch 28)=0.6982
+epoch=28 avg_loss=0.9310 val_acc=0.7070 seconds=1.84
+epoch=29 avg_loss=0.9306 val_acc=0.7023 seconds=1.31
+epoch=30 avg_loss=0.9289 val_acc=0.7052 seconds=1.30
+epoch=31 avg_loss=0.9245 val_acc=0.7049 seconds=1.31
+epoch=32 avg_loss=0.9175 val_acc=0.7041 seconds=1.32
+epoch=33 avg_loss=0.9136 val_acc=0.7034 seconds=1.32
+  test@best_val(epoch 34)=0.7044
+epoch=34 avg_loss=0.9080 val_acc=0.7100 seconds=1.85
+epoch=35 avg_loss=0.9075 val_acc=0.7074 seconds=1.29
+epoch=36 avg_loss=0.8992 val_acc=0.7075 seconds=1.30
+epoch=37 avg_loss=0.8984 val_acc=0.7052 seconds=1.31
+epoch=38 avg_loss=0.9000 val_acc=0.7068 seconds=1.29
+epoch=39 avg_loss=0.8917 val_acc=0.7098 seconds=1.29
+epoch=40 avg_loss=0.8912 val_acc=0.7079 seconds=1.30
+epoch=41 avg_loss=0.8888 val_acc=0.7092 seconds=1.30
+epoch=42 avg_loss=0.8853 val_acc=0.7091 seconds=1.31
+epoch=43 avg_loss=0.8866 val_acc=0.7073 seconds=1.31
+epoch=44 avg_loss=0.8825 val_acc=0.7081 seconds=1.30
+epoch=45 avg_loss=0.8813 val_acc=0.7086 seconds=1.31
+epoch=46 avg_loss=0.8817 val_acc=0.7092 seconds=1.27
+epoch=47 avg_loss=0.8800 val_acc=0.7095 seconds=1.28
+epoch=48 avg_loss=0.8782 val_acc=0.7082 seconds=1.31
+epoch=49 avg_loss=0.8784 val_acc=0.7089 seconds=1.31
+epoch=50 avg_loss=0.8806 val_acc=0.7089 seconds=1.28
+best_val_epoch=34 best_val_acc=0.7100 test_acc_best_val=0.7044 final_test_acc=0.6990
+peak_ram_mb=1781.1 peak_vram_mb=1292.0 (nvidia_smi=1292.0 torch_reserved=1016.0)
+end_utc=2026-11-29T08:17:34.843323+00:00
+wrote row to <data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/ogbn-arxiv/seed-013/PyG/framework.csv

@@ -1,0 +1,21 @@
+{
+  "mode": "neo4j_java_udp",
+  "dataset": "cora",
+  "seed": 101,
+  "epochs": 50,
+  "sizes": [
+    30,
+    30,
+    30,
+    30,
+    20
+  ],
+  "model_parameters": 34795,
+  "snapshot_source": "<data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-042/neo4j_gpu/neo4j_gpu/runtime/data",
+  "snapshot": "<data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/cora/neo4j-data",
+  "canonical": "<data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/dataset/canonical",
+  "splits_sha256": "9ffe59018ec3be12157db9a8ab88084d81992e7ebeb06e3b4e2c611a5e0629a0",
+  "seed_plan_sha256": "9ceb1d0d113801c1a490257b03ca228fef539d74c7e4ab08ce22016cfa7b0f50",
+  "evaluation": "<data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-101/millenniumai/evaluation.json",
+  "evaluation_sha256": "629aeaa300c92c61f9efb81d944f79d324b958b6498dd77eecdec6d8b73b6d19"
+}

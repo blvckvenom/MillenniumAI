@@ -1,0 +1,1 @@
+CALL gnn_materialize_batches('cora_native_50epochs','node_features',{reorder:1,numHashes:2,force:0}) YIELD totalBatches,totalTimeMs RETURN *

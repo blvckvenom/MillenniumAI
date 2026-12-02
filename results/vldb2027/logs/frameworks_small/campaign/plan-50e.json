@@ -1,0 +1,1697 @@
+{
+  "epochs": 50,
+  "seeds": [
+    42,
+    7,
+    13
+  ],
+  "historical_sources": {
+    "<work>/mdb_5fcj/docs/research/2026-07-14-accuracy-small/scripts/run_pyg.py": "7cbec5203ac050f11ffc222ca3b98e2fdeebda04e1b2a829244ca6b90785e940",
+    "<work>/mdb_5fcj/docs/research/2026-07-14-accuracy-small/scripts/run_dgl.py": "af99b656370aafaae7158c949c26c27476e63533a9d053d901ebbdf891b3b914",
+    "<work>/mdb_5fcj/docs/research/2026-07-28-diskgnn-small/scripts/run_one.sh": "cee6f5d2f3c24a612d39717b362227b8a75676e8b67195be96c0b08753f7c0df",
+    "<work>/mdb_5fcj/docs/research/2026-07-28-diskgnn-small/scripts/seeded_run.py": "64502397d341828d0c742682aadf5d30d9d730b71304c4366afe687c9c8e701f",
+    "<work>/mdb_5fcj/docs/research/2026-07-28-diskgnn-small/scripts/prepare_cora.py": "a9cb2227e3db1977a8de03c06476ca1af6914bbf70df35d7b75276b77583ed45",
+    "<work>/mdb_5fcj/docs/research/2026-07-28-diskgnn-small/scripts/evaluate.py": "e6c9f09ebdfadacb964885fa54430563c5c0e493140e090514e178ea05172148"
+  },
+  "diskgnn_historical_sweep": {
+    "Cora": {
+      "n": 10,
+      "test_mean": 0.7969,
+      "test_sd": 0.0036347092196090643,
+      "pipeline_mean_s": 7.0571432506,
+      "original_epochs": [
+        100
+      ],
+      "duplicated_validation": true
+    },
+    "ogbn-arxiv": {
+      "n": 10,
+      "test_mean": 0.6952718,
+      "test_sd": 0.001576726693712863,
+      "pipeline_mean_s": 17.9848202764,
+      "original_epochs": [
+        30
+      ],
+      "duplicated_validation": true
+    },
+    "ogbn-products": {
+      "n": 3,
+      "test_mean": 0.7551206666666667,
+      "test_sd": 0.001506471484407609,
+      "pipeline_mean_s": 64.731973117,
+      "original_epochs": [
+        40
+      ],
+      "duplicated_validation": true
+    }
+  },
+  "runs": [
+    {
+      "system": "MillenniumAI",
+      "dataset": "Cora",
+      "seed": 42,
+      "profile": "cora",
+      "epochs": 50,
+      "original_epochs": 100,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "run": "runs/Cora/seed-042/MillenniumAI",
+      "native_stage_argv": [
+        [
+          "P",
+          "k_p01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "cora",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--crear",
+          "completo",
+          "--presupuesto",
+          "proyeccion,muestra:almacen,entreno",
+          "--disposicion",
+          "un_disco"
+        ],
+        [
+          "S",
+          "k_s01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "cora",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo",
+          "--semilla",
+          "42"
+        ],
+        [
+          "F",
+          "k_f01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "cora",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo"
+        ],
+        [
+          "T",
+          "k_t01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "cora",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo",
+          "--epocas",
+          "50",
+          "--config",
+          "lr:0.01",
+          "--config",
+          "dropout:0.5",
+          "--config",
+          "randomSeed:42",
+          "--limpiar"
+        ]
+      ]
+    },
+    {
+      "system": "PyG",
+      "dataset": "Cora",
+      "seed": 42,
+      "profile": "cora",
+      "epochs": 50,
+      "original_epochs": 100,
+      "batch_size": 64,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "fanout_nearest_first": [
+        10,
+        5
+      ],
+      "run": "runs/Cora/seed-042/PyG",
+      "argv": [
+        "<home>/miniconda3/envs/pytorch2/bin/python",
+        "run_pyg.py",
+        "--dataset",
+        "cora",
+        "--seed",
+        "42",
+        "--epochs-override",
+        "50",
+        "--out",
+        "framework.csv"
+      ],
+      "fanout_argument": [
+        10,
+        5
+      ]
+    },
+    {
+      "system": "DGL",
+      "dataset": "Cora",
+      "seed": 42,
+      "profile": "cora",
+      "epochs": 50,
+      "original_epochs": 100,
+      "batch_size": 64,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "fanout_nearest_first": [
+        10,
+        5
+      ],
+      "run": "runs/Cora/seed-042/DGL",
+      "argv": [
+        "<home>/miniconda3/envs/pytorch2/bin/python",
+        "run_dgl.py",
+        "--dataset",
+        "cora",
+        "--seed",
+        "42",
+        "--epochs-override",
+        "50",
+        "--out",
+        "framework.csv"
+      ],
+      "fanout_argument": [
+        5,
+        10
+      ]
+    },
+    {
+      "system": "DiskGNN",
+      "dataset": "Cora",
+      "seed": 42,
+      "profile": "cora",
+      "epochs": 50,
+      "original_epochs": 100,
+      "batch_size": 64,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "fanout_nearest_first": [
+        10,
+        5
+      ],
+      "run": "runs/Cora/seed-042/DiskGNN",
+      "argv": [
+        "/bin/bash",
+        "run_one.sh",
+        "cora",
+        "42",
+        "--cosine"
+      ],
+      "fanout_argument": [
+        5,
+        10
+      ]
+    },
+    {
+      "system": "MillenniumAI",
+      "dataset": "Cora",
+      "seed": 7,
+      "profile": "cora",
+      "epochs": 50,
+      "original_epochs": 100,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "run": "runs/Cora/seed-007/MillenniumAI",
+      "native_stage_argv": [
+        [
+          "P",
+          "k_p01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "cora",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--crear",
+          "completo",
+          "--presupuesto",
+          "proyeccion,muestra:almacen,entreno",
+          "--disposicion",
+          "un_disco"
+        ],
+        [
+          "S",
+          "k_s01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "cora",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo",
+          "--semilla",
+          "7"
+        ],
+        [
+          "F",
+          "k_f01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "cora",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo"
+        ],
+        [
+          "T",
+          "k_t01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "cora",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo",
+          "--epocas",
+          "50",
+          "--config",
+          "lr:0.01",
+          "--config",
+          "dropout:0.5",
+          "--config",
+          "randomSeed:7",
+          "--limpiar"
+        ]
+      ]
+    },
+    {
+      "system": "PyG",
+      "dataset": "Cora",
+      "seed": 7,
+      "profile": "cora",
+      "epochs": 50,
+      "original_epochs": 100,
+      "batch_size": 64,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "fanout_nearest_first": [
+        10,
+        5
+      ],
+      "run": "runs/Cora/seed-007/PyG",
+      "argv": [
+        "<home>/miniconda3/envs/pytorch2/bin/python",
+        "run_pyg.py",
+        "--dataset",
+        "cora",
+        "--seed",
+        "7",
+        "--epochs-override",
+        "50",
+        "--out",
+        "framework.csv"
+      ],
+      "fanout_argument": [
+        10,
+        5
+      ]
+    },
+    {
+      "system": "DGL",
+      "dataset": "Cora",
+      "seed": 7,
+      "profile": "cora",
+      "epochs": 50,
+      "original_epochs": 100,
+      "batch_size": 64,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "fanout_nearest_first": [
+        10,
+        5
+      ],
+      "run": "runs/Cora/seed-007/DGL",
+      "argv": [
+        "<home>/miniconda3/envs/pytorch2/bin/python",
+        "run_dgl.py",
+        "--dataset",
+        "cora",
+        "--seed",
+        "7",
+        "--epochs-override",
+        "50",
+        "--out",
+        "framework.csv"
+      ],
+      "fanout_argument": [
+        5,
+        10
+      ]
+    },
+    {
+      "system": "DiskGNN",
+      "dataset": "Cora",
+      "seed": 7,
+      "profile": "cora",
+      "epochs": 50,
+      "original_epochs": 100,
+      "batch_size": 64,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "fanout_nearest_first": [
+        10,
+        5
+      ],
+      "run": "runs/Cora/seed-007/DiskGNN",
+      "argv": [
+        "/bin/bash",
+        "run_one.sh",
+        "cora",
+        "7",
+        "--cosine"
+      ],
+      "fanout_argument": [
+        5,
+        10
+      ]
+    },
+    {
+      "system": "MillenniumAI",
+      "dataset": "Cora",
+      "seed": 13,
+      "profile": "cora",
+      "epochs": 50,
+      "original_epochs": 100,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "run": "runs/Cora/seed-013/MillenniumAI",
+      "native_stage_argv": [
+        [
+          "P",
+          "k_p01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "cora",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--crear",
+          "completo",
+          "--presupuesto",
+          "proyeccion,muestra:almacen,entreno",
+          "--disposicion",
+          "un_disco"
+        ],
+        [
+          "S",
+          "k_s01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "cora",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo",
+          "--semilla",
+          "13"
+        ],
+        [
+          "F",
+          "k_f01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "cora",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo"
+        ],
+        [
+          "T",
+          "k_t01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "cora",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo",
+          "--epocas",
+          "50",
+          "--config",
+          "lr:0.01",
+          "--config",
+          "dropout:0.5",
+          "--config",
+          "randomSeed:13",
+          "--limpiar"
+        ]
+      ]
+    },
+    {
+      "system": "PyG",
+      "dataset": "Cora",
+      "seed": 13,
+      "profile": "cora",
+      "epochs": 50,
+      "original_epochs": 100,
+      "batch_size": 64,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "fanout_nearest_first": [
+        10,
+        5
+      ],
+      "run": "runs/Cora/seed-013/PyG",
+      "argv": [
+        "<home>/miniconda3/envs/pytorch2/bin/python",
+        "run_pyg.py",
+        "--dataset",
+        "cora",
+        "--seed",
+        "13",
+        "--epochs-override",
+        "50",
+        "--out",
+        "framework.csv"
+      ],
+      "fanout_argument": [
+        10,
+        5
+      ]
+    },
+    {
+      "system": "DGL",
+      "dataset": "Cora",
+      "seed": 13,
+      "profile": "cora",
+      "epochs": 50,
+      "original_epochs": 100,
+      "batch_size": 64,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "fanout_nearest_first": [
+        10,
+        5
+      ],
+      "run": "runs/Cora/seed-013/DGL",
+      "argv": [
+        "<home>/miniconda3/envs/pytorch2/bin/python",
+        "run_dgl.py",
+        "--dataset",
+        "cora",
+        "--seed",
+        "13",
+        "--epochs-override",
+        "50",
+        "--out",
+        "framework.csv"
+      ],
+      "fanout_argument": [
+        5,
+        10
+      ]
+    },
+    {
+      "system": "DiskGNN",
+      "dataset": "Cora",
+      "seed": 13,
+      "profile": "cora",
+      "epochs": 50,
+      "original_epochs": 100,
+      "batch_size": 64,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "fanout_nearest_first": [
+        10,
+        5
+      ],
+      "run": "runs/Cora/seed-013/DiskGNN",
+      "argv": [
+        "/bin/bash",
+        "run_one.sh",
+        "cora",
+        "13",
+        "--cosine"
+      ],
+      "fanout_argument": [
+        5,
+        10
+      ]
+    },
+    {
+      "system": "MillenniumAI",
+      "dataset": "ogbn-arxiv",
+      "seed": 42,
+      "profile": "arxiv",
+      "epochs": 50,
+      "original_epochs": 30,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "run": "runs/ogbn-arxiv/seed-042/MillenniumAI",
+      "native_stage_argv": [
+        [
+          "P",
+          "k_p01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "arxiv",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--crear",
+          "completo",
+          "--presupuesto",
+          "proyeccion,muestra:almacen,entreno",
+          "--disposicion",
+          "un_disco"
+        ],
+        [
+          "S",
+          "k_s01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "arxiv",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo",
+          "--semilla",
+          "42",
+          "--config",
+          "batchSize:1024"
+        ],
+        [
+          "F",
+          "k_f01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "arxiv",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo"
+        ],
+        [
+          "T",
+          "k_t01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "arxiv",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo",
+          "--epocas",
+          "50",
+          "--config",
+          "lr:0.01",
+          "--config",
+          "dropout:0.5",
+          "--config",
+          "randomSeed:42",
+          "--limpiar"
+        ]
+      ],
+      "batch_size_override": 1024
+    },
+    {
+      "system": "PyG",
+      "dataset": "ogbn-arxiv",
+      "seed": 42,
+      "profile": "arxiv",
+      "epochs": 50,
+      "original_epochs": 30,
+      "batch_size": 1024,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "fanout_nearest_first": [
+        15,
+        10
+      ],
+      "run": "runs/ogbn-arxiv/seed-042/PyG",
+      "argv": [
+        "<home>/miniconda3/envs/pytorch2/bin/python",
+        "run_pyg.py",
+        "--dataset",
+        "arxiv",
+        "--seed",
+        "42",
+        "--epochs-override",
+        "50",
+        "--out",
+        "framework.csv"
+      ],
+      "fanout_argument": [
+        15,
+        10
+      ]
+    },
+    {
+      "system": "DGL",
+      "dataset": "ogbn-arxiv",
+      "seed": 42,
+      "profile": "arxiv",
+      "epochs": 50,
+      "original_epochs": 30,
+      "batch_size": 1024,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "fanout_nearest_first": [
+        15,
+        10
+      ],
+      "run": "runs/ogbn-arxiv/seed-042/DGL",
+      "argv": [
+        "<home>/miniconda3/envs/pytorch2/bin/python",
+        "run_dgl.py",
+        "--dataset",
+        "arxiv",
+        "--seed",
+        "42",
+        "--epochs-override",
+        "50",
+        "--out",
+        "framework.csv"
+      ],
+      "fanout_argument": [
+        10,
+        15
+      ]
+    },
+    {
+      "system": "DiskGNN",
+      "dataset": "ogbn-arxiv",
+      "seed": 42,
+      "profile": "arxiv",
+      "epochs": 50,
+      "original_epochs": 30,
+      "batch_size": 1024,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "fanout_nearest_first": [
+        15,
+        10
+      ],
+      "run": "runs/ogbn-arxiv/seed-042/DiskGNN",
+      "argv": [
+        "/bin/bash",
+        "run_one.sh",
+        "ogbn-arxiv",
+        "42",
+        "--cosine"
+      ],
+      "fanout_argument": [
+        10,
+        15
+      ]
+    },
+    {
+      "system": "MillenniumAI",
+      "dataset": "ogbn-arxiv",
+      "seed": 7,
+      "profile": "arxiv",
+      "epochs": 50,
+      "original_epochs": 30,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "run": "runs/ogbn-arxiv/seed-007/MillenniumAI",
+      "native_stage_argv": [
+        [
+          "P",
+          "k_p01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "arxiv",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--crear",
+          "completo",
+          "--presupuesto",
+          "proyeccion,muestra:almacen,entreno",
+          "--disposicion",
+          "un_disco"
+        ],
+        [
+          "S",
+          "k_s01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "arxiv",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo",
+          "--semilla",
+          "7",
+          "--config",
+          "batchSize:1024"
+        ],
+        [
+          "F",
+          "k_f01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "arxiv",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo"
+        ],
+        [
+          "T",
+          "k_t01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "arxiv",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo",
+          "--epocas",
+          "50",
+          "--config",
+          "lr:0.01",
+          "--config",
+          "dropout:0.5",
+          "--config",
+          "randomSeed:7",
+          "--limpiar"
+        ]
+      ],
+      "batch_size_override": 1024
+    },
+    {
+      "system": "PyG",
+      "dataset": "ogbn-arxiv",
+      "seed": 7,
+      "profile": "arxiv",
+      "epochs": 50,
+      "original_epochs": 30,
+      "batch_size": 1024,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "fanout_nearest_first": [
+        15,
+        10
+      ],
+      "run": "runs/ogbn-arxiv/seed-007/PyG",
+      "argv": [
+        "<home>/miniconda3/envs/pytorch2/bin/python",
+        "run_pyg.py",
+        "--dataset",
+        "arxiv",
+        "--seed",
+        "7",
+        "--epochs-override",
+        "50",
+        "--out",
+        "framework.csv"
+      ],
+      "fanout_argument": [
+        15,
+        10
+      ]
+    },
+    {
+      "system": "DGL",
+      "dataset": "ogbn-arxiv",
+      "seed": 7,
+      "profile": "arxiv",
+      "epochs": 50,
+      "original_epochs": 30,
+      "batch_size": 1024,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "fanout_nearest_first": [
+        15,
+        10
+      ],
+      "run": "runs/ogbn-arxiv/seed-007/DGL",
+      "argv": [
+        "<home>/miniconda3/envs/pytorch2/bin/python",
+        "run_dgl.py",
+        "--dataset",
+        "arxiv",
+        "--seed",
+        "7",
+        "--epochs-override",
+        "50",
+        "--out",
+        "framework.csv"
+      ],
+      "fanout_argument": [
+        10,
+        15
+      ]
+    },
+    {
+      "system": "DiskGNN",
+      "dataset": "ogbn-arxiv",
+      "seed": 7,
+      "profile": "arxiv",
+      "epochs": 50,
+      "original_epochs": 30,
+      "batch_size": 1024,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "fanout_nearest_first": [
+        15,
+        10
+      ],
+      "run": "runs/ogbn-arxiv/seed-007/DiskGNN",
+      "argv": [
+        "/bin/bash",
+        "run_one.sh",
+        "ogbn-arxiv",
+        "7",
+        "--cosine"
+      ],
+      "fanout_argument": [
+        10,
+        15
+      ]
+    },
+    {
+      "system": "MillenniumAI",
+      "dataset": "ogbn-arxiv",
+      "seed": 13,
+      "profile": "arxiv",
+      "epochs": 50,
+      "original_epochs": 30,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "run": "runs/ogbn-arxiv/seed-013/MillenniumAI",
+      "native_stage_argv": [
+        [
+          "P",
+          "k_p01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "arxiv",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--crear",
+          "completo",
+          "--presupuesto",
+          "proyeccion,muestra:almacen,entreno",
+          "--disposicion",
+          "un_disco"
+        ],
+        [
+          "S",
+          "k_s01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "arxiv",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo",
+          "--semilla",
+          "13",
+          "--config",
+          "batchSize:1024"
+        ],
+        [
+          "F",
+          "k_f01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "arxiv",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo"
+        ],
+        [
+          "T",
+          "k_t01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "arxiv",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo",
+          "--epocas",
+          "50",
+          "--config",
+          "lr:0.01",
+          "--config",
+          "dropout:0.5",
+          "--config",
+          "randomSeed:13",
+          "--limpiar"
+        ]
+      ],
+      "batch_size_override": 1024
+    },
+    {
+      "system": "PyG",
+      "dataset": "ogbn-arxiv",
+      "seed": 13,
+      "profile": "arxiv",
+      "epochs": 50,
+      "original_epochs": 30,
+      "batch_size": 1024,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "fanout_nearest_first": [
+        15,
+        10
+      ],
+      "run": "runs/ogbn-arxiv/seed-013/PyG",
+      "argv": [
+        "<home>/miniconda3/envs/pytorch2/bin/python",
+        "run_pyg.py",
+        "--dataset",
+        "arxiv",
+        "--seed",
+        "13",
+        "--epochs-override",
+        "50",
+        "--out",
+        "framework.csv"
+      ],
+      "fanout_argument": [
+        15,
+        10
+      ]
+    },
+    {
+      "system": "DGL",
+      "dataset": "ogbn-arxiv",
+      "seed": 13,
+      "profile": "arxiv",
+      "epochs": 50,
+      "original_epochs": 30,
+      "batch_size": 1024,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "fanout_nearest_first": [
+        15,
+        10
+      ],
+      "run": "runs/ogbn-arxiv/seed-013/DGL",
+      "argv": [
+        "<home>/miniconda3/envs/pytorch2/bin/python",
+        "run_dgl.py",
+        "--dataset",
+        "arxiv",
+        "--seed",
+        "13",
+        "--epochs-override",
+        "50",
+        "--out",
+        "framework.csv"
+      ],
+      "fanout_argument": [
+        10,
+        15
+      ]
+    },
+    {
+      "system": "DiskGNN",
+      "dataset": "ogbn-arxiv",
+      "seed": 13,
+      "profile": "arxiv",
+      "epochs": 50,
+      "original_epochs": 30,
+      "batch_size": 1024,
+      "lr": 0.01,
+      "dropout": 0.5,
+      "fanout_nearest_first": [
+        15,
+        10
+      ],
+      "run": "runs/ogbn-arxiv/seed-013/DiskGNN",
+      "argv": [
+        "/bin/bash",
+        "run_one.sh",
+        "ogbn-arxiv",
+        "13",
+        "--cosine"
+      ],
+      "fanout_argument": [
+        10,
+        15
+      ]
+    },
+    {
+      "system": "MillenniumAI",
+      "dataset": "ogbn-products",
+      "seed": 42,
+      "profile": "products",
+      "epochs": 50,
+      "original_epochs": 40,
+      "lr": 0.005,
+      "dropout": 0.3,
+      "run": "runs/ogbn-products/seed-042/MillenniumAI",
+      "native_stage_argv": [
+        [
+          "P",
+          "k_p01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "products",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--crear",
+          "completo",
+          "--presupuesto",
+          "proyeccion,muestra:almacen,entreno",
+          "--disposicion",
+          "un_disco"
+        ],
+        [
+          "S",
+          "k_s01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "products",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo",
+          "--semilla",
+          "42",
+          "--config",
+          "batchSize:512"
+        ],
+        [
+          "F",
+          "k_f01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "products",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo"
+        ],
+        [
+          "T",
+          "k_t01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "products",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo",
+          "--epocas",
+          "50",
+          "--config",
+          "lr:0.005",
+          "--config",
+          "dropout:0.3",
+          "--config",
+          "randomSeed:42",
+          "--limpiar"
+        ]
+      ],
+      "batch_size_override": 512
+    },
+    {
+      "system": "PyG",
+      "dataset": "ogbn-products",
+      "seed": 42,
+      "profile": "products",
+      "epochs": 50,
+      "original_epochs": 40,
+      "batch_size": 512,
+      "lr": 0.005,
+      "dropout": 0.3,
+      "fanout_nearest_first": [
+        10,
+        5
+      ],
+      "run": "runs/ogbn-products/seed-042/PyG",
+      "argv": [
+        "<home>/miniconda3/envs/pytorch2/bin/python",
+        "run_pyg.py",
+        "--dataset",
+        "products",
+        "--seed",
+        "42",
+        "--epochs-override",
+        "50",
+        "--out",
+        "framework.csv"
+      ],
+      "fanout_argument": [
+        10,
+        5
+      ]
+    },
+    {
+      "system": "DGL",
+      "dataset": "ogbn-products",
+      "seed": 42,
+      "profile": "products",
+      "epochs": 50,
+      "original_epochs": 40,
+      "batch_size": 512,
+      "lr": 0.005,
+      "dropout": 0.3,
+      "fanout_nearest_first": [
+        10,
+        5
+      ],
+      "run": "runs/ogbn-products/seed-042/DGL",
+      "argv": [
+        "<home>/miniconda3/envs/pytorch2/bin/python",
+        "run_dgl.py",
+        "--dataset",
+        "products",
+        "--seed",
+        "42",
+        "--epochs-override",
+        "50",
+        "--out",
+        "framework.csv"
+      ],
+      "fanout_argument": [
+        5,
+        10
+      ]
+    },
+    {
+      "system": "DiskGNN",
+      "dataset": "ogbn-products",
+      "seed": 42,
+      "profile": "products",
+      "epochs": 50,
+      "original_epochs": 40,
+      "batch_size": 512,
+      "lr": 0.005,
+      "dropout": 0.3,
+      "fanout_nearest_first": [
+        10,
+        5
+      ],
+      "run": "runs/ogbn-products/seed-042/DiskGNN",
+      "argv": [
+        "/bin/bash",
+        "run_one.sh",
+        "ogbn-products",
+        "42",
+        "--cosine"
+      ],
+      "fanout_argument": [
+        5,
+        10
+      ]
+    },
+    {
+      "system": "MillenniumAI",
+      "dataset": "ogbn-products",
+      "seed": 7,
+      "profile": "products",
+      "epochs": 50,
+      "original_epochs": 40,
+      "lr": 0.005,
+      "dropout": 0.3,
+      "run": "runs/ogbn-products/seed-007/MillenniumAI",
+      "native_stage_argv": [
+        [
+          "P",
+          "k_p01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "products",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--crear",
+          "completo",
+          "--presupuesto",
+          "proyeccion,muestra:almacen,entreno",
+          "--disposicion",
+          "un_disco"
+        ],
+        [
+          "S",
+          "k_s01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "products",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo",
+          "--semilla",
+          "7",
+          "--config",
+          "batchSize:512"
+        ],
+        [
+          "F",
+          "k_f01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "products",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo"
+        ],
+        [
+          "T",
+          "k_t01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "products",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo",
+          "--epocas",
+          "50",
+          "--config",
+          "lr:0.005",
+          "--config",
+          "dropout:0.3",
+          "--config",
+          "randomSeed:7",
+          "--limpiar"
+        ]
+      ],
+      "batch_size_override": 512
+    },
+    {
+      "system": "PyG",
+      "dataset": "ogbn-products",
+      "seed": 7,
+      "profile": "products",
+      "epochs": 50,
+      "original_epochs": 40,
+      "batch_size": 512,
+      "lr": 0.005,
+      "dropout": 0.3,
+      "fanout_nearest_first": [
+        10,
+        5
+      ],
+      "run": "runs/ogbn-products/seed-007/PyG",
+      "argv": [
+        "<home>/miniconda3/envs/pytorch2/bin/python",
+        "run_pyg.py",
+        "--dataset",
+        "products",
+        "--seed",
+        "7",
+        "--epochs-override",
+        "50",
+        "--out",
+        "framework.csv"
+      ],
+      "fanout_argument": [
+        10,
+        5
+      ]
+    },
+    {
+      "system": "DGL",
+      "dataset": "ogbn-products",
+      "seed": 7,
+      "profile": "products",
+      "epochs": 50,
+      "original_epochs": 40,
+      "batch_size": 512,
+      "lr": 0.005,
+      "dropout": 0.3,
+      "fanout_nearest_first": [
+        10,
+        5
+      ],
+      "run": "runs/ogbn-products/seed-007/DGL",
+      "argv": [
+        "<home>/miniconda3/envs/pytorch2/bin/python",
+        "run_dgl.py",
+        "--dataset",
+        "products",
+        "--seed",
+        "7",
+        "--epochs-override",
+        "50",
+        "--out",
+        "framework.csv"
+      ],
+      "fanout_argument": [
+        5,
+        10
+      ]
+    },
+    {
+      "system": "DiskGNN",
+      "dataset": "ogbn-products",
+      "seed": 7,
+      "profile": "products",
+      "epochs": 50,
+      "original_epochs": 40,
+      "batch_size": 512,
+      "lr": 0.005,
+      "dropout": 0.3,
+      "fanout_nearest_first": [
+        10,
+        5
+      ],
+      "run": "runs/ogbn-products/seed-007/DiskGNN",
+      "argv": [
+        "/bin/bash",
+        "run_one.sh",
+        "ogbn-products",
+        "7",
+        "--cosine"
+      ],
+      "fanout_argument": [
+        5,
+        10
+      ]
+    },
+    {
+      "system": "MillenniumAI",
+      "dataset": "ogbn-products",
+      "seed": 13,
+      "profile": "products",
+      "epochs": 50,
+      "original_epochs": 40,
+      "lr": 0.005,
+      "dropout": 0.3,
+      "run": "runs/ogbn-products/seed-013/MillenniumAI",
+      "native_stage_argv": [
+        [
+          "P",
+          "k_p01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "products",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--crear",
+          "completo",
+          "--presupuesto",
+          "proyeccion,muestra:almacen,entreno",
+          "--disposicion",
+          "un_disco"
+        ],
+        [
+          "S",
+          "k_s01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "products",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo",
+          "--semilla",
+          "13",
+          "--config",
+          "batchSize:512"
+        ],
+        [
+          "F",
+          "k_f01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "products",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo"
+        ],
+        [
+          "T",
+          "k_t01",
+          "--campana",
+          "{CAMPANA}",
+          "--perfil",
+          "products",
+          "--version",
+          "head",
+          "--memoria-max",
+          "{MEM_MAX}",
+          "--brazo",
+          "k_p01",
+          "--entrada",
+          "brazo",
+          "--epocas",
+          "50",
+          "--config",
+          "lr:0.005",
+          "--config",
+          "dropout:0.3",
+          "--config",
+          "randomSeed:13",
+          "--limpiar"
+        ]
+      ],
+      "batch_size_override": 512
+    },
+    {
+      "system": "PyG",
+      "dataset": "ogbn-products",
+      "seed": 13,
+      "profile": "products",
+      "epochs": 50,
+      "original_epochs": 40,
+      "batch_size": 512,
+      "lr": 0.005,
+      "dropout": 0.3,
+      "fanout_nearest_first": [
+        10,
+        5
+      ],
+      "run": "runs/ogbn-products/seed-013/PyG",
+      "argv": [
+        "<home>/miniconda3/envs/pytorch2/bin/python",
+        "run_pyg.py",
+        "--dataset",
+        "products",
+        "--seed",
+        "13",
+        "--epochs-override",
+        "50",
+        "--out",
+        "framework.csv"
+      ],
+      "fanout_argument": [
+        10,
+        5
+      ]
+    },
+    {
+      "system": "DGL",
+      "dataset": "ogbn-products",
+      "seed": 13,
+      "profile": "products",
+      "epochs": 50,
+      "original_epochs": 40,
+      "batch_size": 512,
+      "lr": 0.005,
+      "dropout": 0.3,
+      "fanout_nearest_first": [
+        10,
+        5
+      ],
+      "run": "runs/ogbn-products/seed-013/DGL",
+      "argv": [
+        "<home>/miniconda3/envs/pytorch2/bin/python",
+        "run_dgl.py",
+        "--dataset",
+        "products",
+        "--seed",
+        "13",
+        "--epochs-override",
+        "50",
+        "--out",
+        "framework.csv"
+      ],
+      "fanout_argument": [
+        5,
+        10
+      ]
+    },
+    {
+      "system": "DiskGNN",
+      "dataset": "ogbn-products",
+      "seed": 13,
+      "profile": "products",
+      "epochs": 50,
+      "original_epochs": 40,
+      "batch_size": 512,
+      "lr": 0.005,
+      "dropout": 0.3,
+      "fanout_nearest_first": [
+        10,
+        5
+      ],
+      "run": "runs/ogbn-products/seed-013/DiskGNN",
+      "argv": [
+        "/bin/bash",
+        "run_one.sh",
+        "ogbn-products",
+        "13",
+        "--cosine"
+      ],
+      "fanout_argument": [
+        5,
+        10
+      ]
+    }
+  ]
+}

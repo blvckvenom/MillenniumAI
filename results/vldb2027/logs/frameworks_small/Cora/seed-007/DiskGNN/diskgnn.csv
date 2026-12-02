@@ -1,0 +1,2 @@
+system,dataset,seed,best_val,test_at_best_val,best_epoch,time_pipeline_s,epochs
+diskgnn,cora,7,0.788000,0.793000,4,6.100508893,50

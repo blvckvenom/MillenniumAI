@@ -1,0 +1,123 @@
+{
+  "import_wall_s": 0.7160398717969656,
+  "stages": {
+    "P": {
+      "wall_s": 1.7220728741958737,
+      "query_wall_s": [
+        0.2968924706801772
+      ],
+      "metrics": {
+        "graphName": "brazo_proyeccion",
+        "nodeCount": "2708",
+        "relationshipCount": "5429",
+        "projectMillis": "286",
+        "featureDim": "1433",
+        "numClasses": "7",
+        "topologySnapshotBytes": "63960"
+      }
+    },
+    "S": {
+      "wall_s": 1.7131662210449576,
+      "query_wall_s": [
+        0.1879706885665655
+      ],
+      "metrics": {
+        "sampleName": "brazo_muestra",
+        "projectionName": "brazo_proyeccion",
+        "totalBatches": "27",
+        "trainBatches": "3",
+        "validationBatches": "8",
+        "testBatches": "16",
+        "uniqueNodes": "2656",
+        "storagePath": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/cora-planetoid-50e/runs/seed-007/native/db/samples/brazo_muestra",
+        "computeMillis": "173",
+        "phase0Triggered": "false",
+        "phase0Succeeded": "false",
+        "phase0WalksDone": "0",
+        "phase0LookupsDone": "0",
+        "phase0Millis": "0",
+        "numWorkersUsed": "4",
+        "sampleContentFp": "425139cf6f342e64",
+        "samplingBackend": "GPU_VRAM_COPY",
+        "samplingDirections": "FORWARD_ONLY",
+        "samplingPlanReason": "GPU: CSR fits VRAM device-resident (63896 + headroom 805306368 <= raw_free_vram 16357982208), directions=FORWARD_ONLY",
+        "symmetricUsed": "true",
+        "symmetricBuiltOk": "true",
+        "symmetricMs": "4",
+        "symmetricRamBytes": "21672",
+        "directionalRamFreedBytes": "0",
+        "rssPeakBeforeFreeBytes": "1155801088",
+        "rssPeakAfterFreeBytes": "1158619136",
+        "rssCurrentEndBytes": "1158619136"
+      }
+    },
+    "F": {
+      "wall_s": 1.6831194637343287,
+      "query_wall_s": [
+        0.7604068601503968
+      ],
+      "metrics": {
+        "sampleName": "brazo_muestra",
+        "featureName": "node_features",
+        "l1Nodes": "2656",
+        "l2Nodes": "0",
+        "l3Nodes": "0",
+        "l4Nodes": "52",
+        "gpuAvailable": "true",
+        "buildTimeMs": "754",
+        "slimMb": "0",
+        "reorderedMb": "14",
+        "gpuCacheMb": "14",
+        "cpuCacheMb": "0",
+        "totalDiskMb": "29",
+        "overBudget": "false",
+        "addrTablesMb": "0",
+        "addrTablesBuiltOk": "true",
+        "blocksMb": "0",
+        "blocksBuiltOk": "true",
+        "packedFullMb": "0"
+      }
+    },
+    "T": {
+      "wall_s": 2.7506944313645363,
+      "query_wall_s": [
+        0.9751654583960772
+      ],
+      "metrics": {
+        "modelName": "graphsage",
+        "ranEpochs": "50",
+        "didConverge": "false",
+        "bestValAccuracy": "7.96E-1",
+        "testAccuracy": "8.0E-1",
+        "testAccuracyAtBestVal": "8.04E-1",
+        "bestValEpoch": "2",
+        "trainSeconds": "6.4463013E-1",
+        "assembleSeconds": "1.6326211E-2",
+        "forwardSeconds": "1.5265943E-1",
+        "backwardSeconds": "1.6520986E-1",
+        "l1HitRatio": "1.0E0",
+        "l2HitRatio": "0.0E0",
+        "l3Reads": "0",
+        "l4Reads": "0",
+        "l3BytesDisk": "0",
+        "l4BytesDisk": "0",
+        "totalBytesDisk": "0",
+        "l3ReadAmplification": "0.0E0",
+        "nodesWritten": "0",
+        "nodesInferred": "0",
+        "inferenceMillis": "0.0E0",
+        "writeMillis": "0.0E0",
+        "bestCheckpointPath": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/cora-planetoid-50e/runs/seed-007/native/db/projections/brazo_proyeccion/gnn_output/brazo_k_t01/checkpoints/best_model",
+        "finalCheckpointPath": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/cora-planetoid-50e/runs/seed-007/native/db/projections/brazo_proyeccion/gnn_output/brazo_k_t01/checkpoints/final_model",
+        "resumedFromEpoch": "0",
+        "effectivePrefetchWorkers": "8",
+        "peakVramMb": "99",
+        "recommendedL1CacheMb": "14466",
+        "useAddrTablesEffective": "true",
+        "addrTableLoadUs": "3.900000000000002E0",
+        "writeCoverage": ""
+      }
+    }
+  },
+  "end_to_end_s": 8.585732103325427
+}

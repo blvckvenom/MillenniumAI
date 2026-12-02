@@ -1,0 +1,25 @@
+Directories in use:
+home:         <home>/neo4j-university/neo4j
+config:       <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-042/neo4j_cpu/neo4j_cpu/runtime/conf
+logs:         <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-042/neo4j_cpu/neo4j_cpu/runtime/logs
+plugins:      <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-042/neo4j_cpu/neo4j_cpu/runtime/plugins
+import:       <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-042/neo4j_cpu/neo4j_cpu/runtime/import
+data:         <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-042/neo4j_cpu/neo4j_cpu/runtime/data
+certificates: <home>/neo4j-university/neo4j/certificates
+licenses:     <home>/neo4j-university/neo4j/licenses
+run:          <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-042/neo4j_cpu/neo4j_cpu/runtime/run
+Starting Neo4j.
+2026-11-21 00:04:30.087+0000 INFO  Logging config in use: Embedded default config 'default-user-logs.xml'
+2026-11-21 00:04:30.093+0000 INFO  Starting...
+2026-11-21 00:04:30.472+0000 INFO  This instance is ServerId{ef698de0} (ef698de0-d47c-4f4a-a514-84e70012994e)
+2026-11-21 00:04:32.318+0000 INFO  Anonymous Usage Data is being sent to Neo4j, see https://neo4j.com/docs/usage-data/
+2026-11-21 00:04:32.746+0000 INFO  Bolt enabled on localhost:39111.
+2026-11-21 00:04:32.753+0000 INFO  Fleet discovery broadcasts have been enabled for 1 network: <ip>
+2026-11-21 00:04:32.754+0000 INFO  id: ECEFFAB58F384F0A13BBE6DCDAFDC4818EFFD2022E822412C31D1A3FA2B633F7
+2026-11-21 00:04:32.754+0000 INFO  name: system
+2026-11-21 00:04:32.754+0000 INFO  creationDate: 2026-11-21T00:04:31.445Z
+2026-11-21 00:04:32.754+0000 INFO  Started.
+2026-11-21 00:04:33.320+0000 INFO  This server has built-in support for online monitoring through Fleet Manager. Visit https://console.neo4j.io to get started!
+2026-11-21 00:05:33.089+0000 INFO  Neo4j Server shutdown initiated by request
+2026-11-21 00:05:33.090+0000 INFO  Stopping...
+2026-11-21 00:05:43.648+0000 INFO  Stopped.

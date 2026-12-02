@@ -1,0 +1,16 @@
+{
+  "status": "VERIFIED",
+  "nodes": 2708,
+  "edges": 10556,
+  "feature_bytes_all_equal": true,
+  "labels_all_equal": true,
+  "split_ids_all_equal": true,
+  "times_s": {
+    "schema_s": 0.07072668988257647,
+    "nodes_features_s": 0.5209264978766441,
+    "edges_s": 0.4556177267804742,
+    "post_import_validation_s": 0.3353466559201479,
+    "including_validation_wall_s": 2.0773765118792653
+  },
+  "scope": "Neo4j-only import; engine startup/download excluded"
+}

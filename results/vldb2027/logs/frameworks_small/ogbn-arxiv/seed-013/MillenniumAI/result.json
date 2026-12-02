@@ -1,0 +1,1 @@
+{"best_epoch": 49, "best_validation": 0.69405013, "test_at_best_validation": 0.6809662, "training_s": 8.741348, "end_to_end_s": 19.918281788006425, "system": "MillenniumAI", "dataset": "ogbn-arxiv", "seed": 13, "epochs": 50}

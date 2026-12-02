@@ -1,0 +1,1 @@
+["<work>/mdb_mej_lanzar/build/Release/bin/mdb", "import", "<data>/graphdata/import/gql/ogbn-products/ogbn_products.gql", "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/ogbn-products/seed-013/MillenniumAI/native/db", "--with-tensors", "<data>/graphdata/import/gql/ogbn-products/ogbn_products_features.npy"]

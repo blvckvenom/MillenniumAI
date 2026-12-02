@@ -1,0 +1,36 @@
+Database directory: <data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/ogbn-arxiv/seed-013/MillenniumAI/native/db
+Creating new database
+  db directory:  <data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/ogbn-arxiv/seed-013/MillenniumAI/native/db
+-------------------------------------
+Parsing duration: 151 milliseconds
+Processing strings duration: 0 milliseconds
+Process strings and tensors duration: 1 milliseconds
+Write strings and tensors hashes duration: 8 milliseconds
+Write B+tree indexes duration: 387 milliseconds
+Loading node embeddings from: <data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/public-data/ogbn-arxiv/native/features.npy
+  Shape: 169343 x 128
+  Dtype: float32
+  Order: C (row-major)
+[ABLATION] MDB_TENSOR_IMPORT_WORKERS=0 source=default
+  Workers: 8 (override via MDB_TENSOR_IMPORT_WORKERS)
+[ABLATION] MDB_FMAT_PAGE_ALIGN= source=default volatile=yes
+  Stored node_features: 169343 x 128 (<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/ogbn-arxiv/seed-013/MillenniumAI/native/db/gnn_features/node_features.fmat)
+Import node tensors duration: 164 milliseconds
+-------------------------------------
+GQL Catalog:
+  Nodes:                169343
+  Edges:                1166243
+     Directed:          1166243
+     Undirected:        0
+  Node Labels:          169343
+  Edge Labels:          1166243
+  Node Properties:      508029
+  Edge Properties:      0
+  Distinct Node Labels: 1
+  Distinct Edge Labels: 1
+  Distinct Node Keys:   3
+  Distinct Edge Keys:   0
+  GNN Features:         1 registered
+    - node_features
+-------------------------------------
+Total Import duration: 714 milliseconds

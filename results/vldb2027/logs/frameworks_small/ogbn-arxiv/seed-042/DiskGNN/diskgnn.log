@@ -1,0 +1,8 @@
+=== ogbn-arxiv seed=42 fanout=10,15 bs=1024 lr=0.01 drop=0.5 ep=50 cosine=--cosine ===
+STAGE prepare      cache  (ya existe ogbn-arxiv-offgs)
+STAGE sample       2.05s rc=0
+STAGE pack         2.00s rc=0
+STAGE train       21.29s rc=0
+STAGE eval        37.12s rc=0
+[eval] RESUMEN ogbn-arxiv seed=42 best_val=0.708849 test_at_best_val=0.698434 best_epoch=49
+=== LISTO ogbn-arxiv seed=42  test@bestval=0.698434  pipeline=25.338082854s ===

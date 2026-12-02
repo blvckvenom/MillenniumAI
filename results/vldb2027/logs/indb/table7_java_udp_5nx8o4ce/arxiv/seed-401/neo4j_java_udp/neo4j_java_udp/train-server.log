@@ -1,0 +1,26 @@
+Directories in use:
+home:         <home>/neo4j-university/neo4j
+config:       <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/arxiv/runs/seed-401/neo4j_java_udp/runtime/conf
+logs:         <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/arxiv/runs/seed-401/neo4j_java_udp/runtime/logs
+plugins:      <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/arxiv/runs/seed-401/neo4j_java_udp/runtime/plugins
+import:       <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/arxiv/runs/seed-401/neo4j_java_udp/runtime/import
+data:         <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/arxiv/runs/seed-401/neo4j_java_udp/runtime/data
+certificates: <home>/neo4j-university/neo4j/certificates
+licenses:     <home>/neo4j-university/neo4j/licenses
+run:          <data>/graphdata/pvldb/table7_java_udp_5nx8o4ce/arxiv/runs/seed-401/neo4j_java_udp/runtime/run
+Starting Neo4j.
+WARNING: Using incubator modules: jdk.incubator.vector
+2026-11-28 04:31:18.420+0000 INFO  Logging config in use: Embedded default config 'default-user-logs.xml'
+2026-11-28 04:31:18.427+0000 INFO  Starting...
+2026-11-28 04:31:18.824+0000 INFO  This instance is ServerId{ef698de0} (ef698de0-d47c-4f4a-a514-84e70012994e)
+2026-11-28 04:31:20.746+0000 INFO  Anonymous Usage Data is being sent to Neo4j, see https://neo4j.com/docs/usage-data/
+2026-11-28 04:31:20.836+0000 INFO  Bolt enabled on localhost:55827.
+2026-11-28 04:31:20.842+0000 INFO  Fleet discovery broadcasts have been enabled for 1 network: <ip>
+2026-11-28 04:31:20.843+0000 INFO  id: ECEFFAB58F384F0A13BBE6DCDAFDC4818EFFD2022E822412C31D1A3FA2B633F7
+2026-11-28 04:31:20.843+0000 INFO  name: system
+2026-11-28 04:31:20.844+0000 INFO  creationDate: 2026-11-21T00:04:31.445Z
+2026-11-28 04:31:20.844+0000 INFO  Started.
+2026-11-28 04:31:21.747+0000 INFO  This server has built-in support for online monitoring through Fleet Manager. Visit https://console.neo4j.io to get started!
+2026-11-28 05:31:09.206+0000 INFO  Neo4j Server shutdown initiated by request
+2026-11-28 05:31:09.207+0000 INFO  Stopping...
+2026-11-28 05:31:19.520+0000 INFO  Stopped.

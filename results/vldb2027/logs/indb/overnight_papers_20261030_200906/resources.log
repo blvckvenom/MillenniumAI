@@ -1,0 +1,21 @@
+===== 2026-10-30T20:09:06-03:00 =====
+               total        used        free      shared  buff/cache   available
+Mem:            30Gi        11Gi       3.1Gi        65Mi        16Gi        19Gi
+Swap:          8.0Gi       324Mi       7.7Gi
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/nvme0n1p2  937G  862G   28G  97% /
+16303, 2, 15831, 0
+===== 2026-10-30T20:09:24-03:00 =====
+               total        used        free      shared  buff/cache   available
+Mem:            30Gi       9.8Gi       4.5Gi        65Mi        17Gi        21Gi
+Swap:          8.0Gi       324Mi       7.7Gi
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/nvme0n1p2  937G  862G   28G  97% /
+16303, 2, 15831, 0
+===== 2026-10-30T22:10:57-03:00 =====
+               total        used        free      shared  buff/cache   available
+Mem:            30Gi        17Gi       1.5Gi        65Mi        12Gi        13Gi
+Swap:          8.0Gi       3.7Gi       4.3Gi
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/nvme0n1p2  937G  862G   28G  97% /
+16303, 2, 15831, 0

@@ -1,0 +1,24 @@
+{
+  "seed": 907,
+  "mode": "neo4j_gpu",
+  "run": "runs/seed-907/neo4j_gpu",
+  "purpose": [
+    "accuracy",
+    "timing"
+  ],
+  "shared_evaluation": "<data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-907/millenniumai/evaluation.json",
+  "seed_uses": {
+    "initialization": 907,
+    "torch_rng": 907,
+    "batch_order": 907,
+    "apoc_neighbor_sampling": "UNSEEDED"
+  },
+  "ordinal": 30,
+  "total": 30,
+  "status": "PASS",
+  "contaminated": false,
+  "reason": null,
+  "exit_code": 0,
+  "guarded_process_wall_s": 49.884364722296596,
+  "finished_utc": "2026-11-20T19:02:25.269054+00:00"
+}

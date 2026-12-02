@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "epochs": 50,
+  "updates": 250,
+  "train_seeds_per_epoch": 140,
+  "train_seed_sizes": [
+    30,
+    30,
+    30,
+    30,
+    20
+  ],
+  "update_evidence": "five distinct labeled train batch IDs with native backward+Adam timer",
+  "elapsed_native_s": 0.9955874,
+  "last_train_loss_logged": 0.3295,
+  "ranEpochs": "50",
+  "bestValAccuracy": "7.26E-1",
+  "testAccuracy": "7.56E-1",
+  "testAccuracyAtBestVal": "7.54E-1",
+  "bestValEpoch": "37",
+  "bestCheckpointPath": "<data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-701/millenniumai/millenniumai/db/projections/cora_pvldb/gnn_output/cora_multiseed/checkpoints/best_model",
+  "finalCheckpointPath": "<data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-701/millenniumai/millenniumai/db/projections/cora_pvldb/gnn_output/cora_multiseed/checkpoints/final_model",
+  "trainSeconds": "9.955874E-1"
+}

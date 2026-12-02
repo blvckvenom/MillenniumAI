@@ -1,0 +1,61 @@
+{
+  "status": "PASS_STATIC",
+  "train_started": false,
+  "large_import_started": false,
+  "specs": {
+    "dataset": "ogbn-products",
+    "splits": {
+      "train": 196615,
+      "val": 39323,
+      "test": 2213091
+    },
+    "model": "GraphSAGE-mean 100,64,64 plus Linear 47",
+    "parameters": 24175,
+    "seeds": [
+      42,
+      101,
+      211,
+      307,
+      401,
+      503,
+      601,
+      701,
+      809,
+      907
+    ],
+    "batch": 128,
+    "fanouts_nearest_first": [
+      10,
+      5
+    ],
+    "train_batches": 1537,
+    "train_tail": 7,
+    "updates_50": 76850,
+    "validation_batches": 308,
+    "validation_tail": 27,
+    "test_batches": 17290,
+    "test_tail": 99
+  },
+  "software": {
+    "mdb": "<data>/graphdata/pvldb/mdb-libtorch-2.7.0-cu128.OMOHKv/mdb",
+    "mdb_sha256": "73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de",
+    "libtorch": "2.7.0+cu128",
+    "neo4j": "2026.06.0",
+    "apoc": "2026.06.0",
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-30-generic-x86_64-with-glibc2.39",
+    "gpu_reference": "NVIDIA GeForce RTX 5070 Ti, 580.173.02, 12.0",
+    "packages": {
+      "numpy": "1.26.4",
+      "torch": "2.7.1+cu128",
+      "torch-geometric": "2.7.0",
+      "neo4j": "6.1.0",
+      "psutil": "7.2.2"
+    }
+  },
+  "storage": {
+    "free_GiB": 251.4,
+    "reservation_GiB": 64,
+    "start_minimum_GiB": 150
+  }
+}

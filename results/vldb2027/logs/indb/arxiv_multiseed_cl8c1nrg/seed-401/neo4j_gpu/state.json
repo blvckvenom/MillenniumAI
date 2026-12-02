@@ -1,0 +1,24 @@
+{
+  "seed": 401,
+  "mode": "neo4j_gpu",
+  "epochs": 50,
+  "updates_expected": 35550,
+  "run": "runs/seed-401/neo4j_gpu",
+  "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-401/millenniumai/evaluation.json",
+  "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+  "purpose": [
+    "accuracy",
+    "timing"
+  ],
+  "initial_seed": 401,
+  "training_order_seed": 401,
+  "neighbor_seed": "APOC_UNSEEDED",
+  "ordinal": 15,
+  "total": 30,
+  "status": "PASS",
+  "contaminated": false,
+  "reason": null,
+  "exit_code": 0,
+  "guarded_process_wall_s": 3986.3895715456456,
+  "finished_utc": "2026-11-21T11:17:42.109391+00:00"
+}

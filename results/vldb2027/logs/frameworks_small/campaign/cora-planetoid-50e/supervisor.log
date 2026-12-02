@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/cora-planetoid-50e/followup.py", line 219, in <module>
+    execute()
+  File "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/cora-planetoid-50e/followup.py", line 194, in execute
+    supervisor.execute(('MillenniumAI','Cora',seed,run,FINAL/'worker.sh'))
+  File "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/scripts/supervisor.py", line 533, in execute
+    require(code == 0 and result["child_exit_code"] == 0, f"Worker exit {code}: {result}")
+  File "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/scripts/run_all.py", line 29, in require
+    raise RuntimeError(message)
+RuntimeError: Worker exit 1: {'utc': '2026-11-30T16:42:55.302975+00:00', 'monotonic_s': 8210616.807627197, 'child_exit_code': 1, 'failure': None, 'interrupted': False, 'termination_signal': None}

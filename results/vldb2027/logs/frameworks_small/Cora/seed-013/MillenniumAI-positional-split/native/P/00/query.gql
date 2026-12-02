@@ -1,0 +1,1 @@
+CALL graph_project('brazo_proyeccion','Paper','CITES',{orientation:'NATURAL',indexSet:'GNN_MINIMAL',buildTopologySnapshot:false,includeFeatures:'node_features',labelProperty:'label',splitProperty:'split'}) YIELD graphName,nodeCount,relationshipCount,projectMillis,featureDim,numClasses,topologySnapshotBytes RETURN *

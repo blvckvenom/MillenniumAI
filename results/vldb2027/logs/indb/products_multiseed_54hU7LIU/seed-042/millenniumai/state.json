@@ -1,0 +1,35 @@
+{
+  "seed": 42,
+  "mode": "millenniumai",
+  "epochs": 50,
+  "updates_expected": 76850,
+  "run": "runs/seed-042/millenniumai",
+  "shared_evaluation": "<data>/graphdata/pvldb/products/products_multiseed_54hU7LIU/first/runs/seed-042/millenniumai/evaluation.json",
+  "shared_neo4j_data": "<data>/graphdata/pvldb/products/products_multiseed_54hU7LIU/neo4j-data",
+  "neo4j_snapshot_validation": "<home>/pvldb_results/products_recovery_20261119T164431Z_fb39b7a8/audit/graph_snapshot_validation.json",
+  "purpose": [
+    "accuracy",
+    "timing"
+  ],
+  "initial_seed": 42,
+  "training_order_seed": 42,
+  "neighbor_seed": 42,
+  "ordinal": 1,
+  "total": 3,
+  "status": "FAILED",
+  "contaminated": false,
+  "reason": "Missing or invalid workload/resource evidence",
+  "exit_code": 0,
+  "workload": {
+    "utc": "2026-11-22T15:29:31.941978+00:00",
+    "child_exit_code": 0,
+    "failure": null,
+    "interrupted": false,
+    "termination_signal": null
+  },
+  "resource_errors": [
+    "CPU/RSS: [Errno 2] No such file or directory: '/sys/fs/cgroup/user.slice/user-<uid>.slice/user@<uid>.service/app.slice/pvldb-products-seed-20f4196aead244d1.service/cpu.stat'"
+  ],
+  "guarded_process_wall_s": 2044.1949091237038,
+  "finished_utc": "2026-11-22T15:29:32.529110+00:00"
+}

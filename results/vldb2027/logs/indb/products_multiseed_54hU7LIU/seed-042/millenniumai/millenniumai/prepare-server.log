@@ -1,0 +1,211 @@
+Initializing GQL Model...
+-------------------------------------
+GQL Catalog:
+  Nodes:                2449029
+  Edges:                123718152
+     Directed:          123718152
+     Undirected:        0
+  Node Labels:          2449029
+  Edge Labels:          123718152
+  Node Properties:      9796116
+  Edge Properties:      0
+  Distinct Node Labels: 1
+  Distinct Edge Labels: 1
+  Distinct Node Keys:   4
+  Distinct Edge Keys:   0
+  GNN Features:         1 registered
+    - node_features
+-------------------------------------
+
+Server started
+
+MillenniumDB HTTP/WebSocket server listening on http://localhost:53305
+
+To terminate the server, press Ctrl+C
+[ABLATION] MDB_GQL_LITERAL_SIMPLIFICATION=true source=default
+
+Worker 0 results: 1
+Parser    : 2.49657 ms
+Optimizer : 0.007491 ms
+Execution : 0.011487 ms
+[graph_project] notice: GNN intent detected and no explicit indexSet — defaulting to indexSet='GNN_MINIMAL' (5 indexes vs ALL's 14). Pass indexSet explicitly to override.
+[ABLATION] MDB_PROJECTION_SYMMETRIC_SLICE=true source=default
+[graph_project] notice: GNN intent detected — building the undirected topology slice (topology_sym.csr); pass buildSymmetricSnapshot:false to skip it.
+[ABLATION] MDB_PROJECTION_GATE_STREAMS=true source=default
+[ABLATION] MDB_PROJECTION_SPILL_DIR= source=default
+[ABLATION] MDB_SPILL_COMPRESSION= source=default
+[ABLATION] MDB_PROJECTION_SORTED_SPILL=true source=default
+[ABLATION] MDB_BENCHMARK=(unset) source=default
+[ABLATION] MDB_PROJECTION_SERIAL_SCAN=0 source=default
+[ABLATION] MDB_PROJECTION_PARALLEL_SCAN=0 source=default
+[ABLATION] MDB_PROJECTION_PARALLEL_NODE_SCAN=1 source=default volatile=yes
+[ABLATION] MDB_PROJECTION_NODE_SCAN_PARTITIONS= source=default volatile=yes
+[ABLATION] MDB_PROJECTION_NODE_MEMBERSHIP=bitmap source=default
+[NODE_BITMAP] status=adopted nodes=2449029 min=15276209936040722432 max=15276209936043171460 span=2449028 bytes=306129 budget_bytes=67108864
+[ABLATION] MDB_PROJECTION_EDGE_SCAN_PROFILE=0 source=default
+[ABLATION] MDB_PROJECTION_SKIP_WINDOWED_DEDUP=0 source=default
+[ABLATION] MDB_PROJECTION_PARALLEL_EDGE_SCAN=1 source=default volatile=yes
+[ABLATION] MDB_PROJECTION_EDGE_SCAN_PARTITIONS= source=default volatile=yes
+[ABLATION] MDB_PROJECTION_SORTER=classic source=default
+[ABLATION] MDB_SORT_BUFFER_MB=(unset) source=default volatile=yes
+[sort] buffer=19454 MB (source=adaptive)
+[ABLATION] MDB_PROJECTION_MERGE_TREE=loser source=default
+[ABLATION] MDB_PROJECTION_RUN_FORMATION_CAP=true source=default
+[ABLATION] MDB_PROJECTION_NO_LEAF_COMPRESSION=0 source=default
+[ABLATION] MDB_FORCE_CPU_SORT=(unset) source=default volatile=yes
+[sort] gpu_module: records=2449029 strategy=GPU_FULL
+[ABLATION] MDB_PROJECTION_MALLOC_TRIM=true source=default
+[ABLATION] MDB_PROJECTION_INDEX_BUILD_THREADS=2 source=default
+gpu_sort: dataset 2.77 GB exceeds GPU safety ceiling (2 GB); GPU path is per-partition only -- falling back to CPU.
+gpu_sort: dataset 2.77 GB exceeds GPU safety ceiling (2 GB); GPU path is per-partition only -- falling back to CPU.
+gpu_sort: dataset 2.77 GB exceeds GPU safety ceiling (2 GB); GPU path is per-partition only -- falling back to CPU.
+[sort] buffer=9848 MB (source=explicit)
+[sort] buffer=9848 MB (source=explicit)
+[sort] gpu_module: records=123718152 strategy=CPU_PARALLEL
+[ABLATION] MDB_PROJECTION_PARALLEL_SNAPSHOT=1 source=default volatile=yes
+[ABLATION] MDB_PROJECTION_SNAPSHOT_PARTITIONS= source=default volatile=yes
+gpu_sort: dataset 2.77 GB exceeds GPU safety ceiling (2 GB); GPU path is per-partition only -- falling back to CPU.
+[sort] gpu_module: records=123718152 strategy=CPU_PARALLEL
+[ABLATION] MDB_GNN_TOPOLOGY_UINT32= source=default volatile=yes
+[sort] buffer=21465 MB (source=adaptive)
+[sort] gpu_module: records=2449029 strategy=GPU_FULL
+[sort] buffer=21385 MB (source=adaptive)
+[sort] gpu_module: records=2449029 strategy=GPU_FULL
+[ABLATION] MDB_PROJECTION_PARALLEL_READERS= source=default volatile=yes
+[ABLATION] MDB_GNN_SYMMETRIC_SORTED_MERGE=true source=default
+[ABLATION] MDB_GNN_TRUST_SIDECAR= source=default volatile=yes
+[ABLATION] MDB_GNN_SIDECAR_HASH_MEMO=true source=default
+[ABLATION] MDB_PROJECTION_SYMMETRIC_SINGLE_PASS=true source=default
+[ABLATION] MDB_PROJECTION_CATALOG_PARALLEL_EDGES=true source=default
+[PARALLEL_EDGES] projection=products_pvldb value=none source=catalog elapsed_ms=0
+[ABLATION] MDB_PROJECTION_SYMMETRIC_HASH_OVERLAP=true source=default
+build_symmetric_snapshot: read each edge-index leaf once (1281 chunks)
+build_symmetric_snapshot: baked from the edge-index leaves (20 threads, simple graph, sorted merge)
+[graph_project] baked topology_sym.csr in 3533 ms
+[ABLATION] MDB_PROCEDURE_MEMORY_REPORT=true source=default
+[ABLATION] MDB_PROCEDURE_MALLOC_TRIM=true source=default
+[ABLATION] MDB_PROCEDURE_RELEASE_CUDA_CACHES=true source=default
+[MEMORY] after=graph_project rss_anon_mb=233.2 vm_swap_mb=2169.5 heap_arena_mb=412.1 heap_free_mb=307.5 heap_mmap_mb=5954.8 cuda_device_reserved_mb=0.0 cuda_device_allocated_mb=0.0 cuda_host_reserved_mb=0.0 cuda_host_allocated_mb=0.0 pools_resident_mb=2.7 pool_versioned_mb=2.7 pool_private_mb=0.0 pool_string_static_mb=0.0 pool_string_dynamic_mb=0.0 pool_tensor_static_mb=0.0 pool_tensor_dynamic_mb=0.0 trim=yes cuda_release=yes rss_anon_after_mb=184.4 vm_swap_after_mb=2169.0 release_ms=3.1
+
+Worker 0 results: 1
+Parser    : 4.367 ms
+Optimizer : 0.002798 ms
+Execution : 66475.5 ms
+
+Worker 0 results: 2449029
+Parser    : 21.4085 ms
+Optimizer : 0.695947 ms
+Execution : 2646.17 ms
+TopologyAccessor: fwd=csr rev=csr
+[BasicKHopSampler] cold-start auto-profile: no node_counts.bin found, running 100000 random walks over the mmap'd topology CSR sidecar to bootstrap warm-start...
+[ABLATION] MDB_GNN_FREEZE_NODE_COUNTS=0 source=default
+[BasicKHopSampler] cold-start profile done: 500000 lookups in 1.80536s (0 restarts). node_counts.bin persisted; warm-start activates on enable_four_level_store().
+TopologyAccessor: fwd=csr rev=csr
+[FourLevelTopologyStore] Warm start activated — node_counts.bin consumed, but every node fits in L1/L2 with current budgets. L3 set is empty; MinHash reorder skipped (no-op).
+[ABLATION] MDB_GNN_POPULATE_PARALLEL=0 source=default
+[ABLATION] MDB_GNN_NO_POPULATE_SEQUENTIAL=0 source=default
+[ABLATION] MDB_GNN_NO_POPULATE_PREFETCH=0 source=default
+FourLevelTopologyStore: built — l1_fwd=0 l2_fwd=0 l1_rev=2449029 l2_rev=0 l3_fwd=0 l3_rev=2449029 ram_used=2116636056 bytes
+FourLevelTopologyStore: build phase split — openShaMs=5 profileMs=2 minhashMs=21 populateMs=2337 populateBytesFaulted=392298496 populateReadMBps=167
+[ABLATION] MDB_GNN_SHARD_WRITE=0 source=default
+[ABLATION] MDB_GNN_SAMPLING_BACKEND=config source=default
+[ABLATION] MDB_GNN_SAMPLING_GPU_VIEW=auto source=default
+[OfflineSamplingEngine] sampling backend = CPU_OUT_OF_CORE (forced CPU by user (FORCE_CPU)) [CPU path]
+[ABLATION] MDB_GNN_SHARED_ACCESS_COUNTS=true source=default
+[ABLATION] MDB_GNN_PARALLEL_WRITE_PREP=0 source=default
+[ABLATION] MDB_GNN_EXPAND_PROFILE=0 source=default
+[ABLATION] MDB_GNN_SAMPLE_SELF_LOOP=0 source=env
+[OfflineSamplingEngine] sample-loop split — workers=1 loopWallMs=64314 expandMsTotal=50831 waitMsTotal=0 inlockMsTotal=13450 effParallelism=0.999511 (inlock/wall=0.209141)
+[OfflineSamplingEngine] do_run phases — initMs=4535 seedPrepMs=280 workerSetupMs=8 (initMs includes the four-level build split logged above)
+[OfflineSamplingEngine] topology lookups by source: l1_lookups=22876075 l1_neighbors=4743875141 l2_lookups=0 l2_neighbors=0 l3_lookups=0 l3_neighbors=0 l4_lookups=0 l4_neighbors=0 cache_lookups=0 cache_neighbors=0 csr_lookups=0 csr_neighbors=0 bptree_lookups=0 bptree_neighbors=0 seek_lookups=0 seek_neighbors=0 sweep_lookups=0 sweep_neighbors=0
+[MEMORY] after=gnn_offline_sample rss_anon_mb=2619.8 vm_swap_mb=2049.1 heap_arena_mb=2652.8 heap_free_mb=2547.1 heap_mmap_mb=5954.8 cuda_device_reserved_mb=0.0 cuda_device_allocated_mb=0.0 cuda_host_reserved_mb=0.0 cuda_host_allocated_mb=0.0 pools_resident_mb=105.1 pool_versioned_mb=105.1 pool_private_mb=0.0 pool_string_static_mb=0.0 pool_string_dynamic_mb=0.0 pool_tensor_static_mb=0.0 pool_tensor_dynamic_mb=0.0 trim=yes cuda_release=yes rss_anon_after_mb=325.5 vm_swap_after_mb=2049.1 release_ms=70.3
+
+Worker 0 results: 1
+Parser    : 16.1792 ms
+Optimizer : 0.004314 ms
+Execution : 70085.5 ms
+[gnn_materialize_batches] DEPRECATED/REDUNDANT: prefer gnn_build_feature_store (self-sufficient); this procedure's packed/ output is unused downstream and may be removed.
+[MEMORY] after=gnn_materialize_batches rss_anon_mb=326.0 vm_swap_mb=2048.8 heap_arena_mb=2630.4 heap_free_mb=2524.7 heap_mmap_mb=5954.8 cuda_device_reserved_mb=0.0 cuda_device_allocated_mb=0.0 cuda_host_reserved_mb=0.0 cuda_host_allocated_mb=0.0 pools_resident_mb=105.1 pool_versioned_mb=105.1 pool_private_mb=0.0 pool_string_static_mb=0.0 pool_string_dynamic_mb=0.0 pool_tensor_static_mb=0.0 pool_tensor_dynamic_mb=0.0 trim=yes cuda_release=yes rss_anon_after_mb=325.9 vm_swap_after_mb=2048.8 release_ms=0.2
+
+Worker 0 results: 1
+Parser    : 48.6848 ms
+Optimizer : 0.006963 ms
+Execution : 3.85254 ms
+[ABLATION] MDB_GNN_AUTO_RESOURCES=0 source=default
+[ABLATION] MDB_GNN_MMAP_BATCHES_DAT=0 source=default
+[FourLevelStore] T+0.0s build() start
+[ABLATION] MDB_GNN_STORE_FREQUENCY_TIERS=true source=default
+[ABLATION] MDB_GNN_STORE_PHASE_RELEASE=true source=default
+[FourLevelStore] T+0.9s L1 GpuCache::build start (167772 nodes)
+[ABLATION] MDB_GNN_CACHE_FILL_ROW_ORDER=true source=default
+[ABLATION] MDB_GNN_CACHE_STREAMED_WRITE=true source=default
+[ABLATION] MDB_GNN_CACHE_WORKERS=1 source=default
+[ABLATION] MDB_GNN_SOURCE_SCAN_RELEASE=true source=default
+[FourLevelStore] T+1.0s L1 GpuCache::build done
+[FourLevelStore] T+1.0s L2 CpuCache::build start (262144 nodes)
+[FourLevelStore] T+1.3s L2 CpuCache::build done
+[FourLevelStore] T+1.3s L3 MinHash build_access_graph start
+[ABLATION] MDB_GNN_MINHASH_SKIP_EDGES=true source=default
+[ABLATION] MDB_GNN_MINHASH_WORKERS=4 source=default
+[ABLATION] MDB_GNN_NO_FADVISE=0 source=default
+[FourLevelStore] T+9.8s L3 MinHash compute_permutation start
+[FourLevelStore] T+9.9s L3 MinHash compute_permutation done
+[FourLevelStore] T+9.9s L3 FeatureMatrix::create_reordered start
+[ABLATION] MDB_GNN_REORDER_STRATEGY=external_sort source=default
+[ABLATION] MDB_FMAT_PAGE_ALIGN= source=default volatile=yes
+[ABLATION] MDB_GNN_REORDER_BUCKET_MB= source=default volatile=yes
+[create_reordered/ext] N=2449029 D=100 bucket_rows=2684354 num_buckets=1 temp_dir=<data>/graphdata/pvldb/products/products_multiseed_54hU7LIU/first/runs/seed-042/millenniumai/millenniumai/db/gnn_features/node_features_reordered.fmat.reorder_tmp.1349182
+[ABLATION] MDB_GNN_REORDER_SEQUENTIAL_SOURCE=true source=default
+[create_reordered/ext] pass1 122451/2449029 (0.0s, seq)
+[create_reordered/ext] pass1 244902/2449029 (0.0s, seq)
+[create_reordered/ext] pass1 367353/2449029 (0.0s, seq)
+[create_reordered/ext] pass1 489804/2449029 (0.1s, seq)
+[create_reordered/ext] pass1 612255/2449029 (0.1s, seq)
+[create_reordered/ext] pass1 734706/2449029 (0.1s, seq)
+[create_reordered/ext] pass1 857157/2449029 (0.1s, seq)
+[create_reordered/ext] pass1 979608/2449029 (0.1s, seq)
+[create_reordered/ext] pass1 1102059/2449029 (0.1s, seq)
+[create_reordered/ext] pass1 1224510/2449029 (0.1s, seq)
+[create_reordered/ext] pass1 1346961/2449029 (0.1s, seq)
+[create_reordered/ext] pass1 1469412/2449029 (0.1s, seq)
+[create_reordered/ext] pass1 1591863/2449029 (0.2s, seq)
+[create_reordered/ext] pass1 1714314/2449029 (0.2s, seq)
+[create_reordered/ext] pass1 1836765/2449029 (0.2s, seq)
+[create_reordered/ext] pass1 1959216/2449029 (0.2s, seq)
+[create_reordered/ext] pass1 2081667/2449029 (0.2s, seq)
+[create_reordered/ext] pass1 2204118/2449029 (0.2s, seq)
+[create_reordered/ext] pass1 2326569/2449029 (0.2s, seq)
+[create_reordered/ext] pass1 2449020/2449029 (0.2s, seq)
+[create_reordered/ext] pass1 2449029/2449029 (0.2s, seq)
+[create_reordered/ext] pass1 done (0.7s)
+[ABLATION] MDB_GNN_PIPELINE_OVERLAP=0 source=default
+[create_reordered/ext] pass2 bucket 1/1 (2.9s)
+[create_reordered/ext] pass2 done (2.2s)
+[FourLevelStore] T+12.9s L3 FeatureMatrix::create_reordered done
+[FourLevelStore] T+12.9s L3 RowMapping::create start
+[FourLevelStore] T+13.0s L3 RowMapping::create done
+[FourLevelStore] T+13.0s L4 packed_slim start
+[ABLATION] MDB_GNN_L4_WORKERS=4 source=default
+[ABLATION] MDB_GNN_ROWMAP_PREWARM=true source=default
+[ABLATION] MDB_GNN_SLIM_PARTITIONED=1 source=default
+[FourLevelStore] T+13.1s L4 packed_slim: partitioned sequential-scan path
+[ABLATION] MDB_GNN_SLIM_PARTITION_MB=256 source=default
+[ABLATION] MDB_GNN_DEDUP_COLD_ENTRIES=0 source=default
+[Materialize] partitioned packer (B1): 4 partitions × 671088 rows (255 MB each), 19135 batches, format=v2
+[Materialize] phase 0+1 done in 52s — inverted index: 52373144 refs across 4 partitions (799 MB)
+[Materialize] phase 2 partition 4/4 (100.0%)  elapsed=72s  ETA=0s
+[Materialize] partitioned packer DONE — total 157s (phase01=52s, phase2=72s, phase3=31s)
+[FourLevelStore] T+170.4s L4 packed_slim done, fsync_directory next
+[FourLevelStore] T+170.4s L4 fsync_directory done
+[FourLevelStore] T+170.4s addr_tables start
+[ABLATION] MDB_GNN_ADDR_TABLE_WORKERS=20 source=default
+[FourLevelStore] T+193.1s addr_tables done
+[MEMORY] after=gnn_build_feature_store rss_anon_mb=572.3 vm_swap_mb=2048.7 heap_arena_mb=2693.3 heap_free_mb=2587.6 heap_mmap_mb=5954.8 cuda_device_reserved_mb=0.0 cuda_device_allocated_mb=0.0 cuda_host_reserved_mb=0.0 cuda_host_allocated_mb=0.0 pools_resident_mb=105.1 pool_versioned_mb=105.1 pool_private_mb=0.0 pool_string_static_mb=0.0 pool_string_dynamic_mb=0.0 pool_tensor_static_mb=0.0 pool_tensor_dynamic_mb=0.0 trim=yes cuda_release=yes rss_anon_after_mb=438.2 vm_swap_after_mb=2048.7 release_ms=5.6
+
+Worker 0 results: 1
+Parser    : 0.70187 ms
+Optimizer : 0.002141 ms
+Execution : 195345 ms
+Shutting down server...
+
+Server shutdown

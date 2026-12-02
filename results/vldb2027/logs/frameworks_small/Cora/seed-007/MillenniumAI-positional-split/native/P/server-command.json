@@ -1,0 +1,1 @@
+["<work>/mdb_mej_lanzar/build/Release/bin/mdb", "server", "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/Cora/seed-007/MillenniumAI/native/db", "-p", "56321", "-t", "14400", "--browser", "false", "--versioned-buffer", "3GB", "--query-log", "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/Cora/seed-007/MillenniumAI/native/P/query_log"]

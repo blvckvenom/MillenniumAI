@@ -1,0 +1,2 @@
+system,dataset,seed,best_val,test_at_best_val,best_epoch,time_pipeline_s,epochs
+diskgnn,ogbn-products,13,0.905017,0.755668,35,77.416494052,50

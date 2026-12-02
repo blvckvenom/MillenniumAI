@@ -1,0 +1,16 @@
+{
+  "seed": 307,
+  "mode": "millenniumai",
+  "epochs": 50,
+  "updates_expected": 35550,
+  "run": "runs/seed-307/millenniumai",
+  "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-307/millenniumai/evaluation.json",
+  "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+  "purpose": [
+    "accuracy",
+    "timing"
+  ],
+  "initial_seed": 307,
+  "training_order_seed": 307,
+  "neighbor_seed": 307
+}

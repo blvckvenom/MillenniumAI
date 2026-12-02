@@ -1,0 +1,8 @@
+=== ogbn-products seed=13 fanout=5,10 bs=512 lr=0.005 drop=0.3 ep=50 cosine=--cosine ===
+STAGE prepare      cache  (ya existe ogbn-products-offgs)
+STAGE sample       3.66s rc=0
+STAGE pack         3.30s rc=0
+STAGE train       70.46s rc=0
+STAGE eval      1356.17s rc=0
+[eval] RESUMEN ogbn-products seed=13 best_val=0.905017 test_at_best_val=0.755668 best_epoch=35
+=== LISTO ogbn-products seed=13  test@bestval=0.755668  pipeline=77.416494052s ===

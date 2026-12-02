@@ -1,0 +1,4 @@
+{
+  "wall_s": 3613.37927384302,
+  "scope": "Immediately before mode preparation/import through training service shutdown; includes startup, import, preprocessing, evaluation, checkpoints and in-pipeline checks. Excludes preflight, loader check and post-run verification."
+}

@@ -1,0 +1,1 @@
+{"best_epoch": 46, "best_validation": 0.708816, "test_at_best_validation": 0.69901, "training_s": 23.005647292, "end_to_end_s": 27.026843248, "system": "DiskGNN", "dataset": "ogbn-arxiv", "seed": 13, "epochs": 50}

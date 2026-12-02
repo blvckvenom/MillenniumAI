@@ -1,0 +1,16 @@
+{
+  "seed": 601,
+  "mode": "neo4j_gpu",
+  "epochs": 50,
+  "updates_expected": 35550,
+  "run": "runs/seed-601/neo4j_gpu",
+  "shared_evaluation": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-601/millenniumai/evaluation.json",
+  "shared_neo4j_data": "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/neo4j-data",
+  "purpose": [
+    "accuracy",
+    "timing"
+  ],
+  "initial_seed": 601,
+  "training_order_seed": 601,
+  "neighbor_seed": "APOC_UNSEEDED"
+}

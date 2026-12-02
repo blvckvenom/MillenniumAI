@@ -1,0 +1,37 @@
+[seeded_run] seed=13 -> <data>/graphdata/entornos/dgl-diskgnn-20261128/DiskGNN/examples/sampling.py --dataset ogbn-arxiv --fanout 10,15 --batchsize 1024 --store-path <data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/ogbn-arxiv/seed-013/DiskGNN/store --ratio 1.0 --log <data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/ogbn-arxiv/seed-013/DiskGNN/logs/csv/sample.csv
+<data>/graphdata/entornos/dgl-diskgnn-20261128/pytorch2/lib/python3.11/site-packages/dgl/graphbolt/__init__.py:114: GBWarning: 
+An experimental feature for CUDA allocations is turned on for better allocation
+pattern resulting in better memory usage for minibatch GNN training workloads.
+See https://pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf,
+and set the environment variable `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:False`
+if you want to disable it and set it True to acknowledge and disable the warning.
+
+  gb_warning(WARNING_STR_TO_BE_SHOWN)
+<data>/graphdata/entornos/dgl-diskgnn-20261128/pytorch2/lib/python3.11/site-packages/offgs/dataset.py:43: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  return torch.load(self.graph_path)
+<data>/graphdata/entornos/dgl-diskgnn-20261128/pytorch2/lib/python3.11/site-packages/offgs/dataset.py:39: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  return torch.load(self.split_idx_path)
+Namespace(device=0, dataset='ogbn-arxiv', batchsize=1024, fanout='10,15', store_path='<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/ogbn-arxiv/seed-013/DiskGNN/store', log='<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/ogbn-arxiv/seed-013/DiskGNN/logs/csv/sample.csv', ratio=1.0, num_workers=0)
+FusedCSCSamplingGraph(csc_indptr=tensor([      0,     292,     295,  ..., 2484917, 2484938, 2484941]),
+                      indices=tensor([   411,    640,   1162,  ...,  27824, 158981, 169342]),
+                      total_num_nodes=169343, num_edges=2484941,
+                      node_attributes={'test_mask': tensor([0, 0, 0,  ..., 1, 1, 1], dtype=torch.uint8), 'val_mask': tensor([0, 0, 0,  ..., 0, 0, 0], dtype=torch.uint8), 'train_mask': tensor([1, 1, 1,  ..., 0, 0, 0], dtype=torch.uint8), 'feat': tensor([[-0.0579, -0.0525, -0.0726,  ...,  0.1734, -0.1728, -0.1401],
+                              [-0.1245, -0.0707, -0.3252,  ...,  0.0685, -0.3721, -0.3010],
+                              [-0.0802, -0.0233, -0.1838,  ...,  0.1099,  0.1176, -0.1399],
+                              ...,
+                              [-0.2205, -0.0366, -0.4022,  ...,  0.1134, -0.1614, -0.1452],
+                              [-0.1382,  0.0409, -0.2518,  ..., -0.0893, -0.0413, -0.3761],
+                              [-0.0299,  0.2684, -0.1611,  ...,  0.1208,  0.0776, -0.0910]]), 'label': tensor([ 4,  5, 28,  ..., 10,  4,  1]), 'year': tensor([[2013],
+                              [2015],
+                              [2014],
+                              ...,
+                              [2020],
+                              [2020],
+                              [2020]])},
+                      edge_attributes={'_ORIGINAL_EDGE_ID': tensor([   3793,    7420,   14467,  ...,  388473, 2172568, 2484940])},)
+Train Node Ratio: 0.5370224928104498
+Memory consumption: 0.23591232299804688 GB
+  0%|                                                                        | 0/89 [00:00<?, ?it/s]<data>/graphdata/entornos/dgl-diskgnn-20261128/pytorch2/lib/python3.11/site-packages/dgl/graphbolt/item_sampler.py:93: GBWarning: Unknown item name 'seed_nodes' is detected and added into `MiniBatch`. You probably need to provide a customized `MiniBatcher`.
+  gb_warning(
+  6%|███▌                                                            | 5/89 [00:00<00:01, 49.81it/s] 38%|███████████████████████▋                                      | 34/89 [00:00<00:00, 189.72it/s] 72%|████████████████████████████████████████████▌                 | 64/89 [00:00<00:00, 236.90it/s]100%|██████████████████████████████████████████████████████████████| 89/89 [00:00<00:00, 227.44it/s]
+Sampling Time: 0.248	Save Block Time: 0.144	Save Rank Time: 0.020	Total Time: 0.411

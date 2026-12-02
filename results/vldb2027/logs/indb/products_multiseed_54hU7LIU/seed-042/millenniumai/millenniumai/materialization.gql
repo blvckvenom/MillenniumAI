@@ -1,0 +1,1 @@
+CALL gnn_materialize_batches('products_native','node_features',{reorder:1,numHashes:2,force:0}) YIELD totalBatches,totalTimeMs RETURN *

@@ -1,0 +1,28 @@
+{
+  "batch_sizes": {
+    "train": [
+      711,
+      61
+    ],
+    "val": [
+      233,
+      103
+    ],
+    "test": [
+      380,
+      91
+    ]
+  },
+  "counts": {
+    "train": 90941,
+    "val": 29799,
+    "test": 48603
+  },
+  "total": 1324,
+  "export_command": [
+    "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-042/millenniumai/scripts/arxiv_tool",
+    "export",
+    "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-042/millenniumai/millenniumai/db/samples/arxiv_native",
+    "<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-042/millenniumai/millenniumai/mapping.tsv"
+  ]
+}

@@ -1,0 +1,49 @@
+Cora timing contract
+
+Primary common window: operational_wall_s, one continuous monotonic timer per modality.
+Start immediately before mode-specific preparation and fresh import.
+End after checkpoint/evaluation and final database server shutdown.
+Includes startup, import, preparation, evaluations, checkpoints, and in-pipeline verification.
+Excludes campaign staging, input hash manifest verification, preflight, MDB loader checks,
+and post-run assertions and report generation. This is fresh-run wall time for this
+benchmark protocol, including production of the MDB evaluation artifact shared by its
+paired Neo4j executions. Count that shared preparation once for a seed triplet.
+No speedups are produced from nonmatching scopes.
+
+Process wall: guarded_process_wall_s starts before creating the service and ends after
+worker termination, guard acknowledgement and resource collector joins. The two wall
+timers overlap and must not be added. The mode commands have their own separate wall
+scopes. Neo4j training command covers the Python trainer subprocess, including startup,
+measurement output, evaluations and checkpoints. MDB training command is the native GQL
+round trip, including pipeline setup and native finalization. Compare their scope before
+drawing conclusions.
+
+Reusable within a run: import for both, native projection/offline sampling/materialization/
+feature-store build in MDB, and shared frozen eval artifact once per seed. Neo4j samples
+training neighbors online; online_loader_with_sampling_s includes feature loading and
+assembly and is nested within train_batches_including_loader_s. MDB reports native
+trainSeconds and rounded per-epoch train/validation durations. Native per-batch profile
+stage sums are work counters, potentially overlapping; they do not recover an isolated
+wall time for full evaluation or checkpointing. Neo4j evaluation time sums the measured
+validation, test-at-best and final test calls. Both operation windows include evaluation
+and checkpointing. No synthetic MDB full evaluation time is imputed.
+
+Audits: report Neo4j post-import verification separately and the importer command gross
+with checks. Report MDB canonical checks and pack export/verification as separate spans,
+nested in operational wall. Do not add span durations to subcommand timings or to total
+wall. The import metric is script import stages for Neo4j and the import process for MDB,
+so startup/check exclusions differ. Split/sampling packs are validated before training.
+Every observation is labeled accuracy and timing. Only runs with resource-guard PASS
+and validated results enter aggregates; timing statistics require at least three.
+Ten valid seeds are required to call the accuracy campaign complete.
+
+Resource resolution: 100 ms target for cgroup CPU and summed process RSS, 250 ms target
+for per-PID compute VRAM and 1 s target for process SM utilization. Actual timestamps are
+recorded. Report interval CPU pct with 100% = one logical core. CPU measures the owned
+cgroup including database and trainer. Sum of RSS can double-count shared pages.
+RSS, interval CPU maximum, VRAM and utilization maxima are sampled. Short peaks can be
+missed, NVML can omit short GPU work, and SM utilization is unavailable unless a single
+attributed compute PID yields a numeric sample. The SM mean is over available samples,
+not a whole-run average including idle time. Supervisor CPU is outside the cohort;
+resource polling can affect the measured system. No global GPU utilization is imputed
+to a modality. The independent interference guard uses its historical sampling thresholds.

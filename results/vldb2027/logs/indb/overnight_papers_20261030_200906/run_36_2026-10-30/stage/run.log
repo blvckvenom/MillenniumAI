@@ -1,0 +1,5 @@
+Training device: cuda
+Val accuracy: 0.27
+Epoch 0 | Training snapshot saved at benchmark_runs/papers100M_nocache_memtuned_best.pt
+Training duration: 6629.87s
+Skipping final test evaluation (run_test_after_training=False).

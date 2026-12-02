@@ -1,0 +1,14 @@
+{
+  "seed": 101,
+  "mode": "millenniumai",
+  "run": "runs/seed-101/millenniumai",
+  "purpose": [
+    "accuracy",
+    "timing"
+  ],
+  "shared_evaluation": "<data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-101/millenniumai/evaluation.json",
+  "seed_uses": {
+    "initialization_and_training": 101,
+    "offline_sampling_and_batch_order": 101
+  }
+}

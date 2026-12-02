@@ -1,0 +1,103 @@
+{
+  "status": "PASS",
+  "source": "first/runs/seed-042/millenniumai",
+  "source_state_sha256": "9423fe89e6340172e61e189357c164862d6566aa46ea865d21c98c47e458ba64",
+  "seed": 42,
+  "epochs": 50,
+  "updates": 76850,
+  "parameters": 24175,
+  "monitor": {
+    "coverage": {
+      "valid": true,
+      "start_gap_s": 0.0,
+      "end_gap_s": 0.0,
+      "max_sample_gap_s": 0.46160563733428717,
+      "max_allowed_gap_s": 2.0
+    },
+    "observed_s": 2044.0216866303235,
+    "last_counter_s": 1516.095508,
+    "systemd_final_cpu_s": 1516.105,
+    "ack_utc": "2026-11-22T15:29:32.290176+00:00",
+    "last_valid_sample_utc": "2026-11-22T15:29:32.382093+00:00",
+    "unit_exit_utc": "2026-11-22T15:29:32.505005+00:00",
+    "original_errors": [
+      "CPU/RSS: [Errno 2] No such file or directory: '/sys/fs/cgroup/user.slice/user-<uid>.slice/user@<uid>.service/app.slice/pvldb-products-seed-20f4196aead244d1.service/cpu.stat'"
+    ]
+  },
+  "metrics": {
+    "updates": 76850,
+    "epochs": 50,
+    "preflight_status": "PASS",
+    "interference_status": "PASS",
+    "monitor_errors": [
+      "CPU/RSS: [Errno 2] No such file or directory: '/sys/fs/cgroup/user.slice/user-<uid>.slice/user@<uid>.service/app.slice/pvldb-products-seed-20f4196aead244d1.service/cpu.stat'"
+    ],
+    "process_guarded_s": 2044.1949091237038,
+    "training_command_with_eval_s": 1279.9559888960794,
+    "per_epoch_log": "first/runs/seed-042/millenniumai/millenniumai/train-server.log",
+    "command_phases_s": {
+      "import": 77.90656745061278,
+      "prepare-spawn": 0.00041519664227962494,
+      "prepare-ready": 0.6761246118694544,
+      "projection": 66.51724302209914,
+      "node-map": 2.696555000729859,
+      "verify-import": 8.096753031946719,
+      "verify-canonical-span": 11.530407833866775,
+      "sampling": 70.12681324407458,
+      "export-and-verify-evaluation-span": 334.24800656177104,
+      "materialization": 0.0532784890383482,
+      "feature-store": 195.34661302156746,
+      "train-spawn": 0.000681387260556221,
+      "train-ready": 1.5386481685563922,
+      "training": 1279.9559888960794
+    },
+    "cpu_pct_mean_one_core": 74.17210629009324,
+    "cpu_pct_peak_interval_one_core": 604.6642559137402,
+    "cpu_observed_s": 2044.0216866303235,
+    "cpu_sample_intervals": 20358,
+    "rss_sum_peak_sample_bytes": 11848892416,
+    "rss_samples": 20359,
+    "vram_compute_peak_sample_mib": 382,
+    "vram_samples": 7716,
+    "gpu_sm_mean_pct": 11.764661081492765,
+    "gpu_sm_peak_sample_pct": 22,
+    "gpu_sm_samples": 1313,
+    "nominal_cpu_interval_s": 0.1,
+    "nominal_vram_interval_s": 0.25,
+    "nominal_sm_interval_s": 1,
+    "operational_wall_fresh_s": 2041.576026697643,
+    "test_passes": 22,
+    "test_s": null,
+    "validation_accuracy": 0.8958116,
+    "test_at_best_accuracy": 0.7477677,
+    "final_test_accuracy": 0.7472856,
+    "best_epoch": 37,
+    "import_wall_s": 77.90656745061278,
+    "native_projection_s": 66.51724302209914,
+    "native_sampling_s": 70.12681324407458,
+    "native_materialization_s": 0.0532784890383482,
+    "native_feature_store_s": 195.34661302156746,
+    "native_train_seconds": 1229.9764,
+    "native_l4_within_feature_store_s_rounded": 157.4,
+    "verification_and_eval_export_s": 345.7784143956378,
+    "native_recurrent_train_s_rounded_sum": 229.2,
+    "native_validation_s_rounded_sum": 44.800000000000004
+  },
+  "native_sampling_catalog": {
+    "trainBatches": "1537",
+    "validationBatches": "308",
+    "testBatches": "17290",
+    "totalBatches": "19135",
+    "samplingBackend": "CPU_OUT_OF_CORE",
+    "computeMillis": "69272",
+    "sampleContentFp": "bd7858d7c9cb682e",
+    "samplingDirections": "NONE"
+  },
+  "best_epoch_evidence": 37,
+  "evaluation": {
+    "dataset_sha256": "2147e78efbb959ede1b47c24aa3d02db8ea3c22e0e54468b62289aa56aaa98f7",
+    "compressed_bytes": 1086442079,
+    "gzip_integrity": true,
+    "shared_evaluation_batches": 17598
+  }
+}

@@ -1,0 +1,6 @@
+{"status": "WAITING", "utc": "2026-11-23T22:40:51.747576+00:00", "pid": 3297183, "reason": "Awaiting first-recovery PASS and release of the Products lock"}
+{"status": "WAITING", "utc": "2026-11-23T22:40:51.789488+00:00", "pid": 3297184, "reason": "Detached supervisor is waiting for first-recovery"}
+{"status": "VALIDATING", "utc": "2026-11-26T03:02:52.371232+00:00", "pid": 3297184, "reason": "Predecessor reports PASS and released the lock"}
+{"status": "SMOKE", "utc": "2026-11-26T03:06:06.527547+00:00", "pid": 3297184}
+{"status": "FULL", "utc": "2026-11-26T03:47:52.480179+00:00", "pid": 3297184}
+{"status": "PASS", "utc": "2026-11-27T06:17:01.130478+00:00", "pid": 3297184}

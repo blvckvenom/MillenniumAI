@@ -1,0 +1,6 @@
+{
+  "status": "FAILED",
+  "PASS": 0,
+  "FAILED": 1,
+  "BLOCKED": 2
+}

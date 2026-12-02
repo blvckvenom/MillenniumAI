@@ -1,0 +1,1 @@
+["<work>/mdb_mej_lanzar/build/Release/bin/mdb", "import", "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/cora-planetoid-50e/cora-split-planetoid.gql", "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/cora-planetoid-50e/runs/seed-042/native/db", "--with-tensors", "<data>/graphdata/<thesis_data>/datasets/cora/cora_features.npy"]

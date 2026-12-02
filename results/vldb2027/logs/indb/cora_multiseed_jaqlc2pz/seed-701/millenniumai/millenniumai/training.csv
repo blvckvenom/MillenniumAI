@@ -1,0 +1,2 @@
+ranEpochs,bestValAccuracy,testAccuracy,testAccuracyAtBestVal,bestValEpoch,bestCheckpointPath,finalCheckpointPath,trainSeconds
+50,7.26E-1,7.56E-1,7.54E-1,37,"<data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-701/millenniumai/millenniumai/db/projections/cora_pvldb/gnn_output/cora_multiseed/checkpoints/best_model","<data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-701/millenniumai/millenniumai/db/projections/cora_pvldb/gnn_output/cora_multiseed/checkpoints/final_model",9.955874E-1

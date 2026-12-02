@@ -1,0 +1,26 @@
+Directories in use:
+home:         <home>/neo4j-university/neo4j
+config:       <data>/graphdata/pvldb/products/products_java_udp_cpuset42_9UK1Ujpt/full/neo4j_java_udp/runtime/conf
+logs:         <data>/graphdata/pvldb/products/products_java_udp_cpuset42_9UK1Ujpt/full/neo4j_java_udp/runtime/logs
+plugins:      <data>/graphdata/pvldb/products/products_java_udp_cpuset42_9UK1Ujpt/full/neo4j_java_udp/runtime/plugins
+import:       <data>/graphdata/pvldb/products/products_java_udp_cpuset42_9UK1Ujpt/full/neo4j_java_udp/runtime/import
+data:         <data>/graphdata/pvldb/products/products_java_udp_cpuset42_9UK1Ujpt/full/neo4j_java_udp/runtime/data
+certificates: <home>/neo4j-university/neo4j/certificates
+licenses:     <home>/neo4j-university/neo4j/licenses
+run:          <data>/graphdata/pvldb/products/products_java_udp_cpuset42_9UK1Ujpt/full/neo4j_java_udp/runtime/run
+Starting Neo4j.
+WARNING: Using incubator modules: jdk.incubator.vector
+2026-11-26 03:48:53.776+0000 INFO  Logging config in use: Embedded default config 'default-user-logs.xml'
+2026-11-26 03:48:53.782+0000 INFO  Starting...
+2026-11-26 03:48:54.149+0000 INFO  This instance is ServerId{3311eeaf} (3311eeaf-a55d-4833-98b4-c7765d255f9c)
+2026-11-26 03:48:55.968+0000 INFO  Anonymous Usage Data is being sent to Neo4j, see https://neo4j.com/docs/usage-data/
+2026-11-26 03:48:56.045+0000 INFO  Bolt enabled on localhost:40593.
+2026-11-26 03:48:56.052+0000 INFO  Fleet discovery broadcasts have been enabled for 1 network: <ip>
+2026-11-26 03:48:56.053+0000 INFO  id: A4D8C79F84B7237DD4740991AE6675006AB4632DDBFBD1425C1CC0722E8ED9BE
+2026-11-26 03:48:56.053+0000 INFO  name: system
+2026-11-26 03:48:56.053+0000 INFO  creationDate: 2026-11-19T04:04:10.41Z
+2026-11-26 03:48:56.053+0000 INFO  Started.
+2026-11-26 03:48:56.970+0000 INFO  This server has built-in support for online monitoring through Fleet Manager. Visit https://console.neo4j.io to get started!
+2026-11-27 06:16:41.188+0000 INFO  Neo4j Server shutdown initiated by request
+2026-11-27 06:16:41.190+0000 INFO  Stopping...
+2026-11-27 06:16:51.563+0000 INFO  Stopped.

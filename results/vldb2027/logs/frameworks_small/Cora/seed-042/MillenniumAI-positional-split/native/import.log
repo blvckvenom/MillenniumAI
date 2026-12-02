@@ -1,0 +1,60 @@
+Database directory: <data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/Cora/seed-042/MillenniumAI/native/db
+Creating new database
+  db directory:  <data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/Cora/seed-042/MillenniumAI/native/db
+[0;33mWARNING: ERROR on line 1
+[0m[0;33mWARNING: ERROR on line 2
+[0m[0;33mWARNING: ERROR on line 3
+[0m[0;33mWARNING: ERROR on line 4
+[0m[0;33mWARNING: ERROR on line 5
+[0m[0;33mWARNING: ERROR on line 6
+[0m[0;33mWARNING: ERROR on line 7
+[0m[0;33mWARNING: ERROR on line 8
+[0m[0;33mWARNING: ERROR on line 9
+[0m[0;33mWARNING: ERROR on line 10
+[0m[0;33mWARNING: ERROR on line 11
+[0m[0;33mWARNING: ERROR on line 12
+[0m[0;33mWARNING: ERROR on line 13
+[0m[0;33mWARNING: ERROR on line 14
+[0m[0;33mWARNING: ERROR on line 15
+[0m[0;33mWARNING: ERROR on line 16
+[0m[0;33mWARNING: ERROR on line 17
+[0m[0;33mWARNING: ERROR on line 19
+[0m[0;33mWARNING: ERROR on line 2729
+[0m-------------------------------------
+[0;33mWARNING: 
+!!!!!!!!!!!!!! WARNING !!!!!!!!!!!!!!
+  19 errors found.
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+[0mParsing duration: 99 milliseconds
+Processing strings duration: 5 milliseconds
+Process strings and tensors duration: 0 milliseconds
+Write strings and tensors hashes duration: 12 milliseconds
+Write B+tree indexes duration: 3 milliseconds
+Loading node embeddings from: <data>/graphdata/<thesis_data>/datasets/cora/cora_features.npy
+  Shape: 2708 x 1433
+  Dtype: float32
+  Order: C (row-major)
+[ABLATION] MDB_TENSOR_IMPORT_WORKERS=0 source=default
+  Workers: 8 (override via MDB_TENSOR_IMPORT_WORKERS)
+[ABLATION] MDB_FMAT_PAGE_ALIGN= source=default volatile=yes
+  Stored node_features: 2708 x 1433 (<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/Cora/seed-042/MillenniumAI/native/db/gnn_features/node_features.fmat)
+Import node tensors duration: 25 milliseconds
+-------------------------------------
+GQL Catalog:
+  Nodes:                2708
+  Edges:                5429
+     Directed:          5429
+     Undirected:        0
+  Node Labels:          2708
+  Edge Labels:          5429
+  Node Properties:      16248
+  Edge Properties:      0
+  Distinct Node Labels: 1
+  Distinct Edge Labels: 1
+  Distinct Node Keys:   6
+  Distinct Edge Keys:   0
+  GNN Features:         1 registered
+    - node_features
+-------------------------------------
+Total Import duration: 146 milliseconds

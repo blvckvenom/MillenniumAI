@@ -1,0 +1,2 @@
+ranEpochs,bestValAccuracy,testAccuracy,testAccuracyAtBestVal,bestValEpoch,bestCheckpointPath,finalCheckpointPath,trainSeconds
+50,6.9405013E-1,6.824476E-1,6.8234473E-1,48,"<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-307/millenniumai/millenniumai/db/projections/arxiv_pvldb/gnn_output/arxiv_multiseed/checkpoints/best_model","<data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-307/millenniumai/millenniumai/db/projections/arxiv_pvldb/gnn_output/arxiv_multiseed/checkpoints/final_model",4.036455E1

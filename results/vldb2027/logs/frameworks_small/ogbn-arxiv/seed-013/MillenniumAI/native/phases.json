@@ -1,0 +1,123 @@
+{
+  "import_wall_s": 1.2686224775388837,
+  "stages": {
+    "P": {
+      "wall_s": 1.6527906898409128,
+      "query_wall_s": [
+        0.6779750091955066
+      ],
+      "metrics": {
+        "graphName": "brazo_proyeccion",
+        "nodeCount": "169343",
+        "relationshipCount": "1166243",
+        "projectMillis": "666",
+        "featureDim": "128",
+        "numClasses": "40",
+        "topologySnapshotBytes": "10617208"
+      }
+    },
+    "S": {
+      "wall_s": 2.658020312897861,
+      "query_wall_s": [
+        0.9822988687083125
+      ],
+      "metrics": {
+        "sampleName": "brazo_muestra",
+        "projectionName": "brazo_proyeccion",
+        "totalBatches": "167",
+        "trainBatches": "89",
+        "validationBatches": "30",
+        "testBatches": "48",
+        "uniqueNodes": "169343",
+        "storagePath": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/ogbn-arxiv/seed-013/MillenniumAI/native/db/samples/brazo_muestra",
+        "computeMillis": "959",
+        "phase0Triggered": "false",
+        "phase0Succeeded": "false",
+        "phase0WalksDone": "0",
+        "phase0LookupsDone": "0",
+        "phase0Millis": "0",
+        "numWorkersUsed": "16",
+        "sampleContentFp": "04d264acae414a6e",
+        "samplingBackend": "GPU_VRAM_COPY",
+        "samplingDirections": "FORWARD_ONLY",
+        "samplingPlanReason": "GPU: CSR fits VRAM device-resident (10617144 + headroom 805306368 <= raw_free_vram 16357982208), directions=FORWARD_ONLY",
+        "symmetricUsed": "true",
+        "symmetricBuiltOk": "true",
+        "symmetricMs": "12",
+        "symmetricRamBytes": "1354752",
+        "directionalRamFreedBytes": "0",
+        "rssPeakBeforeFreeBytes": "1136656384",
+        "rssPeakAfterFreeBytes": "1327423488",
+        "rssCurrentEndBytes": "1233833984"
+      }
+    },
+    "F": {
+      "wall_s": 3.649056565016508,
+      "query_wall_s": [
+        2.2244433276355267
+      ],
+      "metrics": {
+        "sampleName": "brazo_muestra",
+        "featureName": "node_features",
+        "l1Nodes": "169343",
+        "l2Nodes": "0",
+        "l3Nodes": "0",
+        "l4Nodes": "0",
+        "gpuAvailable": "true",
+        "buildTimeMs": "2213",
+        "slimMb": "0",
+        "reorderedMb": "82",
+        "gpuCacheMb": "83",
+        "cpuCacheMb": "0",
+        "totalDiskMb": "166",
+        "overBudget": "false",
+        "addrTablesMb": "43",
+        "addrTablesBuiltOk": "true",
+        "blocksMb": "80",
+        "blocksBuiltOk": "true",
+        "packedFullMb": "0"
+      }
+    },
+    "T": {
+      "wall_s": 10.689009822905064,
+      "query_wall_s": [
+        9.213985100388527
+      ],
+      "metrics": {
+        "modelName": "graphsage",
+        "ranEpochs": "50",
+        "didConverge": "false",
+        "bestValAccuracy": "6.9405013E-1",
+        "testAccuracy": "6.804724E-1",
+        "testAccuracyAtBestVal": "6.809662E-1",
+        "bestValEpoch": "48",
+        "trainSeconds": "8.741348E0",
+        "assembleSeconds": "1.6839482E0",
+        "forwardSeconds": "8.103446E-1",
+        "backwardSeconds": "2.1871848E0",
+        "l1HitRatio": "1.0E0",
+        "l2HitRatio": "0.0E0",
+        "l3Reads": "0",
+        "l4Reads": "0",
+        "l3BytesDisk": "0",
+        "l4BytesDisk": "0",
+        "totalBytesDisk": "0",
+        "l3ReadAmplification": "0.0E0",
+        "nodesWritten": "0",
+        "nodesInferred": "0",
+        "inferenceMillis": "0.0E0",
+        "writeMillis": "0.0E0",
+        "bestCheckpointPath": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/ogbn-arxiv/seed-013/MillenniumAI/native/db/projections/brazo_proyeccion/gnn_output/brazo_k_t01/checkpoints/best_model",
+        "finalCheckpointPath": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/ogbn-arxiv/seed-013/MillenniumAI/native/db/projections/brazo_proyeccion/gnn_output/brazo_k_t01/checkpoints/final_model",
+        "resumedFromEpoch": "0",
+        "effectivePrefetchWorkers": "8",
+        "peakVramMb": "447",
+        "recommendedL1CacheMb": "14186",
+        "useAddrTablesEffective": "true",
+        "addrTableLoadUs": "3.1940898876404702E1",
+        "writeCoverage": ""
+      }
+    }
+  },
+  "end_to_end_s": 19.918281788006425
+}

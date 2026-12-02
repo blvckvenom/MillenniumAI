@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/scripts/supervisor.py", line 609, in <module>
+    main()
+  File "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/scripts/supervisor.py", line 572, in main
+    production(resume=sys.argv[1:] == ['--resume'])
+  File "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/scripts/supervisor.py", line 599, in production
+    execute(job)
+  File "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/scripts/supervisor.py", line 530, in execute
+    require(not blocked, str(monitor["reason"]))
+  File "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/scripts/run_all.py", line 29, in require
+    raise RuntimeError(message)
+RuntimeError: KNOWN_EXTERNAL_JOB
+
+Resuming after verified cohort shutdown false positive.

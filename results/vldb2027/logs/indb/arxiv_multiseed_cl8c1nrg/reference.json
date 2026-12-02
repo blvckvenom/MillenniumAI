@@ -1,0 +1,5 @@
+{
+  "cora": "<data>/graphdata/pvldb/cora_multiseed_jaqlc2pz",
+  "arxiv": "<data>/graphdata/pvldb/arxiv/arxiv_protocol_20261118T191459Z_6326fd49/infra_20261118T200902Z_9d204cda",
+  "arxiv_completed": "<data>/graphdata/pvldb/arxiv/arxiv_protocol_20261118T191459Z_6326fd49/infra_20261118T200902Z_9d204cda/campaigns/final_20261118T223530Z_c7948387"
+}

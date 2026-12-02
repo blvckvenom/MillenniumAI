@@ -1,0 +1,130 @@
+[2026-10-30T20:09:06-03:00] ===== OVERNIGHT PAPERS100M QUEUE =====
+[2026-10-30T20:09:06-03:00] Deteniendo SOLO Neo4j papers100M...
+Stopping Neo4j............ stopped.
+[2026-10-30T20:09:18-03:00] Ejecutando memory-recommendation para 20 GiB...
+[2026-10-30T20:09:18-03:00] Memory config aplicado:
+server.memory.heap.initial_size=6700m
+server.memory.heap.max_size=6700m
+server.memory.pagecache.size=8700m
+[2026-10-30T20:09:18-03:00] Levantando Neo4j papers100M...
+Directories in use:
+home:         <home>/neo4j-university/neo4j
+config:       <home>/neo4j-university/neo4j/conf
+logs:         <home>/neo4j-university/neo4j/logs
+plugins:      <home>/neo4j-university/neo4j/plugins
+import:       <home>/neo4j-university/neo4j/import
+data:         <home>/neo4j-university/neo4j/data
+certificates: <home>/neo4j-university/neo4j/certificates
+licenses:     <home>/neo4j-university/neo4j/licenses
+run:          <home>/neo4j-university/neo4j/run
+Starting Neo4j.
+WARNING: Using incubator modules: jdk.incubator.vector
+Started neo4j (pid:1817467). It is available at http://127.0.0.1:17474
+There may be a short delay until the server is ready.
+[2026-10-30T20:09:24-03:00] Neo4j papers100M listo en 17687.
+[2026-10-30T20:09:24-03:00] ============================================================
+[2026-10-30T20:09:24-03:00] START STAGE: 01_gpu_cache_smoke
+[2026-10-30T20:09:24-03:00] dataset=papers100M_gpu_cache_smoke
+[2026-10-30T20:09:24-03:00] implementation=matched_products_final
+[2026-10-30T20:09:24-03:00] timeout=90m
+[2026-10-30T20:09:24-03:00] ============================================================
+===== 01_gpu_cache_smoke =====
+Exit status: 1
+Dataset: papers100M_gpu_cache_smoke
+Implementation: matched_products_final
+Result: experiment_results/results/run_35_2026-10-30
+
+===== LOG RELEVANTE =====
+GPUFeatureCache prefill: feature_dim=128, capacity=690699, query_limit=690699, device=cuda
+Traceback (most recent call last):
+
+===== EXACT METRICS =====
+
+===== GPU =====
+GPU utilization avg: 0.00 %
+GPU utilization max: 0 %
+VRAM max: 232 MiB
+VRAM free at peak: 16071 MiB
+
+===== RAM =====
+MemAvailable min: 17.01 GiB
+SwapFree min: 7.68 GiB
+
+===== DISK =====
+Disk free min: 27.73 GiB
+[2026-10-30T20:10:24-03:00] END STAGE: 01_gpu_cache_smoke (status=1)
+[2026-10-30T20:10:24-03:00] GPU cache no completó smoke dentro del límite. Se registra como limitación de escalabilidad.
+[2026-10-30T20:10:24-03:00] Iniciando control NoCache con el nuevo memory split.
+[2026-10-30T20:10:24-03:00] ============================================================
+[2026-10-30T20:10:24-03:00] START STAGE: 04_nocache_memtuned_training
+[2026-10-30T20:10:24-03:00] dataset=papers100M_nocache_memtuned
+[2026-10-30T20:10:24-03:00] implementation=tuned_java_gpu
+[2026-10-30T20:10:24-03:00] timeout=5h
+[2026-10-30T20:10:24-03:00] ============================================================
+===== 04_nocache_memtuned_training =====
+Exit status: 0
+Dataset: papers100M_nocache_memtuned
+Implementation: tuned_java_gpu
+Result: experiment_results/results/run_36_2026-10-30
+
+===== LOG RELEVANTE =====
+Training device: cuda
+Val accuracy: 0.27
+Epoch 0 | Training snapshot saved at benchmark_runs/papers100M_nocache_memtuned_best.pt
+Training duration: 6629.87s
+
+===== EXACT METRICS =====
+validation_accuracy,5562150.113119718,0.26953125
+validation_loss,5562150.113125792,2.794654607772827
+
+===== GPU =====
+GPU utilization avg: 0.11 %
+GPU utilization max: 91 %
+VRAM max: 4492 MiB
+VRAM free at peak: 11811 MiB
+
+===== RAM =====
+MemAvailable min: 10.52 GiB
+SwapFree min: 2.15 GiB
+
+===== DISK =====
+Disk free min: 27.44 GiB
+[2026-10-30T22:01:56-03:00] END STAGE: 04_nocache_memtuned_training (status=0)
+[2026-10-30T22:01:56-03:00] ============================================================
+[2026-10-30T22:01:56-03:00] START STAGE: 05_nocache_memtuned_test_full
+[2026-10-30T22:01:56-03:00] dataset=papers100M_nocache_memtuned_test_full
+[2026-10-30T22:01:56-03:00] implementation=tuned_java_gpu
+[2026-10-30T22:01:56-03:00] timeout=2h
+[2026-10-30T22:01:56-03:00] ============================================================
+===== 05_nocache_memtuned_test_full =====
+Exit status: 0
+Dataset: papers100M_nocache_memtuned_test_full
+Implementation: tuned_java_gpu
+Result: experiment_results/results/run_37_2026-10-30
+
+===== LOG RELEVANTE =====
+Training device: cuda
+Training duration: 0.02s
+Test accuracy: 0.18
+
+===== EXACT METRICS =====
+test_accuracy,5562667.817121646,0.18295868816388366
+
+===== GPU =====
+GPU utilization avg: 0.04 %
+GPU utilization max: 4 %
+VRAM max: 444 MiB
+VRAM free at peak: 15859 MiB
+
+===== RAM =====
+MemAvailable min: 12.29 GiB
+SwapFree min: 4.29 GiB
+
+===== DISK =====
+Disk free min: 27.44 GiB
+[2026-10-30T22:10:57-03:00] END STAGE: 05_nocache_memtuned_test_full (status=0)
+[2026-10-30T22:10:57-03:00] Generando resumen final...
+[2026-10-30T22:10:57-03:00] ============================================================
+[2026-10-30T22:10:57-03:00] QUEUE COMPLETADA
+[2026-10-30T22:10:57-03:00] Resumen: benchmark_runs/overnight_papers_20261030_200906/FINAL_SUMMARY.txt
+[2026-10-30T22:10:57-03:00] ============================================================

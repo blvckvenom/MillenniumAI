@@ -1,0 +1,31 @@
+{
+  "SAGE1.lin_l.weight": [
+    64,
+    100
+  ],
+  "SAGE1.lin_l.bias": [
+    64
+  ],
+  "SAGE1.lin_r.weight": [
+    64,
+    100
+  ],
+  "SAGE2.lin_l.weight": [
+    64,
+    64
+  ],
+  "SAGE2.lin_l.bias": [
+    64
+  ],
+  "SAGE2.lin_r.weight": [
+    64,
+    64
+  ],
+  "classifier.weight": [
+    47,
+    64
+  ],
+  "classifier.bias": [
+    47
+  ]
+}

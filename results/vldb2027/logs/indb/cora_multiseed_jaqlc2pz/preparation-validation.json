@@ -1,0 +1,33 @@
+{
+  "status": "PASS_STATIC",
+  "runs": 30,
+  "seeds": 10,
+  "epochs": 50,
+  "updates_expected_per_run": 250,
+  "tested_using_reference_logs": [
+    "neo4j_cpu",
+    "neo4j_gpu",
+    "millenniumai"
+  ],
+  "resource_attribution_fixture": "PASS: foreign GPU PID excluded and owned PID recorded",
+  "fresh_reference_native_pack_at_launch": true,
+  "training_started": false,
+  "disk_available_bytes": 288087744512,
+  "disk_reserve_bytes": 68719476736,
+  "extra_estimated_budget_bytes": 8589934592,
+  "current_snapshot": {
+    "per_core_busy_pct_single_second": [
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      3.0
+    ],
+    "ram_available_bytes": 30097580032,
+    "gpu_compute_pids": [],
+    "known_external_jobs_affine_to_pool": [],
+    "gpu_device": "NVIDIA GeForce RTX 5070 Ti",
+    "pmon_command_available": true
+  }
+}

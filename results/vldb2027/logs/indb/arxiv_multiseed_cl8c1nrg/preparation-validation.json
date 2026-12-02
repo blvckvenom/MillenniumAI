@@ -1,0 +1,28 @@
+{
+  "status": "PASS_STATIC",
+  "canonical_files_verified": true,
+  "short_configs": 3,
+  "full_configs": 30,
+  "epochs_short": 1,
+  "epochs_full": 50,
+  "nodes_train": 90941,
+  "eval_splits": [
+    29799,
+    48603
+  ],
+  "batches_per_epoch": 711,
+  "partial_batch": 61,
+  "updates_short": 711,
+  "updates_full": 35550,
+  "neo4j_model_parameters_cpu_and_gpu": 27304,
+  "mdb_model_parameters_expected": 27304,
+  "native_checkpoint_shape_gate": true,
+  "monitor_unchanged": true,
+  "native_exporter_read_reference_cora_pack_records": 56,
+  "train_started": false,
+  "available_GiB": 266.67,
+  "new_space_planned_GiB": 40,
+  "reserve_GiB": 64,
+  "sample_payload_upper_GiB_per_pack": 0.306,
+  "pack_estimate_scope": "Historical raw graph-sample upper bound scaled to one 1324-batch Arxiv pack; excludes sidecars, DB, features, logs and checkpoints."
+}

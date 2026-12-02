@@ -1,0 +1,29 @@
+{
+  "matches": [
+    "PyG",
+    "DGL",
+    "DiskGNN"
+  ],
+  "changed_split_nodes": 1827,
+  "split": {
+    "train": {
+      "count": 140,
+      "sha256_i64le": "a103a53f219cde44e3628ccf636c012fb99435a924ae2e947a3f04db437d03d0"
+    },
+    "valid": {
+      "count": 500,
+      "sha256_i64le": "ade6bc10376e996ed21ae31286a4d8dfb651629945f2f5cea2437cd2f117d5f6"
+    },
+    "test": {
+      "count": 1000,
+      "sha256_i64le": "16680ae981534bf8b04697b2c29ae6aa105d20fb580182d87346c5a44cd58634"
+    }
+  },
+  "graph_sha256": "ca427e214ed4c179a49be1f0429043fc7a5b7cf65853c62cf99fd55a3a10c4e7",
+  "native_edges": 5429,
+  "baseline_graph_sha256": "70286fe1603f3b873623b24f4d008a09e84932b310cda85b7ecef492b08e53f2",
+  "native_tensor_sha256": "ea02ce831efe45ab05a7ee97e3681cc957f3d1a592d6f2c1b32e76d926fa5c86",
+  "id_map_sha256": "df950ef8cd1061d39f40c384c46297a38c96403deb099cba046fd122e8d3a976",
+  "canonical_previous_sha256": "c52cc32c9cd63e3dc417fdf7a2c09cb66958f1a84afa19d2f3501be5a23e1871",
+  "planetoid_symmetrized_arcs_with_multiplicity": 10858
+}

@@ -1,0 +1,41 @@
+{
+  "seed": 42,
+  "mode": "neo4j_gpu",
+  "epochs": 50,
+  "updates_expected": 76850,
+  "run": "runs/seed-042/neo4j_gpu",
+  "shared_evaluation": "<data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first/runs/seed-042/millenniumai/evaluation.json",
+  "shared_neo4j_data": "<data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/neo4j-data",
+  "neo4j_snapshot_validation": "<data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/graph-snapshot-source.json",
+  "purpose": [
+    "accuracy",
+    "timing"
+  ],
+  "initial_seed": 42,
+  "training_order_seed": 42,
+  "neighbor_seed": "APOC_UNSEEDED",
+  "ordinal": 3,
+  "total": 3,
+  "status": "PASS",
+  "contaminated": false,
+  "reason": null,
+  "exit_code": 0,
+  "workload": {
+    "utc": "2026-11-26T03:01:59.109050+00:00",
+    "monotonic_s": 7815760.613708045,
+    "child_exit_code": 0,
+    "failure": null,
+    "interrupted": false,
+    "termination_signal": null
+  },
+  "resource_errors": [],
+  "cpu_rss_coverage": {
+    "valid": true,
+    "start_gap_s": 0.0,
+    "end_gap_s": 0.0,
+    "max_sample_gap_s": 0.2610767940059304,
+    "max_allowed_gap_s": 2.0
+  },
+  "guarded_process_wall_s": 94486.52166555636,
+  "finished_utc": "2026-11-26T03:02:00.291790+00:00"
+}

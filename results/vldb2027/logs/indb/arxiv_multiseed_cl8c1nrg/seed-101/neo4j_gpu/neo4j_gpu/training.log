@@ -1,0 +1,87 @@
+Training device: cuda
+Val accuracy: 0.61
+Epoch 0 | Training snapshot saved at <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-101/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Test accuracy: 0.60
+Epoch 1 | Val accuracy: 0.64
+Epoch 1 | Training snapshot saved at <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-101/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 1 | Test accuracy: 0.63
+Epoch 2 | Val accuracy: 0.66
+Epoch 2 | Training snapshot saved at <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-101/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 2 | Test accuracy: 0.65
+Epoch 3 | Val accuracy: 0.66
+Epoch 3 | Training snapshot saved at <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-101/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 3 | Test accuracy: 0.65
+Epoch 4 | Val accuracy: 0.67
+Epoch 4 | Training snapshot saved at <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-101/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 4 | Test accuracy: 0.67
+Epoch 5 | Val accuracy: 0.67
+Epoch 6 | Val accuracy: 0.67
+Epoch 6 | Training snapshot saved at <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-101/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 6 | Test accuracy: 0.66
+Epoch 7 | Val accuracy: 0.67
+Epoch 8 | Val accuracy: 0.67
+Epoch 8 | Training snapshot saved at <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-101/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 8 | Test accuracy: 0.66
+Epoch 9 | Val accuracy: 0.68
+Epoch 9 | Training snapshot saved at <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-101/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 9 | Test accuracy: 0.67
+Epoch 10 | Val accuracy: 0.68
+Epoch 10 | Training snapshot saved at <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-101/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 10 | Test accuracy: 0.67
+Epoch 11 | Val accuracy: 0.68
+Epoch 12 | Val accuracy: 0.68
+Epoch 12 | Training snapshot saved at <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-101/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 12 | Test accuracy: 0.68
+Epoch 13 | Val accuracy: 0.68
+Epoch 14 | Val accuracy: 0.68
+Epoch 15 | Val accuracy: 0.68
+Epoch 16 | Val accuracy: 0.69
+Epoch 16 | Training snapshot saved at <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-101/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 16 | Test accuracy: 0.67
+Epoch 17 | Val accuracy: 0.68
+Epoch 18 | Val accuracy: 0.69
+Epoch 18 | Training snapshot saved at <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-101/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 18 | Test accuracy: 0.68
+Epoch 19 | Val accuracy: 0.69
+Epoch 20 | Val accuracy: 0.69
+Epoch 20 | Training snapshot saved at <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-101/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 20 | Test accuracy: 0.68
+Epoch 21 | Val accuracy: 0.68
+Epoch 22 | Val accuracy: 0.69
+Epoch 22 | Training snapshot saved at <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-101/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 22 | Test accuracy: 0.69
+Epoch 23 | Val accuracy: 0.69
+Epoch 24 | Val accuracy: 0.69
+Epoch 24 | Training snapshot saved at <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-101/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 24 | Test accuracy: 0.68
+Epoch 25 | Val accuracy: 0.69
+Epoch 26 | Val accuracy: 0.69
+Epoch 27 | Val accuracy: 0.69
+Epoch 28 | Val accuracy: 0.69
+Epoch 29 | Val accuracy: 0.69
+Epoch 30 | Val accuracy: 0.69
+Epoch 31 | Val accuracy: 0.69
+Epoch 32 | Val accuracy: 0.69
+Epoch 33 | Val accuracy: 0.69
+Epoch 34 | Val accuracy: 0.69
+Epoch 35 | Val accuracy: 0.69
+Epoch 36 | Val accuracy: 0.69
+Epoch 37 | Val accuracy: 0.69
+Epoch 37 | Training snapshot saved at <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-101/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 37 | Test accuracy: 0.68
+Epoch 38 | Val accuracy: 0.69
+Epoch 39 | Val accuracy: 0.69
+Epoch 40 | Val accuracy: 0.69
+Epoch 41 | Val accuracy: 0.69
+Epoch 42 | Val accuracy: 0.69
+Epoch 42 | Training snapshot saved at <data>/graphdata/pvldb/arxiv_multiseed_cl8c1nrg/full/runs/seed-101/neo4j_gpu/neo4j_gpu/trainer/best_validation.pt
+Epoch 42 | Test accuracy: 0.68
+Epoch 43 | Val accuracy: 0.69
+Epoch 44 | Val accuracy: 0.69
+Epoch 45 | Val accuracy: 0.69
+Epoch 46 | Val accuracy: 0.69
+Epoch 47 | Val accuracy: 0.69
+Epoch 48 | Val accuracy: 0.69
+Epoch 49 | Val accuracy: 0.69
+Training duration: 3899.82s
+Test accuracy: 0.68

@@ -1,0 +1,21 @@
+{
+  "parent": "<data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s",
+  "predecessor": "first-recovery",
+  "native_source": "<data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first/runs/seed-042/millenniumai",
+  "dataset": "ogbn-products",
+  "mode": "neo4j_java_udp",
+  "device": "cuda",
+  "seed": 42,
+  "epochs": 50,
+  "updates": 76850,
+  "steps": [
+    "validation",
+    "smoke",
+    "full"
+  ],
+  "poll_seconds": 60,
+  "wait_max_seconds": 604800,
+  "minimum_free_GiB": 150,
+  "historical_parent": "<data>/graphdata/pvldb/products/products_multiseed_54hU7LIU",
+  "historical_queue": "<data>/graphdata/pvldb/products/products_java_udp_seed42_64bJhESF"
+}

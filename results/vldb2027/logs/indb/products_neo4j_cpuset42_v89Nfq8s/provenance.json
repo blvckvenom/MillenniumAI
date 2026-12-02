@@ -1,0 +1,12 @@
+{
+  "original_parent": "<data>/graphdata/pvldb/products/products_multiseed_54hU7LIU",
+  "original_blocked_stage": "<data>/graphdata/pvldb/products/products_multiseed_54hU7LIU/first-recovery",
+  "original_blocked_java": "<data>/graphdata/pvldb/products/products_java_udp_seed42_64bJhESF",
+  "native_source": "<data>/graphdata/pvldb/products/products_multiseed_54hU7LIU/first/runs/seed-042/millenniumai",
+  "neo4j_snapshot_evidence": "graph-snapshot-source.json",
+  "seed": 42,
+  "epochs": 50,
+  "updates": 76850,
+  "checkpoint_policy": "Unchanged benchmark; fresh Neo4j model at epoch 1",
+  "dependent_java_queue": "<data>/graphdata/pvldb/products/products_java_udp_cpuset42_9UK1Ujpt"
+}

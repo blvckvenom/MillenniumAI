@@ -1,0 +1,1 @@
+CALL graph_project('arxiv_pvldb','Paper','CITES',{orientation:'NATURAL',includeFeatures:'node_features',labelProperty:'label',splitProperty:'split',buildTopologySnapshot:true}) YIELD nodeCount,relationshipCount,featureDim,numClasses,projectMillis RETURN *

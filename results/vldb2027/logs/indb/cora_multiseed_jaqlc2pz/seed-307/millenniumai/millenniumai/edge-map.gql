@@ -1,0 +1,1 @@
+USE cora_pvldb MATCH (a)->(b) RETURN a AS u,b AS v

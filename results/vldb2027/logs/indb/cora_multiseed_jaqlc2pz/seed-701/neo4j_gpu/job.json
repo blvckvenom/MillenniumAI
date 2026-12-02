@@ -1,0 +1,16 @@
+{
+  "seed": 701,
+  "mode": "neo4j_gpu",
+  "run": "runs/seed-701/neo4j_gpu",
+  "purpose": [
+    "accuracy",
+    "timing"
+  ],
+  "shared_evaluation": "<data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-701/millenniumai/evaluation.json",
+  "seed_uses": {
+    "initialization": 701,
+    "torch_rng": 701,
+    "batch_order": 701,
+    "apoc_neighbor_sampling": "UNSEEDED"
+  }
+}

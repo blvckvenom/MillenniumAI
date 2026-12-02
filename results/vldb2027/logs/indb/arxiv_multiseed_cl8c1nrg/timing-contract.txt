@@ -1,0 +1,36 @@
+ogbn-arxiv timing contract
+
+The Cora resource sampler and interference guard are reused. CPU intervals and summed
+per-process RSS target 100 ms; compute VRAM targets 250 ms; process SM utilization
+targets 1 s. JSONL records timestamps/PIDs. Attribution is by owned cgroup membership;
+samples include owned database/trainer and exclude the supervisor. Peaks are sampled.
+RSS can count shared pages twice. SM is conditional on available attributed samples.
+
+The continuous operational timer spans mode preparation through evaluation/checkpoint
+and training-server shutdown. Process wall includes guard handshake and monitor join.
+Preflight, input-hash check and post-run verification are outside the operational timer.
+Record each disjoint preparation command. Do not add nested counters to wall time.
+
+Neo4j imports one verified graph per campaign (smoke/full isolated), then reuses it
+across modes/seeds. Shared canonical files are read-only. Its first fresh operation
+and later reused operations have separate fields. MDB imports into private DBs per
+seed because the feature store uses fixed paths within a DB. Each native pack contains
+one epoch's train batches and shared validation/test batches. Its sampling,
+materialization and feature store operations are charged once per seed. Import,
+projection and pack/feature-store preparation are outside the recurrent training
+command; online Neo4j sampling is in its loader and includes feature fetch/assembly.
+Different system scopes must be shown explicitly. No speedups are computed between
+a fresh and a reused operational window.
+
+Native training procedure timing includes its own evaluation/checkpoint work; native
+rounded epoch logs and batch profile counters remain labeled. Exact full evaluation
+wall time is unavailable for MDB. Neo4j records measured validation, test at strict
+validation improvements, and final test. Native verification includes canonical
+queries and shared-eval export/validation in separately reported spans.
+
+Use all valid seeds for descriptive statistics. At least three valid full runs are
+required for timing aggregation. Smoke is reported separately. Do not publish Cora
+or old Arxiv results as measurements under this protocol. The old adapted Arxiv
+pack took 102.4 s in the GPU sampler for 35,807 samples; the smaller new pack uses
+CPU sampling, so this is context only. Measure new sampling and materialization
+during smoke; no empirical native duration for this configuration is yet available.

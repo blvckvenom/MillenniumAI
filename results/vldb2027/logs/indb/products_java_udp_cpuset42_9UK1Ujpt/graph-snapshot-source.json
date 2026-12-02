@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "nodes": 2449029,
+  "edges": 123718152,
+  "feature_label_split_probes": 258,
+  "edge_probes": 258,
+  "data_directory": "<data>/graphdata/pvldb/products/products_recovery_20261119T164431Z_fb39b7a8/campaigns/restart_prepared_20261119T165715Z_a76cb2c7/bootstrap/neo4j_cpu_data",
+  "old_partial_training_metrics_copied": false,
+  "new_import_executed": false,
+  "new_training_executed": false
+}

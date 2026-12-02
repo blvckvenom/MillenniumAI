@@ -1,0 +1,158 @@
+         98839604 function calls (98760443 primitive calls) in 6629.661 seconds
+
+   Ordered by: cumulative time
+   List reduced from 1004 to 150 due to restriction <150>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+9519/1332    0.049    0.000 11833.524    8.884 threading.py:637(wait)
+9519/1332    0.138    0.000 11783.866    8.847 threading.py:323(wait)
+38083/5326 5972.816    0.157 11685.693    2.194 {method 'acquire' of '_thread.lock' objects}
+      125    0.025    0.000 6586.365   52.691 dataloader.py:728(__next__)
+      125    0.005    0.000 6586.264   52.690 dataloader.py:787(_next_data)
+     1008    0.041    0.000 6575.940    6.524 _common.py:47(_buffer_one_chunk)
+   128614    0.271    0.000 6575.879    0.051 _common.py:334(receive_into_buffer)
+   128952    0.060    0.000 6575.589    0.051 _bolt_socket.py:460(recv_into)
+ 2225/854    0.001    0.000 6575.501    7.700 {built-in method builtins.next}
+     1749    0.002    0.000 6558.100    3.750 _common.py:191(inner)
+     1008    0.003    0.000 6557.163    6.505 _bolt.py:849(fetch_message)
+     1008    0.004    0.000 6557.115    6.505 _common.py:76(pop)
+      753    0.001    0.000 6554.896    8.705 result.py:392(__iter__)
+      124    0.008    0.000 6530.757   52.667 fetch.py:47(fetch)
+      124    0.116    0.001 6402.424   51.632 node_loader.py:143(collate_fn)
+      124    0.003    0.000 3997.748   32.240 Neo4jAbstractGS.py:113(sample_from_nodes)
+      124    1.108    0.009 3926.098   31.662 Neo4jJavaNeighborSampler.py:53(sample_from_nodes)
+      124    0.043    0.000 2536.290   20.454 Neo4jFS.py:247(_get_both_from_db)
+      124    1.184    0.010 2536.246   20.454 Neo4jFS.py:254(_get_both_from_db_java)
+      124    0.002    0.000 2511.076   20.251 node_loader.py:154(filter_fn)
+      124    0.004    0.000 2470.030   19.920 utils.py:209(filter_custom_store)
+      124    0.605    0.005 2469.774   19.918 feature_store.py:344(multi_get_tensor)
+      124    9.766    0.079 2469.158   19.913 Neo4jFS.py:136(_multi_get_tensor)
+        1    0.310    0.310  703.883  703.883 Training.py:284(_run_epoch)
+   128973    0.053    0.000  599.016    0.005 _bolt_socket.py:389(_wait_for_read)
+   129237    0.048    0.000  598.985    0.005 _bolt_socket.py:409(_wait_for_io)
+   128952  598.820    0.005  598.820    0.005 {method 'recv_into' of '_socket.socket' objects}
+     1325    0.105    0.000  239.762    0.181 CPU_utilization_logger.py:39(_sample_process_cpu)
+      123    0.001    0.000  106.426    0.865 pin_memory.py:64(pin_memory)
+      123    0.001    0.000   55.471    0.451 data.py:382(pin_memory)
+     2652    0.020    0.000   49.989    0.019 __init__.py:1025(cpu_percent)
+        1    0.000    0.000   35.654   35.654 Training.py:176(_evaluate_split)
+        1    0.000    0.000   35.654   35.654 evaluate.py:39(evaluate)
+31577/17365    0.032    0.000   30.945    0.002 _pslinux.py:1589(wrapper)
+23729/15535    0.053    0.000   30.832    0.002 _common.py:367(wrapper)
+10845/10844    0.032    0.000   30.741    0.003 _pslinux.py:1827(cpu_times)
+        1    0.000    0.000   24.767   24.767 Neo4jAbstractGS.py:88(get_split)
+      247    0.001    0.000   23.254    0.094 data.py:338(apply)
+      247    0.337    0.001   23.253    0.094 storage.py:196(apply)
+489292/489287    0.074    0.000   20.735    0.000 _common.py:681(open_binary)
+     1008    3.816    0.004   11.439    0.011 __init__.py:289(unpack)
+      246   10.475    0.043   10.475    0.043 {built-in method _collections._count_elements}
+      246    0.002    0.000   10.412    0.042 __init__.py:669(update)
+        1    0.023    0.023    8.260    8.260 CPU_utilization_logger.py:152(burst)
+     1008    7.638    0.008    7.638    0.008 {built-in method neo4j._rust.codec.packstream.v1.unpack}
+      123    0.001    0.000    6.329    0.051 Measurer.py:196(log_edge_visits)
+     1325    0.064    0.000    4.845    0.004 __init__.py:951(children)
+      123    0.018    0.000    4.697    0.038 Training.py:272(_run_batch)
+      124    3.132    0.025    4.611    0.037 Neo4jAbstractGS.py:154(build_topo_etl)
+     1325    0.546    0.000    4.514    0.003 _pslinux.py:1562(ppid_map)
+      123    0.001    0.000    4.084    0.033 Measurer.py:193(log_node_visits)
+      249    0.002    0.000    3.320    0.013 session.py:254(run)
+      249    0.002    0.000    3.214    0.013 result.py:180(_run)
+      249    0.000    0.000    2.268    0.009 result.py:434(_attach)
+     1729    0.004    0.000    2.151    0.001 storage.py:903(recursive_apply)
+      124    2.056    0.017    2.056    0.017 {built-in method torch.isin}
+      124    0.592    0.005    1.573    0.013 {built-in method numpy.fromiter}
+      124    0.008    0.000    1.537    0.012 data.py:358(to)
+489799/489794    1.281    0.000    1.409    0.000 {built-in method _io.open}
+486636/486629    1.366    0.000    1.381    0.000 {method 'read' of '_io.BufferedReader' objects}
+      868    0.001    0.000    1.321    0.002 data.py:364(<lambda>)
+      744    1.321    0.002    1.321    0.002 {method 'to' of 'torch._C.TensorBase' objects}
+      631    1.263    0.002    1.263    0.002 {built-in method torch.tensor}
+      741    1.150    0.002    1.150    0.002 {method 'tolist' of 'torch._C.TensorBase' objects}
+     1326    0.141    0.000    1.011    0.001 _pslinux.py:1523(pids)
+ 15416828    0.985    0.000    0.985    0.000 Neo4jFS.py:197(<genexpr>)
+      249    0.002    0.000    0.914    0.004 _bolt6.py:276(run)
+      861    0.001    0.000    0.823    0.001 data.py:386(<lambda>)
+      615    0.822    0.001    0.822    0.001 {method 'pin_memory' of 'torch._C.TensorBase' objects}
+     1327    0.818    0.001    0.818    0.001 {built-in method posix.listdir}
+ 15898265    0.714    0.000    0.714    0.000 {method 'append' of 'list' objects}
+ 30833656    0.665    0.000    0.665    0.000 Neo4jNoCacheFS.py:28(_update_cached_value)
+ 30833656    0.657    0.000    0.657    0.000 Neo4jNoCacheFS.py:23(_get_cached_value)
+ 1860/248    0.003    0.000    0.652    0.003 module.py:1747(_wrapped_call_impl)
+ 1860/248    0.004    0.000    0.651    0.003 module.py:1755(_call_impl)
+      124    0.003    0.000    0.619    0.005 GraphSAGE.py:62(forward)
+      372    0.016    0.000    0.523    0.001 sage_conv.py:120(forward)
+      624    0.493    0.001    0.493    0.001 {method 'join' of 'str' objects}
+      507    0.001    0.000    0.423    0.001 _bolt.py:802(_append)
+      507    0.001    0.000    0.420    0.001 _common.py:144(append_message)
+14210/14209    0.049    0.000    0.420    0.000 _pslinux.py:1672(_parse_stat_file)
+      868    0.405    0.000    0.405    0.000 {built-in method torch._C._nn.linear}
+      507    0.001    0.000    0.399    0.001 __init__.py:225(pack_struct)
+      507    0.001    0.000    0.396    0.001 __init__.py:232(_pack_struct)
+     1002    0.000    0.000    0.395    0.000 __init__.py:69(_pack)
+     1002    0.391    0.000    0.391    0.000 {built-in method neo4j._rust.codec.packstream.v1.pack}
+489794/489787    0.335    0.000    0.343    0.000 {method '__exit__' of '_io._IOBase' objects}
+14624/14623    0.015    0.000    0.338    0.000 _common.py:728(bcat)
+      744    0.002    0.000    0.336    0.000 linear.py:121(forward)
+14624/14623    0.024    0.000    0.317    0.000 _common.py:711(cat)
+   488874    0.252    0.000    0.252    0.000 {method 'split' of 'bytes' objects}
+      123    0.002    0.000    0.244    0.002 _tensor.py:592(backward)
+      123    0.004    0.000    0.242    0.002 __init__.py:243(backward)
+     8193    0.004    0.000    0.237    0.000 __init__.py:1118(cpu_times)
+      123    0.002    0.000    0.231    0.002 graph.py:815(_engine_run_backward)
+      124    0.230    0.002    0.230    0.002 {built-in method torch.stack}
+      123    0.228    0.002    0.228    0.002 {method 'run_backward' of 'torch._C._EngineBase' objects}
+      372    0.005    0.000    0.170    0.000 torch_geometric.nn.conv.sage_conv_SAGEConv_propagate_woxruyqe.py:109(propagate)
+      123    0.004    0.000    0.155    0.001 optimizer.py:465(wrapper)
+    23460    0.011    0.000    0.148    0.000 Measurer.py:217(log_event)
+    23460    0.135    0.000    0.135    0.000 {method 'writerow' of '_csv.writer' objects}
+     4333    0.006    0.000    0.135    0.000 _pslinux.py:1848(create_time)
+     3008    0.002    0.000    0.120    0.000 __init__.py:313(__init__)
+      371    0.001    0.000    0.120    0.000 profiler.py:770(__enter__)
+      371    0.000    0.000    0.119    0.000 _ops.py:1147(__call__)
+     3008    0.018    0.000    0.118    0.000 __init__.py:316(_init)
+      371    0.118    0.000    0.118    0.000 {built-in method torch._ops.profiler._record_function_enter_new}
+      123    0.002    0.000    0.099    0.001 optimizer.py:60(_use_grad)
+      249    0.001    0.000    0.097    0.000 session.py:122(_connect)
+      249    0.002    0.000    0.097    0.000 workspace.py:149(_connect)
+      123    0.002    0.000    0.096    0.001 adam.py:212(step)
+     1325    0.002    0.000    0.092    0.000 __init__.py:459(_raise_if_pid_reused)
+     1325    0.007    0.000    0.090    0.000 __init__.py:625(is_running)
+     3008    0.005    0.000    0.089    0.000 __init__.py:363(_get_ident)
+      249    0.001    0.000    0.089    0.000 _pool.py:657(acquire)
+      249    0.001    0.000    0.088    0.000 _pool.py:316(_acquire)
+      123    0.001    0.000    0.083    0.001 optimizer.py:130(maybe_fallback)
+      123    0.002    0.000    0.083    0.001 adam.py:865(adam)
+        3    0.000    0.000    0.079    0.026 _pool.py:227(connection_creator)
+        3    0.000    0.000    0.079    0.026 _pool.py:637(opener)
+        3    0.000    0.000    0.079    0.026 _bolt.py:339(open)
+      372    0.001    0.000    0.078    0.000 message_passing.py:577(aggregate)
+      372    0.001    0.000    0.077    0.000 experimental.py:114(wrapper)
+      123    0.005    0.000    0.077    0.001 adam.py:534(_multi_tensor_adam)
+      372    0.006    0.000    0.076    0.000 torch_geometric.nn.conv.sage_conv_SAGEConv_propagate_woxruyqe.py:33(collect)
+      372    0.001    0.000    0.074    0.000 base.py:101(__call__)
+      124    0.000    0.000    0.072    0.001 linear.py:124(forward)
+      372    0.000    0.000    0.072    0.000 basic.py:33(forward)
+   486634    0.072    0.000    0.072    0.000 {method 'rfind' of 'bytes' objects}
+      372    0.001    0.000    0.071    0.000 base.py:173(reduce)
+      372    0.016    0.000    0.071    0.000 _scatter.py:14(scatter)
+      372    0.000    0.000    0.069    0.000 message_passing.py:263(_index_select)
+      372    0.000    0.000    0.068    0.000 message_passing.py:269(_index_select_safe)
+      372    0.068    0.000    0.068    0.000 {method 'index_select' of 'torch._C.TensorBase' objects}
+     1325    0.001    0.000    0.063    0.000 __init__.py:775(create_time)
+     1325    0.050    0.000    0.061    0.000 _pslinux.py:1507(boot_time)
+     2652    0.004    0.000    0.059    0.000 __init__.py:1667(cpu_count)
+        3    0.000    0.000    0.057    0.019 _bolt_socket.py:294(connect)
+        3    0.000    0.000    0.056    0.019 _bolt_socket.py:213(_handshake)
+       21    0.000    0.000    0.056    0.003 _bolt_socket.py:162(_handshake_read)
+       21    0.000    0.000    0.056    0.003 _bolt_socket.py:457(recv)
+       21    0.056    0.003    0.056    0.003 {method 'recv' of '_socket.socket' objects}
+     2652    0.003    0.000    0.055    0.000 _pslinux.py:535(cpu_count_logical)
+     2652    0.052    0.000    0.052    0.000 {built-in method posix.sysconf}
+      123    0.000    0.000    0.047    0.000 _compile.py:41(inner)
+      123    0.001    0.000    0.046    0.000 eval_frame.py:829(_fn)
+   557238    0.045    0.000    0.045    0.000 {method 'isdigit' of 'bytes' objects}
+      123    0.005    0.000    0.044    0.000 optimizer.py:931(zero_grad)
+42143/42109    0.008    0.000    0.043    0.000 {built-in method builtins.isinstance}
+      371    0.007    0.000    0.040    0.000 profiler.py:776(__exit__)
+
+

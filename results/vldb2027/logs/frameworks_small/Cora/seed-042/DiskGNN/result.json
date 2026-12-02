@@ -1,0 +1,1 @@
+{"best_epoch": 6, "best_validation": 0.8, "test_at_best_validation": 0.796, "training_s": 3.013373603, "end_to_end_s": 6.1305449, "system": "DiskGNN", "dataset": "Cora", "seed": 42, "epochs": 50}

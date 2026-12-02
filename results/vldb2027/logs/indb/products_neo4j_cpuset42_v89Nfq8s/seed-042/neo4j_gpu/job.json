@@ -1,0 +1,17 @@
+{
+  "seed": 42,
+  "mode": "neo4j_gpu",
+  "epochs": 50,
+  "updates_expected": 76850,
+  "run": "runs/seed-042/neo4j_gpu",
+  "shared_evaluation": "<data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/first/runs/seed-042/millenniumai/evaluation.json",
+  "shared_neo4j_data": "<data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/neo4j-data",
+  "neo4j_snapshot_validation": "<data>/graphdata/pvldb/products/products_neo4j_cpuset42_v89Nfq8s/graph-snapshot-source.json",
+  "purpose": [
+    "accuracy",
+    "timing"
+  ],
+  "initial_seed": 42,
+  "training_order_seed": 42,
+  "neighbor_seed": "APOC_UNSEEDED"
+}

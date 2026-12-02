@@ -1,0 +1,20 @@
+{
+  "cpu_pct_mean_one_core": 74.17210629009324,
+  "cpu_pct_peak_interval_one_core": 604.6642559137402,
+  "cpu_observed_s": 2044.0216866303235,
+  "cpu_sample_intervals": 20358,
+  "rss_sum_peak_sample_bytes": 11848892416,
+  "rss_samples": 20359,
+  "vram_compute_peak_sample_mib": 382,
+  "vram_samples": 7716,
+  "gpu_sm_mean_pct": 11.764661081492765,
+  "gpu_sm_peak_sample_pct": 22,
+  "gpu_sm_samples": 1313,
+  "nominal_cpu_interval_s": 0.1,
+  "nominal_vram_interval_s": 0.25,
+  "nominal_sm_interval_s": 1,
+  "scope": "Owned cgroup including database, trainer and harness. Excludes external guard. GPU SM when available and exactly one attributable compute PID; only reported samples enter mean. Peaks are sampled. Summed RSS may count shared pages more than once.",
+  "errors": [
+    "CPU/RSS: [Errno 2] No such file or directory: '/sys/fs/cgroup/user.slice/user-<uid>.slice/user@<uid>.service/app.slice/pvldb-products-seed-20f4196aead244d1.service/cpu.stat'"
+  ]
+}

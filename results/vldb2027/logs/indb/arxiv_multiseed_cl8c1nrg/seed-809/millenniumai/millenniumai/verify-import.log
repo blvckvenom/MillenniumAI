@@ -1,0 +1,14 @@
+{
+  "format": "PVLDB_ID_MAP_V1",
+  "verified": true,
+  "dataset_sha256": "b347ab27f755a1d1329b06eb8fbf5b0c002c9b878160b84d195e9a6a5617b17f",
+  "nodes": 169343,
+  "edges": 2315598,
+  "checks": [
+    "all labels",
+    "all splits",
+    "all source feature bytes",
+    "projected edge multiset",
+    "row mapping"
+  ]
+}

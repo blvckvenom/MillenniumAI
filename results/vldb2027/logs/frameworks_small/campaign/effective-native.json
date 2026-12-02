@@ -1,0 +1,194 @@
+{
+  "cora": {
+    "sample_gql": {
+      "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/cora/s.gql",
+      "sha256": "0730292e5b3928e37b9bee94415972192c93d88a367aea54c4258dd739206a23"
+    },
+    "train_gql": {
+      "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/cora/t.gql",
+      "sha256": "fff9398c0302a0615a9ffb54e549fc1a01b4dd70bff5d8940149fcb735b73b87"
+    },
+    "binary": {
+      "path": "<work>/mdb_mej_lanzar/build/Release/bin/mdb",
+      "sha256": "73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de"
+    },
+    "batch_size": 64,
+    "fanouts": [
+      5,
+      10
+    ],
+    "use_predefined_splits": true,
+    "patience": 999,
+    "scheduler": "cosine",
+    "train_options": {
+      "path": "<work>/campana-7jdo/cora/r1/2026-11-23-chicos-cora-amw-b/k_p01/registro/k_t01/opciones.txt",
+      "sha256": "5c4143ce1c4d280b040ca86001188ff88a489fbb308c1112cc2eed7e7962e0c3"
+    },
+    "stage_queries": {
+      "P": {
+        "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/cora/p-queries.json",
+        "sha256": "75ffacae71fe796076a6904b081d19e902ede64ad6ec9f501a3c328000e2896b"
+      },
+      "S": {
+        "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/cora/s-queries.json",
+        "sha256": "1f29554731b5a78ef01bc390cc5756c98366ce126fd3ee6ac6f1323a603010f7"
+      },
+      "F": {
+        "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/cora/f-queries.json",
+        "sha256": "8fd3ffc8d0d61f2a3736ba0b5582f62fd9c77040b84d3453c7fb43e5060c55f5"
+      },
+      "T": {
+        "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/cora/t-queries.json",
+        "sha256": "ca970bdac3800ff852f2b68f832dd13074819cc7b089b188300d00a6ce0b7cde"
+      }
+    },
+    "recorded_stage_metrics": {
+      "P": {
+        "nodeCount": "2708",
+        "relationshipCount": "5429"
+      },
+      "S": {
+        "numWorkersUsed": "4",
+        "samplingBackend": "GPU_VRAM_COPY",
+        "samplingDirections": "FORWARD_ONLY"
+      }
+    },
+    "historical_arm": "<work>/campana-7jdo/cora/r1/2026-11-23-chicos-cora-amw-b/k_p01",
+    "project_gql": {
+      "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/cora/p.gql",
+      "sha256": "96ee5b496e5f27a5fb5da406b8c765b85bf574027faa591875f61e22bc5da926"
+    },
+    "feature_gql": {
+      "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/cora/f.gql",
+      "sha256": "f8bef08ee34051448c17386e5565a5b32aa38914ace84a945b6c46dba8ebc63a"
+    }
+  },
+  "arxiv": {
+    "sample_gql": {
+      "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/arxiv/s.gql",
+      "sha256": "182b4bda2d84d87eb3f0862fd6d877d03122c455846cca45278219a587340329"
+    },
+    "train_gql": {
+      "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/arxiv/t.gql",
+      "sha256": "938d25e5026384539007e72bb45def58c4ea202f8e6ba518b5d2ba84c5afe81d"
+    },
+    "binary": {
+      "path": "<work>/mdb_mej_lanzar/build/Release/bin/mdb",
+      "sha256": "73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de"
+    },
+    "batch_size": 1024,
+    "fanouts": [
+      10,
+      15
+    ],
+    "use_predefined_splits": true,
+    "patience": 999,
+    "scheduler": "cosine",
+    "train_options": {
+      "path": "<work>/campana-7jdo/arxiv/r1/2026-11-23-chicos-arxiv-amw/k_p01/registro/k_t01/opciones.txt",
+      "sha256": "3a3fc506766d7571dc55c7284de4507d874f32b616eac9d215048ef7602a37a6"
+    },
+    "stage_queries": {
+      "P": {
+        "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/arxiv/p-queries.json",
+        "sha256": "39a28fa3388c5f2e351ccba7cefcb542c43e31dff11d70e0463369893564dbad"
+      },
+      "S": {
+        "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/arxiv/s-queries.json",
+        "sha256": "c825a93a1f909cefd38dd42a4bc84447f6aafdf05ae453c81de3b210f679649d"
+      },
+      "F": {
+        "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/arxiv/f-queries.json",
+        "sha256": "8fd3ffc8d0d61f2a3736ba0b5582f62fd9c77040b84d3453c7fb43e5060c55f5"
+      },
+      "T": {
+        "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/arxiv/t-queries.json",
+        "sha256": "f0e212b6c0c5dce002a9deeedc250f1a54259ed1ec4630663b1fd2244bfb218a"
+      }
+    },
+    "recorded_stage_metrics": {
+      "P": {
+        "nodeCount": "169343",
+        "relationshipCount": "1166243"
+      },
+      "S": {
+        "numWorkersUsed": "16",
+        "samplingBackend": "GPU_VRAM_COPY",
+        "samplingDirections": "FORWARD_ONLY"
+      }
+    },
+    "historical_arm": "<work>/campana-7jdo/arxiv/r1/2026-11-23-chicos-arxiv-amw/k_p01",
+    "project_gql": {
+      "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/arxiv/p.gql",
+      "sha256": "1020010bdc45eeceda5d9069752e2b5ec17d4faa818873258696c1d0c9667442"
+    },
+    "feature_gql": {
+      "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/arxiv/f.gql",
+      "sha256": "f8bef08ee34051448c17386e5565a5b32aa38914ace84a945b6c46dba8ebc63a"
+    }
+  },
+  "products": {
+    "sample_gql": {
+      "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/products/s.gql",
+      "sha256": "a3f918188dd021047d7c8fed574b57f89f8522455e7cf45d3bb27d84cd284d8e"
+    },
+    "train_gql": {
+      "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/products/t.gql",
+      "sha256": "e82c5ddc257bf0b8a4ce0ee52586008b468caa789d5bea3856592f5eaed0e52b"
+    },
+    "binary": {
+      "path": "<work>/mdb_mej_lanzar/build/Release/bin/mdb",
+      "sha256": "73af42cd0f3e372dfbf2b143f3992c3fa52842d81f8cf2536e1c0d0aabe3b6de"
+    },
+    "batch_size": 512,
+    "fanouts": [
+      5,
+      10
+    ],
+    "use_predefined_splits": true,
+    "patience": 999,
+    "scheduler": "cosine",
+    "train_options": {
+      "path": "<work>/campana-7jdo/products/r1/2026-11-23-chicos-products-amw/k_p01/registro/k_t01/opciones.txt",
+      "sha256": "d5611ba27fb43a80a0880258444c47dac17b366152d7c8c87e855afb9a8395fd"
+    },
+    "stage_queries": {
+      "P": {
+        "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/products/p-queries.json",
+        "sha256": "39a28fa3388c5f2e351ccba7cefcb542c43e31dff11d70e0463369893564dbad"
+      },
+      "S": {
+        "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/products/s-queries.json",
+        "sha256": "c25b35a8e7a320d44ce19dbb15810a1ad8851f46cfba1c0701cc311e4748a2e8"
+      },
+      "F": {
+        "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/products/f-queries.json",
+        "sha256": "8fd3ffc8d0d61f2a3736ba0b5582f62fd9c77040b84d3453c7fb43e5060c55f5"
+      },
+      "T": {
+        "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/products/t-queries.json",
+        "sha256": "6bbb73cae0c41fe43d54e2109caff559382eaa7f9f670b74a4299057eb62c6f3"
+      }
+    },
+    "recorded_stage_metrics": {
+      "P": {
+        "nodeCount": "2449029",
+        "relationshipCount": "61859140"
+      },
+      "S": {
+        "numWorkersUsed": "16",
+        "samplingBackend": "GPU_VRAM_COPY",
+        "samplingDirections": "FORWARD_ONLY"
+      }
+    },
+    "historical_arm": "<work>/campana-7jdo/products/r1/2026-11-23-chicos-products-amw/k_p01",
+    "project_gql": {
+      "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/products/p.gql",
+      "sha256": "1020010bdc45eeceda5d9069752e2b5ec17d4faa818873258696c1d0c9667442"
+    },
+    "feature_gql": {
+      "path": "<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/historical/native/products/f.gql",
+      "sha256": "f8bef08ee34051448c17386e5565a5b32aa38914ace84a945b6c46dba8ebc63a"
+    }
+  }
+}

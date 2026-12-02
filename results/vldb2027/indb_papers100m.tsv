@@ -1,0 +1,57 @@
+# indb_papers100m.tsv: the Neo4j-based pipeline of Pekkari et al. on ogbn-papers100M, one run (run_36 of 2026-10-30).
+# Backs: Section "Sampling Inside a Graph Database", the paragraph on ogbn-papers100M (123 mini-batches in 6,630 s,
+#   54 s per mini-batch, about 33 s fetching the sampled topology and 21 s fetching its features, the model's passes
+#   under 0.1 s, an epoch of 1,179 mini-batches in about 18 h); the 18 h per epoch of Section "Scale"; and the
+#   statements of the abstract and the introduction that this pipeline spends almost all of its training time fetching
+#   the sampled mini-batches from the database. The 39.5 s per epoch of MillenniumAI it is compared with is
+#   epoch_train_mean_2_to_E_s of variance_runs.tsv.
+# What ran: the pipeline of Pekkari et al. adapted to train on the GPU (the same three changes as indb_runs.tsv), on
+#   Neo4j 2026.06.0, with the implementation, sampler and feature store of the columns of the same names.
+#   GraphSAGE with three SAGEConv mean layers of width 256 and a linear classifier, dropout 0.2, Adam with a learning
+#   rate of 0.001, mini-batches of 1,024 seeds, random seed 42. max_training_size 125,952 = 123 x 1,024 ends the run
+#   after 123 mini-batches, and max_validation_size 256 limits the validation to 256 nodes (validation_acc 0.2695).
+#   No epoch of ogbn-papers100M was completed by this pipeline.
+# Where it ran: the same desktop as every other file of this folder, with the Neo4j database of ogbn-papers100M imported
+#   beforehand (2026-09-02 to 2026-09-04, 47 h 19 min with batched Cypher writes from Python; 111,059,956 Paper nodes,
+#   1,615,685,872 CITES relationships, 1,207,179 training nodes: logs import/db_validation.txt and ingest_time.txt).
+#   Neo4j heap 6700m and page cache 8700m (memory_recommendation.txt). The run was started by queue.sh. Code: the
+#   pipeline repository at commit 69e56e2 with the changes the environment.txt of the consolidation lists; a later
+#   commit, cbc1512 of 2026-11-02, adds the two configuration files copied in pipeline_config_cbc1512/, which match
+#   config.json of the run in every value config.json records. Python 3.12 with PyTorch 2.7.1 and PyG 2.7.0.
+# Columns:
+#   run, campaign, stage: the result folder of the pipeline, the overnight queue that started it and the queue stage.
+#   started_local, ended_local: timing.txt of the stage (local time, UTC-3), the whole stage including the Python start.
+#   implementation, sampler, feature_store, model_device, model, hidden_dim, num_neighbors_config, batch_size, shuffle,
+#   drop_last, max_training_size, max_validation_size, max_epochs, max_train_seconds: config.json of the run.
+#   batches: start/end_batch_fetch pairs of measurements.csv (training mini-batches). seed_nodes: nbr_training_datapoints.
+#   training_duration_s: "Training duration" of run.log (the 6,630 s of the paper). s_per_batch = training_duration_s /
+#   batches (53.90 s, the 54 s of the paper).
+#   epoch_s: epoch_end minus epoch_start of measurements.csv.
+#   batch_fetch_s: sum of end_batch_fetch minus start_batch_fetch over the 123 mini-batches (sampling the topology in
+#   Neo4j, fetching the features, building the mini-batch): 99.2 % of training_duration_s.
+#   topo_fetch_s, feat_fetch_s: sums of topo_fetch_ms and feat_fetch_ms over the first 123 events of measurements.csv,
+#   one per training mini-batch (a 124th event of each belongs to the validation batch and is excluded): 32.69 and
+#   20.58 s per mini-batch, the 33 and 21 s of the paper; the two sum to 53.27 s per mini-batch, the rest of the 53.90
+#   s is extraction, deserialization and the model.
+#   model_processing_s, model_processing_max_s: sum and maximum of end_batch_processing minus start_batch_processing
+#   (forward, backward and optimizer step): 0.037 s per mini-batch on average, 0.545 s at most.
+#   validation_s, validation_acc: the one validation over 256 nodes after the 123 mini-batches.
+#   These sums equal the row papers_nocache_memtuned of the pipeline's own consolidation (neo4j_final_metrics.csv in
+#   logs/indb/overnight_papers_20261030_200906/final_consolidation/) to 1e-6 s.
+#   train_nodes: db_validation.txt of the import. batches_full_epoch = ceil(train_nodes / batch_size) = 1,179.
+#   extrapolated_epoch_h = batches_full_epoch x s_per_batch / 3600 = 17.65 h, the "about 18 h" of the paper.
+#   gpu_util_mean_pct, vram_max_mib: mean of utilization.gpu and maximum of memory.used in gpu.csv (nvidia-smi every
+#   second, whole GPU, every process). mem_available_min_gib, swap_free_min_gib: minima of MemAvailable and SwapFree of
+#   the whole machine in memory.csv (/proc/meminfo every 5 s, kB / 1024^2).
+#   memory_max, swap_max, cpu_affinity, page_cache_dropped: the settings of the run as queue.sh started it ('not set':
+#   queue.sh set no such limit).
+#   neo4j_heap, neo4j_pagecache: the memory settings queue.sh applied before the run. pipeline_commit: environment.txt.
+#   log_dir: the raw logs of the run. Their files: config.json, measurements.json, measurements.csv.gz (every event the
+#   pipeline's measurer recorded, compressed), validation_accuracies.csv and train_profile.txt (the run folder);
+#   stage/ (run.log, summary.txt, timing.txt, exit_status.txt, result_dir.txt, memory.csv, gpu.csv, disk.csv of the
+#   queue stage); and, one level up, queue.sh, queue.log, resources.log, memory_recommendation.txt, FINAL_SUMMARY.txt,
+#   final_consolidation/ (environment.txt, neo4j_final_metrics.csv, RESULTS_SUMMARY.md), import/ and
+#   pipeline_config_cbc1512/. The per-node and per-edge visit counts of the run (51 and 259 MB) are not included.
+#   The logs are published with the substitutions listed in logs/indb/README.md and no other change.
+run	campaign	stage	started_local	ended_local	dataset	implementation	sampler	feature_store	model_device	model	hidden_dim	num_neighbors_config	batch_size	shuffle	drop_last	max_training_size	max_validation_size	max_epochs	max_train_seconds	batches	seed_nodes	training_duration_s	epoch_s	batch_fetch_s	topo_fetch_s	feat_fetch_s	model_processing_s	model_processing_max_s	validation_s	validation_acc	s_per_batch	train_nodes	batches_full_epoch	extrapolated_epoch_h	gpu_util_mean_pct	vram_max_mib	mem_available_min_gib	swap_free_min_gib	memory_max	swap_max	cpu_affinity	page_cache_dropped	neo4j_heap	neo4j_pagecache	pipeline_commit	log_dir
+run_36_2026-10-30	overnight_papers_20261030_200906	04_nocache_memtuned_training	2026-10-30T20:10:24-03:00	2026-10-30T22:01:56-03:00	ogbn-papers100M	tuned_java_gpu	Neo4jJavaNeighborSampler	Neo4jNoCacheFS	cuda	GraphSAGE	256	10,15,20	1024	false	true	125952	256	1	8400	123	125952	6629.87	6593.973915	6575.4859	4020.569175	2531.616945	4.517199	0.545343	35.653804	0.269531	53.901382	1207179	1179	17.652703	0.111061	4492	10.516521	2.149185	not set	not set	not set	no	6700m	8700m	69e56e2 with uncommitted changes	results/vldb2027/logs/indb/overnight_papers_20261030_200906/run_36_2026-10-30

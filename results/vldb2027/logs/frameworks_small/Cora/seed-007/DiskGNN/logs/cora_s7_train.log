@@ -1,0 +1,130 @@
+<data>/graphdata/entornos/dgl-diskgnn-20261128/pytorch2/lib/python3.11/site-packages/dgl/graphbolt/__init__.py:114: GBWarning: 
+An experimental feature for CUDA allocations is turned on for better allocation
+pattern resulting in better memory usage for minibatch GNN training workloads.
+See https://pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf,
+and set the environment variable `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:False`
+if you want to disable it and set it True to acknowledge and disable the warning.
+
+  gb_warning(WARNING_STR_TO_BE_SHOWN)
+[capture] seed=7 lanzando tmt.start(): Namespace(device=0, batchsize=64, dataset='cora', fanout='5,10', dropout=0.5, hidden=256, model='SAGE', dir='<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/Cora/seed-007/DiskGNN/store', cpu_cache_size=819000, gpu_cache_size=546000, blowup=-1.0, num_epoch=50, ratio=1.0, log='<data>/graphdata/pvldb/table2_amw_50e_KnCSuLAV/runs/Cora/seed-007/DiskGNN/logs/csv/train.csv', debug=False, log_every=1)
+<data>/graphdata/entornos/dgl-diskgnn-20261128/DiskGNN/examples/train_multi_thread.py:439: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  cached_nodes = torch.load(f"{aux_dir}/cached_nodes.pt")
+<data>/graphdata/entornos/dgl-diskgnn-20261128/DiskGNN/examples/train_multi_thread.py:447: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  cache_rev_idx = torch.load(f"{aux_dir}/cache_rev_idx.pt")
+<data>/graphdata/entornos/dgl-diskgnn-20261128/pytorch2/lib/python3.11/site-packages/offgs/dataset.py:23: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  return torch.load(self.labels_path)
+Memory Occupation: 0.12475204467773438 GB
+[capture] Adam interceptado: lr=0.01 cosine=True
+<data>/graphdata/entornos/dgl-diskgnn-20261128/pytorch2/lib/python3.11/site-packages/offgs/dataset.py:39: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  return torch.load(self.split_idx_path)
+<data>/graphdata/entornos/dgl-diskgnn-20261128/DiskGNN/examples/train_multi_thread.py:23: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  blocks = torch.load(f"{path}/train-{i}.pt")
+<data>/graphdata/entornos/dgl-diskgnn-20261128/DiskGNN/examples/train_multi_thread.py:39: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  ) = torch.load(f"{aux_dir}/meta_data/train-aux-meta-{i}.pt")
+<data>/graphdata/entornos/dgl-diskgnn-20261128/DiskGNN/examples/train_multi_thread.py:43: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  ) = torch.load(f"{aux_dir}/meta_data/disk-cold-idx-{i}.pt")
+Label Ratio: 0.051698670605613, Down Sample: 1.0
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]<data>/graphdata/entornos/dgl-diskgnn-20261128/DiskGNN/examples/train_multi_thread.py:24: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.
+  output_nodes = torch.load(f"{path}/out-nid-{i}.pt")
+ 33%|█████████████████████▋                                           | 1/3 [00:00<00:00,  3.57it/s]100%|█████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 10.36it/s]
+Epoch: 0	Graph Load Time: 0.027	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.292	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 25.71%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 247.06it/s]
+Epoch: 1	Graph Load Time: 0.002	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.025	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 74.29%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 290.81it/s]
+Epoch: 2	Graph Load Time: 0.002	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.016	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 91.43%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 282.30it/s]
+Epoch: 3	Graph Load Time: 0.001	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.017	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 92.86%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 287.98it/s]
+Epoch: 4	Graph Load Time: 0.004	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.020	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 97.86%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 204.64it/s]
+Epoch: 5	Graph Load Time: 0.004	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.018	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 214.73it/s]
+Epoch: 6	Graph Load Time: 0.004	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.020	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 224.74it/s]
+Epoch: 7	Graph Load Time: 0.004	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.019	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 279.15it/s]
+Epoch: 8	Graph Load Time: 0.001	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.019	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 250.73it/s]
+Epoch: 9	Graph Load Time: 0.001	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.017	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 257.64it/s]
+Epoch: 10	Graph Load Time: 0.003	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.021	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 319.95it/s]
+Epoch: 11	Graph Load Time: 0.003	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.015	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 453.14it/s]
+Epoch: 12	Graph Load Time: 0.000	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.015	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 441.43it/s]
+Epoch: 13	Graph Load Time: 0.001	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.015	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 346.67it/s]
+Epoch: 14	Graph Load Time: 0.002	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.015	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 438.66it/s]
+Epoch: 15	Graph Load Time: 0.000	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.017	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 415.44it/s]
+Epoch: 16	Graph Load Time: 0.001	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.016	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 432.67it/s]
+Epoch: 17	Graph Load Time: 0.001	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.018	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 423.58it/s]
+Epoch: 18	Graph Load Time: 0.000	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.015	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 440.50it/s]
+Epoch: 19	Graph Load Time: 0.000	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.012	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 452.18it/s]
+Epoch: 20	Graph Load Time: 0.000	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.013	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 316.98it/s]
+Epoch: 21	Graph Load Time: 0.003	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.014	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 443.31it/s]
+Epoch: 22	Graph Load Time: 0.001	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.015	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 434.15it/s]
+Epoch: 23	Graph Load Time: 0.001	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.016	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 291.91it/s]
+Epoch: 24	Graph Load Time: 0.004	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.013	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 441.40it/s]
+Epoch: 25	Graph Load Time: 0.001	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.015	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 433.97it/s]
+Epoch: 26	Graph Load Time: 0.000	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.013	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 450.42it/s]
+Epoch: 27	Graph Load Time: 0.000	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.015	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 447.85it/s]
+Epoch: 28	Graph Load Time: 0.000	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.015	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 436.89it/s]
+Epoch: 29	Graph Load Time: 0.000	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.013	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 331.36it/s]
+Epoch: 30	Graph Load Time: 0.003	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.014	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 444.23it/s]
+Epoch: 31	Graph Load Time: 0.000	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.015	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 421.20it/s]
+Epoch: 32	Graph Load Time: 0.000	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.016	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 412.43it/s]
+Epoch: 33	Graph Load Time: 0.001	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.016	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 294.72it/s]
+Epoch: 34	Graph Load Time: 0.004	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.014	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 411.99it/s]
+Epoch: 35	Graph Load Time: 0.001	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.014	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 312.36it/s]
+Epoch: 36	Graph Load Time: 0.003	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.015	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 450.32it/s]
+Epoch: 37	Graph Load Time: 0.001	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.013	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 344.17it/s]
+Epoch: 38	Graph Load Time: 0.002	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.017	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 393.01it/s]
+Epoch: 39	Graph Load Time: 0.001	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.014	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 321.25it/s]
+Epoch: 40	Graph Load Time: 0.003	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.015	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 436.94it/s]
+Epoch: 41	Graph Load Time: 0.001	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.015	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 429.22it/s]
+Epoch: 42	Graph Load Time: 0.001	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.015	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 444.39it/s]
+Epoch: 43	Graph Load Time: 0.000	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.015	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 312.62it/s]
+Epoch: 44	Graph Load Time: 0.003	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.013	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 435.32it/s]
+Epoch: 45	Graph Load Time: 0.001	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.015	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 440.10it/s]
+Epoch: 46	Graph Load Time: 0.001	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.015	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 451.16it/s]
+Epoch: 47	Graph Load Time: 0.000	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.015	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 330.00it/s]
+Epoch: 48	Graph Load Time: 0.003	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.014	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+  0%|                                                                         | 0/3 [00:00<?, ?it/s]100%|████████████████████████████████████████████████████████████████| 3/3 [00:00<00:00, 441.66it/s]
+Epoch: 49	Graph Load Time: 0.000	Feature Load Time: 0.000	Train Time: 0.000	Epoch Time: 0.014	Cold Feats Num: 0	Input Feature Num: 2125139	Train acc: 100.00%
+Avg Epoch Time: 0.016
+[capture] LISTO. 50 checkpoints, ultimo ep49.

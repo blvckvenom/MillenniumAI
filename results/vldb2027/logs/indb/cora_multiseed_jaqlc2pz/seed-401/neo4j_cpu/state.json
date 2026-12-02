@@ -1,0 +1,24 @@
+{
+  "seed": 401,
+  "mode": "neo4j_cpu",
+  "run": "runs/seed-401/neo4j_cpu",
+  "purpose": [
+    "accuracy",
+    "timing"
+  ],
+  "shared_evaluation": "<data>/graphdata/pvldb/cora_multiseed_jaqlc2pz/runs/seed-401/millenniumai/evaluation.json",
+  "seed_uses": {
+    "initialization": 401,
+    "torch_rng": 401,
+    "batch_order": 401,
+    "apoc_neighbor_sampling": "UNSEEDED"
+  },
+  "ordinal": 14,
+  "total": 30,
+  "status": "PASS",
+  "contaminated": false,
+  "reason": null,
+  "exit_code": 0,
+  "guarded_process_wall_s": 48.362342577427626,
+  "finished_utc": "2026-11-20T18:36:34.319304+00:00"
+}
