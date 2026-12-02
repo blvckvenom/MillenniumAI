@@ -47,6 +47,12 @@ published, and its `scripts/` hold the measured version of every script `main` a
 versions of `README.md`, `third_party/DEPENDENCIES.md` and some wiki pages that `main` corrected. Building a clone of
 the tag or the archive gives the same code.
 
+`main` has changed since the tag. The commits from `809b76f43d8f180d7260a3bdf13af16769b5d075` to
+`a7de6e9acbd5023a9b6f77569e05703761bfa54d` added `gnn_embed`, the procedure that computes the embedding of every node
+one layer at a time. It takes part in no measured run, and a binary built from `main` at or after the first of those
+commits is not the measured binary: its `src/` and `CMakeLists.txt` differ from the tag's. To build the measured
+code, use the tag or the archive, not `main`.
+
 The SHA-256 of the binary is the `binary_sha256` column of
 [`results/vldb2027/first_run.tsv`](../results/vldb2027/first_run.tsv). A binary built from the same tree with the
 same toolchain does not reproduce that hash byte for byte, since the build uses `-march=native`; it runs the same
