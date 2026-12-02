@@ -30,13 +30,14 @@ each of those runs is in the header and columns of its file.
 
 The same code runs these queries in two forms:
 
-- **The amw2026 release** of this repository, file `MillenniumDB-amw2026.tar.gz`, built from the `main` branch. Besides
+- **The amw2026 release** of this repository, file `MillenniumDB-amw2026.tar.gz`, published with the `amw2026` tag. Besides
   the four queries of the procedure, it answers the paper's hybrid queries, which combine a search over the embeddings
   written back by training with a graph pattern: a `CALL` composes with the `MATCH` that follows it, `ELEMENT_ID` names a
   node or an edge, and an edge pattern over a projection answers both orientations. `graph_project` writes the
   undirected copy of the topology by itself (section 7). The archive holds the complete source, except editor settings
   that take no part in the build.
-- **The `main` branch**, which holds the same code.
+- **The `amw2026` tag** of this repository, which holds the same code. The `main` branch has changed since that tag
+  and does not.
 
 Both read the list of fanouts in the order of DGL and DiskGNN, as the paper writes it: `[10,15,20]`, with the hop next
 to the seeds last. The paper's listings run on either as printed, but they are abbreviated: the measured runs used the
@@ -71,7 +72,7 @@ tar xzf MillenniumDB-amw2026.tar.gz
 cd MillenniumDB-amw2026
 ```
 
-For `main`, clone this repository and work from its root directory. Then, in either case:
+For the tag, clone this repository, run `git checkout amw2026` and work from its root directory. Then, in either case:
 
 ```bash
 # Four dependencies are not in the repository and go inside third_party/, as a directory or a link:
