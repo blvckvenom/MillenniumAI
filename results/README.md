@@ -62,6 +62,7 @@ The TSV files also open in any spreadsheet; skip the lines that start with `#`.
 | `papers100m_diskgnn_accuracy.tsv` | DiskGNN's accuracy on ogbn-papers100M on the same machine (Table 1) |
 | `papers100m_diskgnn_epoch_times.tsv` | DiskGNN's epoch times and cache sweep on ogbn-papers100M (Table 2 and text) |
 | `papers100m_baselines.tsv` | PyG, DGL and Neo4j GDS on ogbn-papers100M, and DiskGNN's published values |
+| `papers100m_neo4j_gds_note.md` | the note written on the day of the Neo4j GDS attempt on ogbn-papers100M, with GDS's own memory estimate |
 | `baselines_memory_log.txt` | the kernel and systemd log lines behind the memory statements of `papers100m_baselines.tsv` and `small_graphs_runs.tsv` |
 | `hybrid_queries.tsv` | the write-back, the HNSW index and the hybrid queries of the camera-ready version |
 
@@ -108,15 +109,16 @@ Everything in this folder is about ogbn-papers100M unless a file says otherwise.
 - **One machine.** A desktop with a 20-core Intel Core Ultra 7 265, 32 GB of RAM (MemTotal 30.96 GiB), a 16 GB NVIDIA
   RTX 5070 Ti and NVMe drives, on Ubuntu 24.04 with CUDA 12.8.
 - **Memory limits.** Each runs file gives the limits of its runs in `memory_max` and `swap_max` (`memory_max_gib` in
-  `first_run.tsv`), and its header says how the server was
+  `first_run.tsv`, `memory_max_bytes` in `frameworks_small_runs.tsv`), and its header says how the server was
   started. The runs of the final binary on ogbn-papers100M start a fresh server with the page cache dropped, inside a
   systemd scope with `MemoryMax=28G` and `MemorySwapMax=0`; `-` in those columns means a server without a scope. The
   DiskGNN runs sat in a scope whose `MemoryMax` was the machine's RAM minus 2 GiB (30367660K), with no swap limit and
   two extra swap files switched on;
   DiskGNN used swap while packing, and while training in `d10_r1`, `d10_r2`, `d15_a`, `d15_b` and `r6_dg2`, whose
-  caches were larger than its default 5 GB (`peak_swap_mib_packing`, `peak_swap_mib_training`). The runs of the
-  `ablation_previous_binary*` files record their scope in the `alcance` keys of the `resumen.txt` of their log
-  folders.
+  caches were larger than its default 5 GB (`peak_swap_mib_packing`, `peak_swap_mib_training`). In the campaigns of
+  `frameworks_small_runs.tsv` and `indb_runs.tsv`, every system ran in its own systemd service with the same memory
+  limit, 24 GiB, on the same six cores, CPUs 2 to 7. The runs of the `ablation_previous_binary*` files record their
+  scope in the `alcance` keys of the `resumen.txt` of their log folders.
 - **One row per run.** A file ending in `_runs.tsv` has one row per run or per call, and one ending in `_epochs.tsv`
   one row per epoch. The figures the paper prints are means of those rows; the header of each file says how every
   column was obtained.
@@ -135,7 +137,8 @@ Everything in this folder is about ogbn-papers100M unless a file says otherwise.
 - **Drives.** `read_bytes_data_disk` is what a run read from the NVMe drive that holds the data, and
   `read_bytes_usb` what it read from the two USB drives plugged into the machine.
 - **Outcome.** An exit code of 0 means the run ended well. A run that failed or was killed is kept as a row with its
-  code, and the header of its file says how to read it.
+  code, and the header of its file says how to read it. `frameworks_small_runs.tsv` and `indb_runs.tsv` also give the
+  status their harness recorded (`status`; `harness_status` and `admitted_status`).
 - **Raw logs.** A table with a `log_dir` or `log_dirs` column names the folder of the logs of each row, as a path
   from the root of this repository (`results/vldb2027/logs/...`). Not every table has one. The logs of every run of
   `ablation_runs.tsv` that started are under `logs/ablation/<campaign>/<run>/`; the run of `first_run.tsv` and
@@ -143,8 +146,11 @@ Everything in this folder is about ogbn-papers100M unless a file says otherwise.
   are the six `k_*` runs of that campaign. The logs of the `ablation_previous_binary*` files are in
   `logs/ablation_previous_binary/<run>/`, found by run identifier, except that the DiskGNN rows of those files (stage
   `diskgnn`) have theirs in `logs/diskgnn/<run>/`, and the Cora rehearsal (block I), `d_debug` and `r3_amw` have none;
-  `r3_amw_rep`, the repeat of `r3_amw` in a campaign of its own, has its own row and folder. `hybrid_queries.tsv`
-  and `hybrid_exactness.tsv` belong to the one run of `embeddings_cost.tsv`. The per-epoch files are joined to their runs file by `run`. The section "Raw logs" says what
+  `r3_amw_rep`, the repeat of `r3_amw` in a campaign of its own, has its own row and folder. The rows of
+  `frameworks_small_runs.tsv`, `indb_runs.tsv` and `indb_papers100m.tsv` name theirs in `log_dir`, under
+  `logs/frameworks_small/` and `logs/indb/`; these two folders are published with placeholders in place of paths and
+  names (section "Raw logs"). `hybrid_queries.tsv` and `hybrid_exactness.tsv` belong to the one run of
+  `embeddings_cost.tsv`. The per-epoch files are joined to their runs file by `run`. The section "Raw logs" says what
   the log files hold.
 
 ### Which code each part comes from
@@ -154,8 +160,10 @@ Everything in this folder is about ogbn-papers100M unless a file says otherwise.
 | The files of this folder not named in the rows below, and their logs | the final binary of the submission, SHA-256 `73af42cd…`, built from commit `2a26fe423` | the `binary_sha256` column of the runs files (`first_run.tsv`, `variance_runs.tsv`, `products_runs.tsv`, `small_graphs_runs.tsv`, `ablation_runs.tsv`, `topology_tiering_runs.tsv`, `matched_cache_runs.tsv`, `memory_budget_runs.tsv`, `embeddings_cost.tsv`); the header of the files without that column, which names the runs file they belong to; and the `binario_sha256` key of the `resumen.txt` of each of the 291 log folders of those runs |
 | `ablation_previous_binary*.tsv` and `logs/ablation_previous_binary/` | four earlier binaries: two builds of the code before the final one and two of the workshop code | the file name, the note that opens each file with the four hashes, and the `version` column |
 | `diskgnn_runs.tsv`, `diskgnn_epochs.tsv` and `logs/diskgnn/` | DiskGNN, commit `2a6e1f52`, with no change to the files it executes; the ten runs `dv_r01` to `dv_r10` trained through our wrapper `diskgnn_captura.py`, and their checkpoints were scored with our `diskgnn_puntuar.py`, both in [reproducibility/vldb2027/diskgnn/](../reproducibility/vldb2027/diskgnn/) | the file name and the `diskgnn_commit` and `executed_files_changed` columns; `captura_sha256` and `puntuar_sha256` of the logs. The `binario_sha256` of those logs is the Python interpreter that ran DiskGNN |
+| `frameworks_small_runs.tsv`, `frameworks_small_epochs.tsv` and `logs/frameworks_small/` | MillenniumAI: the final binary, SHA-256 `73af42cd…`, which the harness recorded for the path of the binary before the campaign started. PyG 2.8.0 (pyg_lib 0.5.0, torch_sparse 0.6.18), DGL 2.5 and torch 2.7.0+cu128 under Python 3.11.15, one environment for the three baselines. DiskGNN, commit `2a6e1f52` (offgs 0.1), through the adapter of the workshop paper, copied into each DiskGNN log folder | the `library_versions` and `code` columns and the header of `frameworks_small_runs.tsv`; `campaign/ready.log` and `campaign/effective-native.json` of `logs/frameworks_small/` |
+| `indb_runs.tsv`, `indb_papers100m.tsv` and `logs/indb/` | the pipeline of Pekkari et al. with three changes in its Python code (training on the GPU, a GraphSAGE-mean model, a GPU feature cache that fills its budget), on Neo4j 2026.06.0 with APOC 2026.06.0 and, for the Java sampler, the pipeline's procedure plugin `neo4j-gcn-plugin` 1.0.0, under Python 3.12 with PyTorch 2.7.1+cu128 and PyG 2.7.0, the versions of the pipeline's installed environment; for the ogbn-papers100M run, the pipeline at commit `69e56e2` (`pipeline_commit`), whose two configuration files a later commit, `cbc1512`, adds. MillenniumAI: the final binary `73af42cd…`, run from a copy linked against its own LibTorch 2.7.0+cu128 | the headers of the two files; `trainer/config.json` of each pipeline run; `ldd.log` of each MillenniumAI run, the binary path in its `commands.jsonl`, the same in the three campaigns, and the SHA-256 of that path in `products_multiseed_54hU7LIU/preparation-validation.json`; `final_consolidation/environment.txt` and `pipeline_config_cbc1512/` in `logs/indb/overnight_papers_20261030_200906/` |
 | [`amw2026/`](amw2026/) | the code of the workshop paper and development builds of the same period | the section "Which code each part comes from" under amw2026/ above |
-| `src/`, `tests/` and `CMakeLists.txt` of the tag `vldb2027` | the code of the final binary | [reproducibility/README.md](../reproducibility/README.md), section "Code" |
+| `src/`, `tests/` and `CMakeLists.txt` of `main` | the code of the final binary, which the tag `vldb2027` holds, plus the procedure `gnn_embed`, added after that tag | [reproducibility/README.md](../reproducibility/README.md), section "Code" |
 
 ### Files
 
@@ -193,6 +201,12 @@ Everything in this folder is about ogbn-papers100M unless a file says otherwise.
 | `ablation_previous_binary_runs.tsv` | every run behind it, bases included |
 | `ablation_previous_binary_versions.tsv` | time of each stage with that binary and with the code of the workshop paper |
 | `logs/ablation_previous_binary/` | the raw logs of the 123 runs of that campaign that left a log folder, and of `r3_amw_rep`, the repeat of the run `r3_amw` in a campaign of its own |
+| `frameworks_small_runs.tsv` | the Cora, ogbn-arxiv and ogbn-products columns of `tab:accuracy` and `tab:runtime`, rows MillenniumAI, PyG, DGL and DiskGNN, and the text of "Comparison to General Frameworks": the two-layer model of the workshop paper, 50 epochs, seeds 42, 7 and 13, one row per run, 39 runs. 36 come from campaign `table2_amw_50e_KnCSuLAV` (2026-11-29) and 3 from its follow-up `cora-planetoid-50e` (2026-11-30), MillenniumAI on Cora with the Planetoid public split; `in_paper` marks the 36 rows of the tables |
+| `frameworks_small_epochs.tsv` | the same 39 runs, one row per epoch, numbered from 1 |
+| `logs/frameworks_small/` | the raw logs of those runs and of their campaign, with a README.md that says what each folder holds |
+| `indb_runs.tsv` | table `tab:indb` and the paragraphs on Cora, ogbn-arxiv and ogbn-products of "Sampling Inside a Graph Database": the Neo4j-based pipeline of Pekkari et al. with its Cypher (APOC) sampler on the CPU and on the GPU and with its Java sampler on the GPU, and MillenniumAI, all with the same small model; ten seeds on Cora and ogbn-arxiv and one on ogbn-products, 84 runs |
+| `indb_papers100m.tsv` | the run of that pipeline on ogbn-papers100M (run_36 of 2026-10-30, 123 mini-batches): the paragraph on ogbn-papers100M of that section, the 18 h per epoch of "Scale" and the statements of the abstract and the introduction on that pipeline |
+| `logs/indb/` | the raw logs of those runs, with a README.md; the `trainer/measurements_by_epoch.tsv` of each run of the pipeline is derived from the pipeline's event file, reduced to one row per epoch |
 
 ### Where each part of the paper is
 
@@ -202,23 +216,26 @@ figures and listings by their LaTeX labels, as the headers of the files name the
 
 | In the paper | File | What it gives |
 |---|---|---|
-| Abstract and "Introduction" | the files of the rows below | the size of ogbn-papers100M, 111,059,956 nodes and 1,615,685,872 relationships (`node_count`, `relationship_count` of `first_run.tsv`); PyG, DGL and Neo4j GDS out of memory (`amw2026/papers100m_baselines.tsv`); DiskGNN's evaluator, its `--debug` mode (run `d_debug` of `ablation_previous_binary_runs.tsv`, status `failed`, and the header of `diskgnn_runs.tsv`); preparation 49.2 min and 50 epochs in 40.4 min (`first_run.tsv`); test accuracy 0.6578 +- 0.0009 (`variance_runs.tsv`), DiskGNN's 0.6555 +- 0.0019 on the desktop (`diskgnn_runs.tsv`, runs `dv_r04` to `dv_r10`) and its published 0.6591 (`amw2026/papers100m_baselines.tsv`); DiskGNN's swap while packing (`peak_swap_mib_packing`) and its epoch over that of MillenniumAI, 54.49 / 39.55 = 1.38; the epoch under each memory cap and without the host cache, 62.32 / 39.43 = 1.58 (`memory_budget_runs.tsv`); topology tiering on the CPU backend, 3.515 times, with the same fingerprint in its six runs (`topology_tiering_runs.tsv`) |
+| Abstract and "Introduction" | the files of the rows below | the size of ogbn-papers100M, 111,059,956 nodes and 1,615,685,872 relationships (`node_count`, `relationship_count` of `first_run.tsv`); PyG, DGL and Neo4j GDS out of memory (`amw2026/papers100m_baselines.tsv`); the share of its training time the pipeline of Pekkari et al. spends fetching the sampled mini-batches, `batch_fetch_s` over `training_duration_s` of `indb_papers100m.tsv`, 99.2 %; DiskGNN's evaluator, its `--debug` mode (run `d_debug` of `ablation_previous_binary_runs.tsv`, status `failed`, and the header of `diskgnn_runs.tsv`); preparation 49.2 min and 50 epochs in 40.4 min (`first_run.tsv`); test accuracy 0.6578 +- 0.0009 (`variance_runs.tsv`), DiskGNN's 0.6555 +- 0.0019 on the desktop (`diskgnn_runs.tsv`, runs `dv_r04` to `dv_r10`) and its published 0.6591 (`amw2026/papers100m_baselines.tsv`); DiskGNN's swap while packing (`peak_swap_mib_packing`) and its epoch over that of MillenniumAI, 54.49 / 39.55 = 1.38; the epoch under each memory cap and without the host cache, 62.32 / 39.43 = 1.58 (`memory_budget_runs.tsv`); topology tiering on the CPU backend, 3.515 times, with the same fingerprint in its six runs (`topology_tiering_runs.tsv`) |
 | "System Overview" and figure `fig:gnn-architecture` | `first_run.tsv`, `variance_runs.tsv` | the feature matrix, `node_count` rows of 128 floats, 52.96 GiB; the symmetric CSR, `symmetric_slice_bytes`, 13,800,978,568 bytes (12.85 GiB); the GPU memory peak of training, `peak_vram_mib_reported` of `variance_runs.tsv`, 14,011 MiB (13.68 GiB) over the three seeds. The memory of the machine is in "How to read these files". The figure holds no measured value |
 | Listings `lst:project`, `lst:sample`, `lst:store` and `lst:train` | [`reproducibility/vldb2027/`](../reproducibility/vldb2027/), files `1_graph_project.gql` to `4_gnn_train.gql` | the four calls of the first run, with every option they passed; [reproducibility/README.md](../reproducibility/README.md) lists the other options of those calls. The `gnn_predict` call of `lst:train` is the first call in `consultas.log.gz` of `logs/embeddings/h_015/` (`embeddings_cost.tsv`) |
 | "Offline Sampling" | `topology_tiering_runs.tsv` | the GPU backend forced to read the CSR from host memory, `uva_s01`, in 14,223 s, and the CPU backend with 16 workers, `hc16`, in 1,044 s (`compute_s`); the fingerprints of the samples (`sample_fingerprint`), with the visit counts frozen or not (`freeze_node_counts`) and the symmetric tier on or off (`symmetric_tier`) |
 | "Feature Store" | `first_run.tsv`, `ablation.tsv` (arm F12), the training files | the store, `store_total_disk_mb`, 112,445 MiB (109.8 GiB), and the blocks, `blocks_mb`, 23,603 MiB (23.05 GiB); the L1 of the first run, `gpu_cache_mb`, 4,184 MB; a repeated build that reuses the store, `arm_mean_s` of F12, 35.9 s (the two calls of run `f_b2` of campaign 2026-10-26-head-mejoras), and the build of the first run, `feature_store_wall_s`, 1,639.5 s (27.3 min); the rows read from L3, `l3_reads`, 0 in every training run of `first_run.tsv`, `variance_runs.tsv`, `products_runs.tsv`, `small_graphs_runs.tsv` and `matched_cache_runs.tsv` |
-| "Setup" | the section "How to read these files" above; `small_graphs_runs.tsv`, `products_runs.tsv`, `first_run.tsv` (`node_count`, `relationship_count`); `amw2026/papers100m_baselines.tsv`; `diskgnn_runs.tsv`; `variance_runs.tsv`; the limits of each run in the columns named in "How to read these files" | the machine and the memory scope; the nodes and relationships of the four graphs as MillenniumAI imports them; the version of Neo4j GDS (`amw2026/papers100m_baselines.tsv`) and the commit of DiskGNN (`diskgnn_commit`); the three sampling seeds (42, 7 and 133, training seed 42) with the GPU backend (`sampling_backend` = `GPU_VRAM_COPY`), caches of 4,184 and 4,160 MB (`gpu_cache_mb`, `cpu_cache_mb`) and eight prefetch workers (`prefetch_workers`) |
-| "Scale", tables `tab:accuracy` and `tab:runtime`, column ogbn-papers100M | `variance_runs.tsv`, `first_run.tsv`, `diskgnn_runs.tsv` (runs `dv_r04` to `dv_r10`), `amw2026/papers100m_baselines.tsv`, `amw2026/baselines_memory_log.txt` | MillenniumAI 0.6578 +- 0.0009 over three sampling seeds; preparation 2,950.5 s (49.2 min), 50 epochs in 2,425.2 s (40.4 min), first run 5,375.7 s (89.6 min); DiskGNN 0.6555 +- 0.0019, preparation 358.0 s (6.0 min), training 2,735.4 s (45.6 min) and their sum (51.6 min); DiskGNN's published 0.6591; PyG out of memory in two attempts, DGL 61 s into dataset loading, Neo4j GDS import in 14.9 min and topology projection in 280 s before its 24 GB heap ran out |
+| "Setup" | the section "How to read these files" above; `small_graphs_runs.tsv`, `products_runs.tsv`, `first_run.tsv` (`node_count`, `relationship_count`); `frameworks_small_runs.tsv` (`graph_nodes`, `graph_arcs`, `library_versions`); `indb_runs.tsv` (header); `amw2026/papers100m_baselines.tsv`; `variance_runs.tsv`; the limits of each run in the columns named in "How to read these files" | the machine and the memory scope; the nodes and relationships of the four graphs as MillenniumAI imports them, and the 10,556 arcs of the Cora graph the baselines read, 5,278 edges in both directions; the versions of the baselines (Neo4j GDS 2026.06 in `amw2026/papers100m_baselines.tsv`); the three sampling seeds (42, 7 and 133, training seed 42) with the GPU backend (`sampling_backend` = `GPU_VRAM_COPY`), caches of 4,184 and 4,160 MB (`gpu_cache_mb`, `cpu_cache_mb`) and eight prefetch workers (`prefetch_workers`); the six cores of the runs of "Comparison to General Frameworks" and "Sampling Inside a Graph Database" (`cpu_affinity` of `frameworks_small_runs.tsv` and `indb_runs.tsv`) |
+| "Scale", tables `tab:accuracy` and `tab:runtime`, column ogbn-papers100M | `variance_runs.tsv`, `first_run.tsv`, `diskgnn_runs.tsv` (runs `dv_r04` to `dv_r10`), `amw2026/papers100m_baselines.tsv`, `amw2026/baselines_memory_log.txt`, [`amw2026/papers100m_neo4j_gds_note.md`](amw2026/papers100m_neo4j_gds_note.md), `indb_papers100m.tsv` | MillenniumAI 0.6578 +- 0.0009 over three sampling seeds; preparation 2,950.5 s (49.2 min), 50 epochs in 2,425.2 s (40.4 min), first run 5,375.7 s (89.6 min); DiskGNN 0.6555 +- 0.0019, preparation 358.0 s (6.0 min), training 2,735.4 s (45.6 min) and their sum (51.6 min); DiskGNN's published 0.6591; PyG out of memory in two attempts, DGL 61 s into dataset loading, Neo4j GDS import in 14.9 min and topology projection in 280 s before its 24 GB heap ran out; the epoch of the pipeline of Pekkari et al., `extrapolated_epoch_h`, 17.65 h, and its import of the graph, `logs/indb/overnight_papers_20261030_200906/import/` |
 | Tables `tab:accuracy` and `tab:runtime`, row Neo4j GDS on Cora, ogbn-arxiv and ogbn-products | `amw2026/table1_accuracy.tsv`, `amw2026/table2_runtime.tsv` | the workshop runs: 0.6100, 0.6596 and 0.6836, means over 10, 10 and 3 runs; 2.1, 21.2 and 97.1 min, the medians of those runs |
+| Tables `tab:accuracy` and `tab:runtime`, columns Cora, ogbn-arxiv and ogbn-products, rows MillenniumAI, PyG, DGL and DiskGNN | `frameworks_small_runs.tsv` (rows with `in_paper` = `yes`), `frameworks_small_epochs.tsv` | the two-layer model of the workshop paper, 50 epochs, seeds 42, 7 and 13: `test_acc_at_best_val` (MillenniumAI 0.8083, 0.6828 and 0.7605; PyG 0.8030, 0.7015 and 0.7657; DGL 0.7877, 0.6964 and 0.7691; DiskGNN 0.7987, 0.6986 and 0.7545) and `end_to_end_paper_s`, the end-to-end time by the rule of each system that the header gives (MillenniumAI 3.403 s, 14.453 s and 227.79 s; PyG 2.007 s, 75.431 s and 908.998 s; DGL 13.596 s, 91.231 s and 1,708.23 s; DiskGNN 6.121 s, 26.104 s and 77.938 s) |
 | "Comparison to DiskGNN" | `diskgnn_runs.tsv`, `diskgnn_epochs.tsv`, `matched_cache_runs.tsv`, `variance_runs.tsv`, `first_run.tsv`, `amw2026/papers100m_baselines.tsv` | the ten runs `dv_r01` to `dv_r10` with DiskGNN's default 5 GB cache (`feature_cache_bytes`, `cpu_cache_bytes`, `gpu_cache_bytes`), of which `dv_r01` to `dv_r03` read from the USB drives (`read_bytes_usb`); over `dv_r04` to `dv_r10`: test 0.6555 +- 0.0019, best validation 0.6898 +- 0.0013, epoch 54.49 +- 1.66 s, preparation 358.0 s, packing peaks of 28,543 MiB of anonymous memory and 16,871 MiB of swap (means); MillenniumAI: test 0.6578 +- 0.0009, best validation 0.6900 +- 0.0006 and an epoch of 39.55 +- 0.15 s, with caches of `gpu_cache_mb` + `cpu_cache_mb` = 8,344 MB; DiskGNN's published 0.6591 and 0.6908; with DiskGNN's cache, 51.01 s against DiskGNN's 53.21 s on epochs 2 to 5; with the cache of MillenniumAI, DiskGNN 41.56 s (`r6_dg1`, `r6_dg2`) against 39.31 s; DiskGNN's training under 15 GiB (`d_mm`: `memory_max` 15G, `epochs` 0, `exit_code` 7); the projection of the first run, 675.8 s (11.3 min); a first run and a later run of each system, from `preparation_s` and `training_s` and from `first_run.tsv` |
 | "Cost Breakdown" and figure `fig:variance` | `first_run.tsv`, `first_run_epochs.tsv`, `variance_runs.tsv`, `variance_epochs.tsv`, `diskgnn_runs.tsv`, `diskgnn_epochs.tsv`, `ablation_runs.tsv` | the first run: projection 11.3, sampling 10.6 and feature store 27.3 min, 1,512 mini-batches over 47,954,438 nodes (`total_batches`, `unique_nodes`); over three seeds: sampling 588.4 +- 11.6 s, feature store 1,686.4 +- 126.7 s, training 2,437.6 +- 27.0 s, an epoch of 48.19 s with validation (`epoch_wall_mean_s`) and 39.55 s of training (`epoch_train_mean_2_to_E_s`); the validation and the test evaluation, `epoch_s` minus `train_s` of `variance_epochs.tsv` on the epochs that print a test accuracy (`test_acc_at_best_val_so_far`) and on the others; the feature rows from the GPU cache and the host cache, `l1_hit_ratio` (0.859) and `l2_hit_ratio` (0.089), the rest from the blocks; the host-memory peaks, `peak_rss_anon_mib_projection` of `first_run.tsv` and `peak_rss_anon_mib_<stage>` of `variance_runs.tsv` (23.6, 10.7, 9.9 and 7.8 GiB); the GPU memory of training, `peak_vram_mib_reported`; on disk, `symmetric_slice_bytes`, `store_total_disk_mb` and `blocks_mb`; the builds that reuse the reordered copy, `f_b1` and `f_b2` of block V1 of campaign 2026-10-26-head-mejoras (855.7 and 855.3 s, `value_s` of `ablation_runs.tsv`), and the build without reordering, `f_f02` (953.8 s). In the figure: the time of each step of both systems (DiskGNN: `sampling_s`, `packing_s` and `training_s` of `dv_r04` to `dv_r10`), the memory peaks above, with `symmetric_slice_bytes` for the GPU memory of sampling, and the validation accuracy per epoch, `val_acc` of `variance_epochs.tsv` and `diskgnn_epochs.tsv` |
-| "Comparison to General Frameworks" | `amw2026/table2_runtime.tsv`, `small_graphs_runs.tsv` | the Neo4j GDS times of 21 and 97 min (`amw2026/table2_runtime.tsv`); every feature row read from the GPU cache on the three graphs, `l1_hit_ratio` 1 in every row of `small_graphs_runs.tsv`. The other figures of this section are not in this folder (see [Not in vldb2027/](#not-in-vldb2027)) |
+| "Comparison to General Frameworks" | `frameworks_small_runs.tsv`, `frameworks_small_epochs.tsv`, `amw2026/table2_runtime.tsv` | the runs of the tables above; the differences of accuracy, 0.8083 - 0.8030 = 0.53 points on Cora (MillenniumAI over PyG; the SD of MillenniumAI is 0.0084), 0.7015 - 0.6828 = 1.87 on ogbn-arxiv (PyG) and 0.7691 - 0.7605 = 0.86 on ogbn-products (DGL); DiskGNN's scoring of its checkpoints on ogbn-products, 1,359.5 s, 22.66 min (`scoring_s`); on ogbn-arxiv, 5.152 s from the import to the store build (`import_to_store_wall_s`), the training call 9.301 s (`training_wall_s`) and its 50 epochs 8.833 s (`train_seconds`); the Neo4j GDS times of 21 and 97 min (`amw2026/table2_runtime.tsv`); every feature row read from the GPU cache on the three graphs, `l1_hit_ratio` 1 in every row of `small_graphs_runs.tsv` |
 | "Ablation Study", paragraph "Topology tiering" | `topology_tiering_runs.tsv` (`experiment` = `tiering_ablation`), `memory_budget_runs.tsv` (run `s16`) | CPU sampling in 1,025.8 s (17.10 min) with the four-tier store against 3,605.8 s (60.10 min) without it, 3.515 times, with the 95 % interval [3.041, 4.030] in the header of the file; NVMe reads of 0.51 against 2.54 TB (`read_bytes_data_disk`); the same fingerprint in the six runs; 932,067 nodes in L1 and 17,318,416 in L2 (`l1_nodes`, `l2_nodes`), and the lookups and neighbor entries of each tier (`l1_lookups` to `l3_lookups`, `l1_neighbors` to `l3_neighbors`): L1 and L2 answer 76.8 % of the 303,234,764 lookups and return 92.1 % of the entries; the GPU backend in 616.2 s with 16 workers under 16 GiB |
 | "Ablation Study", table `tab:ablation` and paragraph "Other optimizations" | `ablation.tsv`, `ablation_runs.tsv`, `ablation_chain_runs.tsv` (final binary); `ablation_previous_binary.tsv`, `ablation_previous_binary_runs.tsv`, `ablation_previous_binary_versions.tsv` (the binary before the final one and the workshop code) | the 14 rows of the table: P07 (the node membership bitmap), SLICE_BAKE (the symmetric CSR written in the merge pass) and SLICE_COPY (the sequential copy of the CSR to GPU memory) are rows of `ablation.tsv` from campaign 2026-10-26-head-mejoras; P04, P13, P08, P05, P03, S06, T01, T02, T03b, T03a and F11 (block V1, the training row) are rows of `ablation_previous_binary.tsv`; `n_arm` gives the runs of each arm, and the header of each file gives the decision rule at the per-look level of three looks. In the paragraph: the bases of 678 s and 579 s are `base_mean_s` of P07 and SLICE_BAKE and of SLICE_COPY, and the 39.3 s is `base_mean_s` of the training row of F11 of campaign 2026-11-19-reablacion-c2, all in `ablation.tsv`; the 2.0x is P07 of `ablation.tsv`; the 1.7x, 1.6x, 5 % to 28 % (P03 and P08), 3.5x, 2.8x, 2.4x, 2.3x, 1.4x and 17 % are P04, P13, P03 and P08, S06, T01, T02, T03b, T03a and F11 of `ablation_previous_binary.tsv`; 662 against 1,978 s, 2.99x, is its row AMW of stage projection (`ablation_previous_binary_versions.tsv` gives each stage of both versions), and the rows AMW of sampling and training are equivalent; the build without the tiers is arm F01 (run `f_f01`, 27,836 MiB of anonymous memory, stopped at the time cap); the memory each procedure releases is in `ablation_chain_runs.tsv` (6,071 against 10,380 MiB after sampling, feature store peaks of 13,422 against 14,629 MiB), and its times are the rows PROCEDURE_RELEASE of `ablation.tsv`; the build without reordering, 954 s, is F02 (`f_f02`), the 1,339 s are the bases of block F of campaign 2026-10-26-head-mejoras (`base_mean_s` of STORE_RELEASE) and the 1,640 s the build of the first run (`feature_store_wall_s`); `l3_reads` is 0 in every training run |
 | "Memory Budgets", table `tab:memory` | `memory_budget_runs.tsv`, `diskgnn_runs.tsv` (run `d_mm`) | with the default caches (store `h_f`), `epoch_train_mean_2_to_E_s` by `memory_max`: 39.43 s under 28 GiB (`h28a`, `h28b`), 39.12 s under 24 GiB and 38.93 s under 16 GiB (`h24*` and `h16*` of both campaigns); under 12 and 8 GiB, `h12a` and `h8a`, killed (`cgroup_oom_kills` 1, `epochs_done` 0); without the host cache (store `ha_f`, `cpuBudgetMb` 1, runs with `sampleCacheMb` 256), 56.70 s under 12 GiB (`ha12`) and 62.32 s under 8 GiB (`ha8`); without L1 (store `g0_f`), 938.95 s, epoch 2 of `g0_t7a` and `g0_t7b`, both stopped at the time limit after two epochs (`run_code` 10); an L1 of 8 or 12 GB (stores `g8_f`, `g12_f`), `run_code` 7 within three epochs, and the GPU memory of training, `peak_vram_mib_reported`; DiskGNN's split of a 10 GB budget (store `z10_f`), 43.38 s; projection, sampling and feature store under 16 GiB in 653.1, 616.2 and 1,372.4 s, and killed under 8 GiB (block C); DiskGNN under a cap, the header of `memory_budget_runs.tsv` and `d_mm` |
 | "Scalability", table `tab:scalability` | `small_graphs_runs.tsv` (rows with `configuration` = `papers100m`), `products_runs.tsv`, `products_epochs.tsv`, `first_run.tsv`, `variance_runs.tsv`, `embeddings_cost.tsv`, `topology_tiering_runs.tsv` (rows `worker_scaling`) | for Cora, ogbn-arxiv and ogbn-products, three seeds each: `projection_wall_s`, `sampling_wall_s`, `feature_store_wall_s`, `epoch_train_mean_2_to_E_s`, `training_wall_s` and `test_acc_at_best_val` (0.7937 +- 0.0081, 0.7049 +- 0.0009 and 0.7824 +- 0.0010); for ogbn-papers100M, the projection of the first run, which the three seeds reuse, and the other columns over the seeds of `variance_runs.tsv`; the mini-batches (`total_batches`), the nodes they touch (`unique_nodes`) and the labelled nodes of ogbn-papers100M (`seed_nodes` of `embeddings_cost.tsv`); the test evaluation of the ogbn-products epochs that improve the validation accuracy (`products_epochs.tsv`); the largest `peak_rss_anon_mib_<stage>`, `peak_vram_mib_reported`, and `store_total_disk_mb` + `blocks_mb` on disk; CPU sampling of ogbn-papers100M with 2, 4, 8, 16 and 20 workers in 5,003, 2,800, 1,640, 1,044 and 885 s (`compute_s`) |
+| "Sampling Inside a Graph Database", table `tab:indb` and the paragraphs on Cora, ogbn-arxiv and ogbn-products | `indb_runs.tsv` | the pipeline of Pekkari et al. (APOC sampler on the CPU and on the GPU, Java sampler on the GPU) and MillenniumAI with the same small model: accuracy `test_acc_at_best_val`; the "50 epochs" column `epochs50_s`; the whole run `whole_run_s` (Cora 49.69, 51.50 and 5.954 s); the online sampling and loading of the pipeline `online_sampling_s` (Cora 2.94 s on the CPU; ogbn-arxiv 2,885.4 s, 48.1 min) and its evaluation `evaluation_s` (Cora 12.02 s); the imports `import_s` (Neo4j 2.52 s on Cora and 60.14 s on ogbn-arxiv, MillenniumAI 0.601 and 1.616 s); the stages of MillenniumAI (`projection_s`, `sampling_s`, `feature_store_s`, `preparation_s`, `train_seconds`; an epoch of ogbn-arxiv is `train_seconds` / 50, 0.81 s); GPU use `gpu_sm_mean_pct` (ogbn-arxiv 0.094 % for the pipeline on the GPU, 20.64 % for MillenniumAI); peaks `peak_rss_gib`; on ogbn-products the training steps `steps_s` (17.418, 17.232 and 15.245 h for CPU/APOC, GPU/APOC and GPU/Java), the requests for topology and features `topo_fetch_s` and `feat_fetch_s` (14.461 and 1.634 h on the CPU), the optimizer steps `updates` (76,850), the test passes `test_passes` (20, 21, 26 and 22) and their time `test_eval_s` (8.175 h on the CPU), the training and validation of MillenniumAI `train_epochs_rounded_s` and `val_epochs_rounded_s` (229.2 and 44.8 s), and its preparation from the start of the import to the end of the feature store in `commands.jsonl` of `logs/indb/products_multiseed_54hU7LIU/seed-042/millenniumai/millenniumai/` (413.3 s) |
+| "Sampling Inside a Graph Database", the paragraph on ogbn-papers100M | `indb_papers100m.tsv`, `variance_runs.tsv` | run_36 of 2026-10-30: 123 mini-batches in 6,629.87 s (`training_duration_s`), 53.90 s each (`s_per_batch`), of which 32.69 s are requests for the sampled topology and 20.58 s fetches of its features (`topo_fetch_s` and `feat_fetch_s` over 123), the model 0.037 s per mini-batch on average (`model_processing_s` over 123), and an epoch of 1,179 mini-batches, 17.65 h (`batches_full_epoch`, `extrapolated_epoch_h`); the 39.5 s of MillenniumAI is `epoch_train_mean_2_to_E_s` of `variance_runs.tsv` |
 | "Using the Embeddings in the Database" and listing `lst:hybrid` | `embeddings_cost.tsv`, `hybrid_queries.tsv`, `hybrid_exactness.tsv` | 1,546,783 embeddings written back in 479.5 s (`write_back_wall_s`), of which the inserts take 6.3 s (`write_ms`) and add 1,585,880,912 bytes (`property_bytes_added`, 1.48 GiB), and indexed in 564.6 s into an index of 459,681,585 bytes (`index_build_wall_s`, `index_file_bytes`, 438.4 MiB), from the checkpoint of run `t01_s42` of `amw2026/papers100m_training_runs.tsv`; 540 hybrid queries with three algorithms, their median latency (`latency_s`) and how exact they are. The listing has the form of the queries of algorithm B (query-and-select) in `consultas.log.gz` of `logs/embeddings/h_015/`, with other names for the index and the property |
-| "Conclusions" | `first_run.tsv` and the rows above | store, blocks and CSR take 112,445 + 23,603 MiB plus 12.85 GiB, 145.7 GiB, 2.75 times the 52.96 GiB of the feature matrix; embeddings of width 256 for the 111,059,956 nodes, 105.9 GiB; the slowdowns of `tab:ablation` other than topology tiering, from 1.05x (P03) to 3.45x (S06) |
+| "Conclusions" | `first_run.tsv` and the rows above | store, blocks and CSR take 112,445 + 23,603 MiB plus 12.85 GiB, 145.7 GiB, 2.75 times the 52.96 GiB of the feature matrix; embeddings of width 256 for the 111,059,956 nodes, 105.9 GiB; the difference of accuracy with PyG and DGL in `tab:accuracy`, at most 1.87 points; the end-to-end time on Cora, PyG 2.007 s and MillenniumAI 3.403 s (`frameworks_small_runs.tsv`); the slowdowns of `tab:ablation` other than topology tiering, from 1.05x (P03) to 3.45x (S06) |
 
 ```bash
 # tab:accuracy and "Comparison to DiskGNN": MillenniumAI over the three seeds, DiskGNN over dv_r04 to dv_r10
@@ -295,6 +312,37 @@ python3 results/summarize.py results/vldb2027/products_runs.tsv projection_wall_
     peak_vram_mib_reported store_total_disk_mb blocks_mb
 python3 results/summarize.py results/vldb2027/products_epochs.tsv epoch_s train_s --where 'test_acc_at_best_val_so_far!='
 
+# tab:accuracy and tab:runtime, Cora, ogbn-arxiv and ogbn-products: one block per graph, one line per system
+for d in Cora ogbn-arxiv ogbn-products; do
+  python3 results/summarize.py results/vldb2027/frameworks_small_runs.tsv test_acc_at_best_val end_to_end_paper_s \
+      --where in_paper=yes --where dataset=$d --by system
+done
+
+# "Comparison to General Frameworks": the stages of MillenniumAI on ogbn-arxiv, DiskGNN's scoring on ogbn-products
+python3 results/summarize.py results/vldb2027/frameworks_small_runs.tsv import_to_store_wall_s training_wall_s \
+    train_seconds --where dataset=ogbn-arxiv --where system=MillenniumAI
+python3 results/summarize.py results/vldb2027/frameworks_small_runs.tsv scoring_s --where dataset=ogbn-products \
+    --where system=DiskGNN
+
+# tab:indb: one block per graph, one line per system (minutes and hours are epochs50_s / 60 and / 3600)
+for d in Cora ogbn-arxiv ogbn-products; do
+  python3 results/summarize.py results/vldb2027/indb_runs.tsv test_acc_at_best_val epochs50_s whole_run_s \
+      --where dataset=$d --by system
+done
+
+# "Sampling Inside a Graph Database": the stages and resources of each system on each graph
+python3 results/summarize.py results/vldb2027/indb_runs.tsv import_s projection_s sampling_s feature_store_s \
+    preparation_s train_seconds online_sampling_s evaluation_s gpu_sm_mean_pct peak_rss_gib --where dataset=Cora --by system
+python3 results/summarize.py results/vldb2027/indb_runs.tsv import_s projection_s sampling_s feature_store_s \
+    train_seconds online_sampling_s gpu_sm_mean_pct peak_rss_gib --where dataset=ogbn-arxiv --by system
+python3 results/summarize.py results/vldb2027/indb_runs.tsv steps_s topo_fetch_s feat_fetch_s updates test_passes \
+    test_eval_s sampling_s feature_store_s train_epochs_rounded_s val_epochs_rounded_s peak_rss_gib \
+    --where dataset=ogbn-products --by system
+
+# "Sampling Inside a Graph Database", ogbn-papers100M, and the 18 h per epoch of "Scale" (one row)
+python3 results/summarize.py results/vldb2027/indb_papers100m.tsv training_duration_s s_per_batch topo_fetch_s \
+    feat_fetch_s batch_fetch_s model_processing_s batches_full_epoch extrapolated_epoch_h
+
 # "Using the Embeddings in the Database": the write-back and the index, then the median latency per algorithm and template
 python3 results/summarize.py results/vldb2027/embeddings_cost.tsv seed_nodes nodes_written write_back_wall_s write_ms \
     property_bytes_added index_build_wall_s index_file_bytes
@@ -305,20 +353,21 @@ python3 results/summarize.py results/vldb2027/hybrid_exactness.tsv recall --by a
 
 ### Not in vldb2027/
 
-- **The comparison with general frameworks on the three smaller graphs.** The Cora, ogbn-arxiv and ogbn-products
-  cells of MillenniumAI, PyG, DGL and DiskGNN in tables `tab:accuracy` and `tab:runtime` and the figures of Section
-  "Comparison to General Frameworks" on those runs.
-- **Sampling inside a graph database.** The runs of the Neo4j-based pipeline of Pekkari et al. and of MillenniumAI
-  with the same small model (Section "Sampling Inside a Graph Database" and table `tab:indb`, the 18 h per epoch of
-  Section "Scale", and the statements of the abstract and the introduction on that pipeline).
 - **The full telemetry of the runs** (CPU, memory, disk and GPU sampled every second), except for the runs under
-  `logs/small_graphs/` and the memory samples of the six block K runs (`rss.tsv`, and for `k_c01` also the GPU
-  samples in `gpu.csv`). The samples and feature stores themselves are not included either. The checkpoint of the
-  first run is an asset of the release `vldb2027` (`best_model.pt`, described in its `CHECKPOINT.md`).
-- **Scripts.** The scripts that launched the campaigns and checked the machine before each run, those that ran the
-  baselines (PyG, DGL, Neo4j GDS and the pipeline of Pekkari et al.), and those that turned the raw logs into the
-  rows of these files are not published. The wrapper through which DiskGNN trained and our scoring script for its
-  checkpoints are in [reproducibility/vldb2027/diskgnn/](../reproducibility/vldb2027/diskgnn/).
+  `logs/small_graphs/`, the memory samples of the six block K runs (`rss.tsv`, and for `k_c01` also the GPU samples
+  in `gpu.csv`) and the memory, GPU and disk samples of the ogbn-papers100M run of the pipeline of Pekkari et al.
+  (`stage/` in `logs/indb/overnight_papers_20261030_200906/run_36_2026-10-30/`); the runs under
+  `logs/frameworks_small/` and `logs/indb/` keep the summary their harness made of it (`resources.json`). The
+  samples and feature stores themselves are not included either. The checkpoint of the first run is an asset of the
+  release `vldb2027` (`best_model.pt`, described in its `CHECKPOINT.md`).
+- **Scripts.** The scripts that launched the campaigns and checked the machine before each run, those that ran PyG,
+  DGL and Neo4j GDS, the code of the pipeline of Pekkari et al., and the scripts that turned the raw logs into the
+  rows of these files are not published. The wrapper through which DiskGNN trained on ogbn-papers100M and our scoring
+  script for its checkpoints are in [reproducibility/vldb2027/diskgnn/](../reproducibility/vldb2027/diskgnn/); the
+  adapter through which DiskGNN trained on the three smaller graphs (`run_one.sh`, `seeded_run.py`, `capture.py`,
+  `evaluate.py`, `prepare_cora.py`) is copied into each `logs/frameworks_small/<dataset>/seed-<NNN>/DiskGNN/` folder;
+  the queue script that started the ogbn-papers100M run of the pipeline and its two configuration files are in
+  `logs/indb/overnight_papers_20261030_200906/` (`queue.sh`, `pipeline_config_cbc1512/`).
 
 From `amw2026/`, the submission takes the Neo4j GDS rows of tables `tab:accuracy` and `tab:runtime`, the out-of-memory
 outcomes of PyG, DGL and Neo4j GDS on ogbn-papers100M, and DiskGNN's published accuracy; the checkpoint behind the
@@ -329,7 +378,8 @@ from `variance_runs.tsv`.
 
 `vldb2027/logs/<experiment>/<run>/` holds the logs of a run as the measurement harness wrote them, unedited, so they
 carry the paths of the measurement machine, which include its user name, the host name of the machine in the header of
-each `pidstat.txt`, and keys and values in Spanish. The folder of a run of MillenniumAI holds:
+each `pidstat.txt`, and keys and values in Spanish. The two exceptions, `logs/frameworks_small/` and `logs/indb/`, are
+described at the end of this section. The folder of a run of MillenniumAI in the other folders holds:
 
 | File | Content |
 |---|---|
@@ -375,3 +425,32 @@ configuration of the ogbn-papers100M runs and the one of the workshop tables, `d
 server, `pared` wall time, `pico` peak, `leidos` read, `vaciado` page cache dropped, `alcance` the systemd scope of
 the run. `head` names the development code at the time of the campaign (in the campaigns of the final binary, that
 binary), and `7jdo` is an internal identifier of the measurement work.
+
+`logs/frameworks_small/` and `logs/indb/` hold the logs of the campaigns behind `frameworks_small_*.tsv`,
+`indb_runs.tsv` and `indb_papers100m.tsv`. Other harnesses wrote them, with other files and labels, which the
+README.md of each folder describes. They are published with one kind of edit: absolute paths, user names, the host
+name, one network address, the GPU's UUID and a numeric user id are replaced by placeholders, always the same way and
+in the order of the table below, so a longer path is replaced before the mount point it starts with, and nothing else
+is changed, line endings included. The SHA-256 of every original file is kept outside this repository, so each
+published file can be traced to its original.
+
+| Folder | Original text | Published as |
+|---|---|---|
+| `logs/frameworks_small/` | the folder of a thesis dataset on the data drive (the Cora features and graph) | `<data>/graphdata/<thesis_data>` |
+| | our working folder on the data drive | `<work>` |
+| | the mount point of the data drive | `<data>` |
+| | the mount point of an external drive, in early provisioning lines of `campaign/ready.log` | `<usb>` |
+| | a user's home folder | `<home>` |
+| | the UUID of the GPU, in the provisioning probes of `campaign/ready.log` | `<gpu_uuid>` |
+| `logs/indb/` | our working folder on the data drive | `<data2>` |
+| | the mount point of the data drive | `<data>` |
+| | the home folder of the user who ran the pipeline | `<home>` |
+| | that user name, elsewhere | `<user>` |
+| | our user name, elsewhere | `<user2>` |
+| | the host name of the machine | `<host>` |
+| | the broadcast address of the local network that Neo4j prints at start | `<ip>` |
+| | the numeric user id in the cgroup paths `user-<uid>.slice` and `user@<uid>.service` | `<uid>` |
+
+`<work>` in the first folder and `<data2>` in the second are the same folder. In `logs/indb/`, the files named
+`trainer/measurements_by_epoch.tsv` are derived from the pipeline's event file, not copied (its README.md says how),
+and `run_36_2026-10-30/measurements.csv.gz` is the original file compressed.
