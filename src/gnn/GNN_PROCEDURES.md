@@ -339,8 +339,8 @@ the scratch rows and every output; `propertyMillis` is the part spent on the pro
 alone. `exportDir` is empty with `export: false`.
 
 **Outputs on disk**, one row per node in ascending ObjectId order:
-- `projections/{proj}/gnn_output/{outputDir}/node_ids.npy` — [N] uint64 ObjectId values
-- `projections/{proj}/gnn_output/{outputDir}/node_embeddings.npy` — [N, hidden_dim] float32
+- `projections/{proj}/gnn_output/{outputDir}/node_ids.npy`: [N] uint64 ObjectId values
+- `projections/{proj}/gnn_output/{outputDir}/node_embeddings.npy`: [N, hidden_dim] float32
 
 The scratch holds at most two intermediate layers of [N, hidden_dim] at once, and is removed
 when the call ends.
